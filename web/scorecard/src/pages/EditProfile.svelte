@@ -6,6 +6,7 @@
   import type WaDialog from "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/input/input.js";
+  import type WaInput from "@awesome.me/webawesome/dist/components/input/input.js";
   import "@awesome.me/webawesome/dist/components/option/option.js";
   import "@awesome.me/webawesome/dist/components/select/select.js";
   import type WaSelect from "@awesome.me/webawesome/dist/components/select/select.js";
@@ -77,6 +78,7 @@
   });
 
   let scrubDialog: WaDialog | undefined = $state();
+  let nameDraft = $state<string>();
 
   const gotoScorecard = () => {
     navigate(`/${competitor?.registrationCode}`);
@@ -187,7 +189,10 @@
                 label="Name"
                 type="text"
                 required
-                value={competitor.name}
+                value={nameDraft ?? competitor.name}
+                oninput={(event: Event) => {
+                  nameDraft = (event.currentTarget as WaInput).value ?? "";
+                }}
                 {disabled}
               ></wa-input>
               {@render profileCallout()}
@@ -209,13 +214,6 @@
                     Remove my name
                   </wa-button>
                 {/if}
-                <wa-button
-                  size="s"
-                  type="button"
-                  onclick={gotoScorecard}
-                  appearance="plain"
-                  >Cancel
-                </wa-button>
                 <wa-button
                   size="s"
                   type="submit"

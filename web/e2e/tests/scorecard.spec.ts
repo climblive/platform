@@ -241,6 +241,9 @@ test("edit profile", async ({ page }) => {
 test("withdraw from finals and reenter", async ({ page }) => {
   await page.goto("/ABCD0003/edit");
   const settings = page.getByRole("region", { name: "Settings", exact: true });
+  const nameInput = page.getByRole("textbox", { name: "Name *" });
+  await expect(nameInput).toHaveValue("Phyllis Lapin-Vance");
+  await nameInput.fill("Unsaved name");
 
   await expect(
     page.getByRole("switch", { name: "Opt out of finals" }),
@@ -251,6 +254,7 @@ test("withdraw from finals and reenter", async ({ page }) => {
 
   await expect(settings.getByRole("status")).toContainText("Saved");
   await expect(page).toHaveURL("/ABCD0003/edit");
+  await expect(nameInput).toHaveValue("Unsaved name");
   await page.getByRole("button", { name: "Back to scorecard" }).click();
 
   await page.waitForURL("/ABCD0003");
@@ -259,6 +263,7 @@ test("withdraw from finals and reenter", async ({ page }) => {
     .getByRole("button", { name: "Edit profile" })
     .click({ force: true });
 
+  await expect(nameInput).toHaveValue("Phyllis Lapin-Vance");
   await expect(
     page.getByRole("switch", { name: "Opt out of finals" }),
   ).toBeChecked();
@@ -281,10 +286,11 @@ test("withdraw from finals and reenter", async ({ page }) => {
   ).not.toBeChecked();
 });
 
-test("cancel edit profile", async ({ page }) => {
+test("back to scorecard discards unsaved profile changes", async ({ page }) => {
   await page.goto("/ABCD0001/edit");
 
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("textbox", { name: "Name *" }).fill("Unsaved name");
+  await page.getByRole("button", { name: "Back to scorecard" }).click();
 
   await page.waitForURL("/ABCD0001");
 
