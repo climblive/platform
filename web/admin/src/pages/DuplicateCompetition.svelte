@@ -6,7 +6,11 @@
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { GenericForm, name } from "@climblive/lib/forms";
   import type { CompetitionDuplicationRequest } from "@climblive/lib/models";
-  import { duplicateCompetitionMutation } from "@climblive/lib/queries";
+  import {
+    duplicateCompetitionMutation,
+    getCategoriesQuery,
+    getProblemsQuery,
+  } from "@climblive/lib/queries";
   import { toastUnexpectedError, z } from "@climblive/lib/utils";
   import type { Snippet } from "svelte";
   import { navigate } from "svelte-routing";
@@ -32,6 +36,13 @@
 
   const duplicateCompetition = $derived(
     duplicateCompetitionMutation(competitionId),
+  );
+
+  const problemsQuery = $derived(
+    getProblemsQuery(competitionId, { enabled: () => !!open }),
+  );
+  const categoriesQuery = $derived(
+    getCategoriesQuery(competitionId, { enabled: () => !!open }),
   );
 
   const handleDuplication = () => {
@@ -81,10 +92,16 @@
             >. Tickets, results and raffles will not be copied.
           </p>
           <wa-checkbox {@attach name("includeProblems")} checked>
-            Copy problems
+            Copy all {problemsQuery.data
+              ? `${problemsQuery.data.length} `
+              : ""}{problemsQuery.data?.length === 1 ? "problem" : "problems"}
           </wa-checkbox>
           <wa-checkbox {@attach name("includeCategories")} checked>
-            Copy categories
+            Copy all {categoriesQuery.data
+              ? `${categoriesQuery.data.length} `
+              : ""}{categoriesQuery.data?.length === 1
+              ? "category"
+              : "categories"}
           </wa-checkbox>
           <NameRetentionInput />
         </div>
