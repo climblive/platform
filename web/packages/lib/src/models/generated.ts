@@ -106,6 +106,7 @@ export interface Competition {
   timeBegin?: Date;
   timeEnd?: Date;
   created: Date;
+  duplicatedFrom?: CompetitionID;
   registeredCompetitors: number /* int */;
 }
 export interface CompetitionTemplate {
