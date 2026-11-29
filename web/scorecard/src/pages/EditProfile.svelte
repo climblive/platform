@@ -313,7 +313,7 @@
   .profile-page {
     display: flex;
     flex-direction: column;
-    gap: var(--wa-space-2xl);
+    gap: var(--wa-space-l);
     padding: var(--wa-space-m);
   }
 
@@ -329,6 +329,10 @@
     display: flex;
     flex-direction: column;
     gap: var(--wa-space-s);
+
+    & + section {
+      margin-block-start: var(--wa-space-m);
+    }
   }
 
   .section-heading {
