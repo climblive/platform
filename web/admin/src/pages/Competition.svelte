@@ -38,6 +38,11 @@
   const selfQuery = $derived(getSelfQuery());
 
   const competition = $derived(competitionQuery.data);
+  const sourceCompetitionQuery = $derived(
+    competition?.duplicatedFrom != null
+      ? getCompetitionQuery(competition.duplicatedFrom)
+      : undefined,
+  );
   const organizerId = $derived(competition?.ownership.organizerId);
   const self = $derived(selfQuery.data);
 
@@ -235,13 +240,13 @@
     <p class="created">
       Competition created on <time datetime={competition.created.toISOString()}
         >{format(competition.created, "PPp")}</time
-      >
+      >.
       {#if competition.duplicatedFrom !== null}
-        <br />
-        Duplicated from
+        Duplicated from competition
         <Link to={`/admin/competitions/${competition.duplicatedFrom}`}
-          >competition #{competition.duplicatedFrom}</Link
-        >
+          >{sourceCompetitionQuery?.data?.name ??
+            `#${competition.duplicatedFrom}`}</Link
+        >.
       {/if}
     </p>
   {/if}
