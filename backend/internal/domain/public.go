@@ -92,6 +92,7 @@ type Competition struct {
 	TimeBegin             time.Time     `json:"timeBegin,omitzero"`
 	TimeEnd               time.Time     `json:"timeEnd,omitzero"`
 	Created               time.Time     `json:"created"`
+	DuplicatedFrom        CompetitionID `json:"duplicatedFrom,omitzero"`
 	RegisteredCompetitors int           `json:"registeredCompetitors"`
 }
 

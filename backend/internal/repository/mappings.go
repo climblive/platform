@@ -85,6 +85,7 @@ func competitionToDomain(record database.Competition) domain.Competition {
 		GracePeriod:           time.Duration(record.GracePeriod) * time.Minute,
 		NameRetentionTime:     time.Duration(record.NameRetentionTime) * time.Minute,
 		Created:               record.Created,
+		DuplicatedFrom:        domain.CompetitionID(record.DuplicatedFrom.Int32),
 	}
 
 	return competition

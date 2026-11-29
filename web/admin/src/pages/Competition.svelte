@@ -13,7 +13,7 @@
     getSelfQuery,
   } from "@climblive/lib/queries";
   import { format } from "date-fns";
-  import { navigate } from "svelte-routing";
+  import { Link, navigate } from "svelte-routing";
   import ArchiveCompetition from "./ArchiveCompetition.svelte";
   import CategoryList from "./CategoryList.svelte";
   import DuplicateCompetition from "./DuplicateCompetition.svelte";
@@ -38,6 +38,11 @@
   const selfQuery = $derived(getSelfQuery());
 
   const competition = $derived(competitionQuery.data);
+  const sourceCompetitionQuery = $derived(
+    competition?.duplicatedFrom != null
+      ? getCompetitionQuery(competition.duplicatedFrom)
+      : undefined,
+  );
   const organizerId = $derived(competition?.ownership.organizerId);
   const self = $derived(selfQuery.data);
 
@@ -235,7 +240,14 @@
     <p class="created">
       Competition created on <time datetime={competition.created.toISOString()}
         >{format(competition.created, "PPp")}</time
-      >
+      >.
+      {#if competition.duplicatedFrom !== undefined}
+        Duplicated from competition
+        <Link to={`/admin/competitions/${competition.duplicatedFrom}`}
+          >{sourceCompetitionQuery?.data?.name ??
+            `#${competition.duplicatedFrom}`}</Link
+        >.
+      {/if}
     </p>
   {/if}
 </main>
