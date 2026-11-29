@@ -14,14 +14,16 @@
 </script>
 
 <span class="points">
-  <span class="sizer" aria-hidden="true" data-value={formatter.format(rounded)}
+  <span
+    class="sizer"
+    aria-hidden="true"
+    data-value={formatter.format(rounded) + "p"}
   ></span><wa-number-ticker
     value={rounded}
-    valueFormatter={formatter.format}
+    valueFormatter={(value: number) => formatter.format(value) + "p"}
     duration={500}
-    eager
   ></wa-number-ticker>
-</span>p
+</span>
 
 <style>
   .points {

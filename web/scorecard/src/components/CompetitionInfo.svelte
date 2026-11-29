@@ -1,6 +1,9 @@
 <script lang="ts">
+  import { describeCompetitionRules } from "@/utils/competitionRules";
+  import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/details/details.js";
   import type WaDetails from "@awesome.me/webawesome/dist/components/details/details.js";
+  import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { LabeledText } from "@climblive/lib/components";
   import type { Category, Competition, Problem } from "@climblive/lib/models";
   import { format } from "date-fns";
@@ -16,7 +19,20 @@
 
   let details: WaDetails | undefined = $state();
 
-  const scoreboardUrl = `${location.protocol}//${location.host}/scoreboard/${competition.id}`;
+  const ruleDescriptions = $derived(describeCompetitionRules(competition));
+  const scoreboardUrl = $derived(
+    `${location.origin}/scoreboard/${competition.id}`,
+  );
+
+  function shareScoreboard() {
+    navigator
+      .share({
+        title: competition.name,
+        text: `Follow my results in ${competition.name}!`,
+        url: scoreboardUrl,
+      })
+      .catch(() => {});
+  }
 </script>
 
 <section>
@@ -43,9 +59,16 @@
   <LabeledText label="Number of problems">
     {problems.length.toString()}</LabeledText
   >
-  {#if competition.qualifyingProblems > 0}
-    <LabeledText label="Qualifying problems">
-      {`${competition.qualifyingProblems.toString()} hardest`}
+  {#if ruleDescriptions.length > 0}
+    <LabeledText label="Rules">
+      <ul class="rules" role="list">
+        {#each ruleDescriptions as description (description)}
+          <li>
+            <wa-icon name="dice" aria-hidden="true"></wa-icon>
+            <span>{description}</span>
+          </li>
+        {/each}
+      </ul>
     </LabeledText>
   {/if}
   {#if competition.finalists > 0}
@@ -54,7 +77,16 @@
     </LabeledText>
   {/if}
   <LabeledText label="Scoreboard">
-    <a href={scoreboardUrl} target="_blank">{scoreboardUrl}</a>
+    <span class="scoreboard-link">
+      <a href={scoreboardUrl} target="_blank">{scoreboardUrl}</a>
+      {#if typeof navigator.share === "function"}
+        <span class="share-button">
+          <wa-button size="small" appearance="plain" onclick={shareScoreboard}>
+            <wa-icon name="share-nodes" label="Share scoreboard"></wa-icon>
+          </wa-button>
+        </span>
+      {/if}
+    </span>
   </LabeledText>
 </section>
 {#if competition.info}
@@ -94,5 +126,40 @@
 
   wa-details::part(content) {
     padding-top: 0;
+  }
+
+  .rules {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    li {
+      display: flex;
+      align-items: center;
+      gap: var(--wa-space-2xs);
+    }
+
+    wa-icon {
+      flex-shrink: 0;
+    }
+  }
+
+  .scoreboard-link {
+    display: flex;
+    align-items: center;
+    gap: var(--wa-space-xs);
+
+    a {
+      min-width: 0;
+      overflow-wrap: anywhere;
+    }
+
+    .share-button {
+      display: flex;
+      align-items: center;
+      flex-shrink: 0;
+      height: 1lh;
+      overflow-y: visible;
+    }
   }
 </style>
