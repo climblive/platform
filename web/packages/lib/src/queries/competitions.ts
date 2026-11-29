@@ -8,6 +8,7 @@ import {
 import { ApiClient } from "../Api";
 import {
   type Competition,
+  type CompetitionDuplicationRequest,
   type CompetitionPatch,
   type CompetitionTemplate,
 } from "../models";
@@ -95,8 +96,8 @@ export const duplicateCompetitionMutation = (competitionId: number) => {
   const client = useQueryClient();
 
   return createMutation(() => ({
-    mutationFn: () =>
-      ApiClient.getInstance().duplicateCompetition(competitionId),
+    mutationFn: (request: CompetitionDuplicationRequest) =>
+      ApiClient.getInstance().duplicateCompetition(competitionId, request),
     onSuccess: (duplicatedCompetition) => {
       let queryKey: QueryKey = [
         "competitions",

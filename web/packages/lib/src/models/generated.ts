@@ -140,6 +140,11 @@ export interface CompetitionPatch {
   info?: string;
   gracePeriod?: number;
 }
+export interface CompetitionDuplicationRequest {
+  includeProblems: boolean;
+  includeCategories: boolean;
+  nameRetentionTime: number;
+}
 export interface CompetitionTransferRequest {
   newOrganizerId: OrganizerID;
 }

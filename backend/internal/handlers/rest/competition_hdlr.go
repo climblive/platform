@@ -21,7 +21,7 @@ type competitionUseCase interface {
 	ArchiveCompetition(ctx context.Context, competitionID domain.CompetitionID) (domain.Competition, error)
 	RestoreCompetition(ctx context.Context, competitionID domain.CompetitionID) (domain.Competition, error)
 	CreateCompetition(ctx context.Context, organizerID domain.OrganizerID, template domain.CompetitionTemplate) (domain.Competition, error)
-	DuplicateCompetition(ctx context.Context, competitionID domain.CompetitionID) (domain.Competition, error)
+	DuplicateCompetition(ctx context.Context, competitionID domain.CompetitionID, request domain.CompetitionDuplicationRequest) (domain.Competition, error)
 	TransferCompetition(ctx context.Context, competitionID domain.CompetitionID, newOrganizerID domain.OrganizerID) (domain.Competition, error)
 }
 
@@ -165,7 +165,12 @@ func (hdlr *competitionHandler) DuplicateCompetition(w http.ResponseWriter, r *h
 		return
 	}
 
-	duplicatedCompetition, err := hdlr.competitionUseCase.DuplicateCompetition(r.Context(), competitionID)
+	var request domain.CompetitionDuplicationRequest
+	if !readJSON(w, r, &request) {
+		return
+	}
+
+	duplicatedCompetition, err := hdlr.competitionUseCase.DuplicateCompetition(r.Context(), competitionID, request)
 	if err != nil {
 		handleError(w, err)
 		return

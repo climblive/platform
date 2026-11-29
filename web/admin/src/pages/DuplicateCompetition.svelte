@@ -1,9 +1,13 @@
 <script lang="ts">
+  import NameRetentionInput from "@/components/NameRetentionInput.svelte";
   import "@awesome.me/webawesome/dist/components/button/button.js";
+  import "@awesome.me/webawesome/dist/components/checkbox/checkbox.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
+  import { GenericForm, name } from "@climblive/lib/forms";
+  import type { CompetitionDuplicationRequest } from "@climblive/lib/models";
   import { duplicateCompetitionMutation } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastUnexpectedError, z } from "@climblive/lib/utils";
   import type { Snippet } from "svelte";
   import { navigate } from "svelte-routing";
 
@@ -20,6 +24,12 @@
 
   let open = $derived(rest.open);
 
+  const formSchema = z.object({
+    includeProblems: z.coerce.boolean().default(false),
+    includeCategories: z.coerce.boolean().default(false),
+    nameRetentionTime: z.coerce.number(),
+  });
+
   const duplicateCompetition = $derived(
     duplicateCompetitionMutation(competitionId),
   );
@@ -32,8 +42,12 @@
     open = false;
   };
 
-  const confirmDuplication = () => {
-    duplicateCompetition.mutate(undefined, {
+  const confirmDuplication = (request: CompetitionDuplicationRequest) => {
+    if (duplicateCompetition.isPending) {
+      return;
+    }
+
+    duplicateCompetition.mutate(request, {
       onSuccess: (duplicate) => {
         handleCancel();
         navigate(`/admin/competitions/${duplicate.id}`);
@@ -49,35 +63,54 @@
   {@render children({ duplicateCompetition: handleDuplication })}
 {/if}
 
-<wa-dialog
-  label="Duplicate competition"
-  {open}
-  onwa-after-hide={() => {
-    open = false;
-    onClose?.();
-  }}
->
-  You are about to create a copy of the competition <strong
-    >{competitionName}</strong
-  >.<br /><br />
-
-  Everything except tickets, results and raffles will be copied.
-  <wa-button slot="footer" appearance="plain" onclick={handleCancel}>
-    Cancel</wa-button
-  >
-  <wa-button
-    slot="footer"
-    variant="warning"
-    onclick={confirmDuplication}
-    loading={duplicateCompetition.isPending}
-  >
-    Duplicate
-    <wa-icon slot="start" name="copy"></wa-icon>
-  </wa-button>
-</wa-dialog>
+<GenericForm schema={formSchema} submit={confirmDuplication}>
+  {#snippet children(form)}
+    <wa-dialog
+      label="Duplicate competition"
+      {open}
+      onwa-after-hide={() => {
+        open = false;
+        onClose?.();
+      }}
+    >
+      {#if open}
+        <div class="wa-stack">
+          <p>
+            You are about to create a copy of the competition <strong
+              >{competitionName}</strong
+            >. Tickets, results and raffles will not be copied.
+          </p>
+          <wa-checkbox {@attach name("includeProblems")} checked>
+            Include problems
+          </wa-checkbox>
+          <wa-checkbox {@attach name("includeCategories")} checked>
+            Include categories
+          </wa-checkbox>
+          <NameRetentionInput />
+        </div>
+      {/if}
+      <wa-button slot="footer" appearance="plain" onclick={handleCancel}>
+        Cancel</wa-button
+      >
+      <wa-button
+        slot="footer"
+        variant="warning"
+        onclick={() => form.requestSubmit()}
+        loading={duplicateCompetition.isPending}
+      >
+        Duplicate
+        <wa-icon slot="start" name="copy"></wa-icon>
+      </wa-button>
+    </wa-dialog>
+  {/snippet}
+</GenericForm>
 
 <style>
   wa-dialog {
     white-space: normal;
+  }
+
+  p {
+    margin: 0;
   }
 </style>
