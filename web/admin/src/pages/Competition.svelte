@@ -241,7 +241,7 @@
       Competition created on <time datetime={competition.created.toISOString()}
         >{format(competition.created, "PPp")}</time
       >.
-      {#if competition.duplicatedFrom !== null}
+      {#if competition.duplicatedFrom !== undefined}
         Duplicated from competition
         <Link to={`/admin/competitions/${competition.duplicatedFrom}`}
           >{sourceCompetitionQuery?.data?.name ??

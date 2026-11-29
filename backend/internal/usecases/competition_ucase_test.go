@@ -728,7 +728,7 @@ func TestDuplicateCompetition(t *testing.T) {
 			fakedDuplicatedCompetition.ID = fakedDuplicatedCompetitionID
 			fakedDuplicatedCompetition.Name = "Original Competition (Copy)"
 			fakedDuplicatedCompetition.Created = time.Now()
-			fakedDuplicatedCompetition.DuplicatedFrom = &fakedCompetitionID
+			fakedDuplicatedCompetition.DuplicatedFrom = fakedCompetitionID
 
 			mockedAuthorizer.
 				On("HasOwnership", mock.Anything, fakedOwnership).
@@ -757,7 +757,7 @@ func TestDuplicateCompetition(t *testing.T) {
 					expected := fakedDuplicatedCompetition
 					expected.ID = 0
 
-					return assert.ObjectsAreEqual(expected, competition)
+					return competition == expected
 				})).
 				Return(fakedDuplicatedCompetition, nil)
 
@@ -811,7 +811,7 @@ func TestDuplicateCompetition(t *testing.T) {
 			assert.NotZero(t, timeEnd, duplicatedCompetition.TimeEnd)
 			assert.Equal(t, time.Now(), duplicatedCompetition.Created)
 			assert.NotEqual(t, fakedCompetition.Created, duplicatedCompetition.Created)
-			assert.Equal(t, &fakedCompetitionID, duplicatedCompetition.DuplicatedFrom)
+			assert.Equal(t, fakedCompetitionID, duplicatedCompetition.DuplicatedFrom)
 
 			mockedRepo.AssertExpectations(t)
 			mockedAuthorizer.AssertExpectations(t)

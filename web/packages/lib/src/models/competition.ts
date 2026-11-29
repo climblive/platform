@@ -26,6 +26,6 @@ export const competitionSchema: z.ZodType<Competition> = z.object({
   timeBegin: z.coerce.date().optional(),
   timeEnd: z.coerce.date().optional(),
   created: z.coerce.date(),
-  duplicatedFrom: z.number().nullable(),
+  duplicatedFrom: z.number().optional(),
   registeredCompetitors: z.number(),
 });

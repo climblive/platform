@@ -156,11 +156,7 @@ func (d *Database) StoreCompetition(ctx context.Context, tx domain.Transaction, 
 		GracePeriod:        int32(competition.GracePeriod / time.Minute),
 		NameRetentionTime:  int32(competition.NameRetentionTime / time.Minute),
 		Created:            competition.Created,
-		DuplicatedFrom:     sql.NullInt32{},
-	}
-
-	if competition.DuplicatedFrom != nil {
-		params.DuplicatedFrom = sql.NullInt32{Int32: int32(*competition.DuplicatedFrom), Valid: true}
+		DuplicatedFrom:     makeNullInt32(int32(competition.DuplicatedFrom)),
 	}
 
 	insertID, err := d.WithTx(tx).UpsertCompetition(ctx, params)
