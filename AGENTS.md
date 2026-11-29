@@ -25,6 +25,7 @@
 - **API Calls**: Use TanStack Query through queries in the shared library.
 - **Conditionals**: Always use braces for one-line conditionals; do not use shorthand `if (...) return ...` style.
 - **Styling**: Component-scoped styles in plain CSS (prefer nesting).
+- **Simplicity**: Question every extra wrapper element (including `<div>`) and CSS rule: is it really necessary, or can it be simplified? Prefer existing elements and default styles; add wrappers or styling only when needed.
 - **Web Awesome**: Use the `webawesome` skill for Web Awesome components and styling.
 - **Design Tokens**: Use Web Awesome design tokens whenever possible.
 - **Theme**: Shared theme in `packages/lib/src/theme.css`.
