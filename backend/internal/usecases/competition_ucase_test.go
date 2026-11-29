@@ -672,6 +672,7 @@ func TestDuplicateCompetition(t *testing.T) {
 		SeriesID:           testutils.RandomResourceID[domain.SeriesID](),
 		Name:               "Original Competition",
 		Created:            timeBegin.Add(-24 * time.Hour),
+		Country:            "SE",
 		Description:        "Who is the best climber in Sweden?",
 		QualifyingProblems: 10,
 		Finalists:          7,
@@ -681,6 +682,7 @@ func TestDuplicateCompetition(t *testing.T) {
 		PointDeduction:     2,
 		Info:               "No rules!",
 		GracePeriod:        time.Hour,
+		NameRetentionTime:  14 * 24 * time.Hour,
 		TimeBegin:          timeBegin,
 		TimeEnd:            timeEnd,
 	}
@@ -729,6 +731,7 @@ func TestDuplicateCompetition(t *testing.T) {
 			fakedDuplicatedCompetition.Name = "Original Competition (Copy)"
 			fakedDuplicatedCompetition.Created = time.Now()
 			fakedDuplicatedCompetition.DuplicatedFrom = fakedCompetitionID
+			fakedDuplicatedCompetition.NameRetentionTime = 30 * 24 * time.Hour
 
 			mockedAuthorizer.
 				On("HasOwnership", mock.Anything, fakedOwnership).
@@ -790,7 +793,11 @@ func TestDuplicateCompetition(t *testing.T) {
 				Authorizer: mockedAuthorizer,
 			}
 
-			duplicatedCompetition, err := ucase.DuplicateCompetition(context.Background(), fakedCompetitionID)
+			duplicatedCompetition, err := ucase.DuplicateCompetition(context.Background(), fakedCompetitionID, domain.CompetitionDuplicationRequest{
+				IncludeProblems:   true,
+				IncludeCategories: true,
+				NameRetentionTime: 30 * 24 * time.Hour,
+			})
 
 			require.NoError(t, err)
 			assert.Equal(t, fakedDuplicatedCompetitionID, duplicatedCompetition.ID)
@@ -807,6 +814,7 @@ func TestDuplicateCompetition(t *testing.T) {
 			assert.Equal(t, domain.Tenths(2), duplicatedCompetition.PointDeduction)
 			assert.Equal(t, "No rules!", duplicatedCompetition.Info)
 			assert.Equal(t, time.Hour, duplicatedCompetition.GracePeriod)
+			assert.Equal(t, 30*24*time.Hour, duplicatedCompetition.NameRetentionTime)
 			assert.Equal(t, timeBegin, duplicatedCompetition.TimeBegin)
 			assert.NotZero(t, timeEnd, duplicatedCompetition.TimeEnd)
 			assert.Equal(t, time.Now(), duplicatedCompetition.Created)
@@ -834,7 +842,7 @@ func TestDuplicateCompetition(t *testing.T) {
 			Authorizer: mockedAuthorizer,
 		}
 
-		_, err := ucase.DuplicateCompetition(context.Background(), fakedCompetitionID)
+		_, err := ucase.DuplicateCompetition(context.Background(), fakedCompetitionID, domain.CompetitionDuplicationRequest{})
 
 		require.ErrorIs(t, err, domain.ErrNoOwnership)
 
@@ -862,7 +870,7 @@ func TestDuplicateCompetition(t *testing.T) {
 			Authorizer: mockedAuthorizer,
 		}
 
-		_, err := ucase.DuplicateCompetition(context.Background(), fakedCompetitionID)
+		_, err := ucase.DuplicateCompetition(context.Background(), fakedCompetitionID, domain.CompetitionDuplicationRequest{})
 
 		require.ErrorIs(t, err, domain.ErrArchived)
 

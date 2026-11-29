@@ -129,6 +129,12 @@ type CompetitionPatch struct {
 	GracePeriod        Patch[time.Duration] `json:"gracePeriod,omitzero" tstype:"number"`
 }
 
+type CompetitionDuplicationRequest struct {
+	IncludeProblems   bool          `json:"includeProblems"`
+	IncludeCategories bool          `json:"includeCategories"`
+	NameRetentionTime time.Duration `json:"nameRetentionTime"`
+}
+
 type CompetitionTransferRequest struct {
 	NewOrganizerID OrganizerID `json:"newOrganizerId"`
 }

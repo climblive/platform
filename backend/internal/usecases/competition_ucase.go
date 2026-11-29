@@ -358,7 +358,7 @@ func (uc *CompetitionUseCase) CreateCompetition(ctx context.Context, organizerID
 	return competition, nil
 }
 
-func (uc *CompetitionUseCase) DuplicateCompetition(ctx context.Context, competitionID domain.CompetitionID) (domain.Competition, error) {
+func (uc *CompetitionUseCase) DuplicateCompetition(ctx context.Context, competitionID domain.CompetitionID, request domain.CompetitionDuplicationRequest) (domain.Competition, error) {
 	competition, err := uc.Repo.GetCompetition(ctx, nil, competitionID)
 	if err != nil {
 		return domain.Competition{}, errors.Wrap(err, 0)
@@ -372,21 +372,32 @@ func (uc *CompetitionUseCase) DuplicateCompetition(ctx context.Context, competit
 		return domain.Competition{}, errors.Wrap(domain.ErrArchived, 0)
 	}
 
-	categories, err := uc.Repo.GetCategoriesByCompetition(ctx, nil, competitionID)
-	if err != nil {
-		return domain.Competition{}, errors.Wrap(err, 0)
-	}
-
-	problems, err := uc.Repo.GetProblemsByCompetition(ctx, nil, competitionID)
-	if err != nil {
-		return domain.Competition{}, errors.Wrap(err, 0)
-	}
-
 	duplicatedCompetition := competition
 	duplicatedCompetition.ID = 0
 	duplicatedCompetition.Name += " (Copy)"
 	duplicatedCompetition.Created = time.Now()
 	duplicatedCompetition.DuplicatedFrom = competitionID
+	duplicatedCompetition.NameRetentionTime = request.NameRetentionTime
+
+	if err := (validators.CompetitionValidator{}).Validate(duplicatedCompetition); err != nil {
+		return domain.Competition{}, errors.Wrap(err, 0)
+	}
+
+	var categories []domain.Category
+	if request.IncludeCategories {
+		categories, err = uc.Repo.GetCategoriesByCompetition(ctx, nil, competitionID)
+		if err != nil {
+			return domain.Competition{}, errors.Wrap(err, 0)
+		}
+	}
+
+	var problems []domain.Problem
+	if request.IncludeProblems {
+		problems, err = uc.Repo.GetProblemsByCompetition(ctx, nil, competitionID)
+		if err != nil {
+			return domain.Competition{}, errors.Wrap(err, 0)
+		}
+	}
 
 	tx, err := uc.Repo.Begin()
 	if err != nil {
