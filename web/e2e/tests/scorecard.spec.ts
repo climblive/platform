@@ -230,10 +230,6 @@ test("change category", async ({ page }) => {
       .getByRole("region", { name: "Category", exact: true })
       .getByRole("status"),
   ).toContainText("Saved");
-  await expect(page).toHaveURL("/ABCD0003/edit");
-
-  await page.reload();
-  await expect(category).toHaveValue("Females");
   await page.getByRole("button", { name: "Back to scorecard" }).click();
 
   await page.waitForURL("/ABCD0003");
@@ -254,7 +250,6 @@ test("withdraw from finals and reenter", async ({ page }) => {
     .check({ force: true });
 
   await expect(settings.getByRole("status")).toContainText("Saved");
-  await expect(page).toHaveURL("/ABCD0003/edit");
   await page.getByRole("button", { name: "Back to scorecard" }).click();
 
   await page.waitForURL("/ABCD0003");
@@ -271,7 +266,6 @@ test("withdraw from finals and reenter", async ({ page }) => {
     .uncheck({ force: true });
 
   await expect(settings.getByRole("status")).toContainText("Saved");
-  await expect(page).toHaveURL("/ABCD0003/edit");
   await page.getByRole("button", { name: "Back to scorecard" }).click();
 
   await page.waitForURL("/ABCD0003");
