@@ -92,16 +92,22 @@
             >. Tickets, results and raffles will not be copied.
           </p>
           <wa-checkbox {@attach name("includeProblems")} checked>
-            Copy all {problemsQuery.data
-              ? `${problemsQuery.data.length} `
-              : ""}{problemsQuery.data?.length === 1 ? "problem" : "problems"}
+            {#if problemsQuery.data?.length === 1}
+              Copy 1 problem
+            {:else}
+              Copy all {problemsQuery.data
+                ? `${problemsQuery.data.length} `
+                : ""}problems
+            {/if}
           </wa-checkbox>
           <wa-checkbox {@attach name("includeCategories")} checked>
-            Copy all {categoriesQuery.data
-              ? `${categoriesQuery.data.length} `
-              : ""}{categoriesQuery.data?.length === 1
-              ? "category"
-              : "categories"}
+            {#if categoriesQuery.data?.length === 1}
+              Copy 1 category
+            {:else}
+              Copy all {categoriesQuery.data
+                ? `${categoriesQuery.data.length} `
+                : ""}categories
+            {/if}
           </wa-checkbox>
           <NameRetentionInput />
         </div>
