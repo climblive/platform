@@ -112,18 +112,6 @@
     const select = event.currentTarget as WaSelect;
     const previousValue = competitor?.categoryId?.toString() ?? "";
     const categoryId = Number(select.value);
-    const category = categoriesQuery.data?.find(
-      (category) => category.id === categoryId,
-    );
-
-    if (
-      !category ||
-      isAfter(new Date(), category.timeEnd) ||
-      patchCategory.isPending
-    ) {
-      select.value = previousValue;
-      return;
-    }
 
     patchCategory.mutate(
       { categoryId },
@@ -139,11 +127,6 @@
   const handleSettingsChange = (event: Event) => {
     const toggle = event.currentTarget as WaSwitch;
     const previousValue = competitor?.withdrawnFromFinals ?? false;
-
-    if (patchSettings.isPending) {
-      toggle.checked = previousValue;
-      return;
-    }
 
     patchSettings.mutate(
       { withdrawnFromFinals: toggle.checked },
@@ -231,11 +214,9 @@
         <section aria-labelledby="category-heading">
           <div class="section-heading">
             <h2 id="category-heading">Category</h2>
-            <div class="save-status">
-              {#if patchCategory.isSuccess}
-                <SaveIndicator />
-              {/if}
-            </div>
+            {#if patchCategory.isSuccess}
+              <SaveIndicator />
+            {/if}
           </div>
           <fieldset>
             <wa-select
@@ -267,11 +248,9 @@
         <section aria-labelledby="settings-heading">
           <div class="section-heading">
             <h2 id="settings-heading">Settings</h2>
-            <div class="save-status">
-              {#if patchSettings.isSuccess}
-                <SaveIndicator />
-              {/if}
-            </div>
+            {#if patchSettings.isSuccess}
+              <SaveIndicator />
+            {/if}
           </div>
           <fieldset>
             <wa-switch
@@ -364,20 +343,11 @@
     font-size: var(--wa-font-size-l);
   }
 
-  .save-status {
-    display: flex;
-    align-items: center;
-    justify-content: end;
-    min-inline-size: 5em;
-  }
-
   fieldset {
     display: flex;
     flex-direction: column;
     gap: var(--wa-space-s);
     margin: 0;
-    padding: 0;
-    min-inline-size: 0;
   }
 
   .controls {

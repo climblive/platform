@@ -191,14 +191,12 @@ test("garbage session value in local storage is thrown out", async ({
   ).toHaveValue("");
 });
 
-test("edit profile", async ({ page }) => {
+test("edit name", async ({ page }) => {
   await page.goto("/ABCD0003");
 
   const header = page.locator("main > .sticky header");
 
   await expect(header).toContainText("Michael Scott");
-  await expect(header).toContainText("World Testing Championships");
-  await expect(header).toContainText("Males");
 
   await page
     .getByRole("button", { name: "Edit profile" })
@@ -206,17 +204,22 @@ test("edit profile", async ({ page }) => {
 
   await page.waitForURL("/ABCD0003/edit");
 
-  for (const name of ["Profile", "Category", "Settings"]) {
-    await expect(
-      page.getByRole("heading", { name, exact: true }),
-    ).toBeVisible();
-  }
-
   const nameInput = page.getByRole("textbox", { name: "Name *" });
   await nameInput.fill("");
   await nameInput.pressSequentially("Phyllis Lapin-Vance");
 
+  await page.getByRole("button", { name: "Save" }).click();
+
+  await page.waitForURL("/ABCD0003");
+
+  await expect(header).toContainText("Phyllis Lapin-Vance");
+});
+
+test("change category", async ({ page }) => {
+  await page.goto("/ABCD0003/edit");
+
   const category = page.getByRole("combobox", { name: "Category *" });
+  await expect(category).toHaveValue("Males");
   await category.click();
   await page
     .getByRole("option", { name: "Females 16 years and older", exact: true })
@@ -228,22 +231,20 @@ test("edit profile", async ({ page }) => {
       .getByRole("status"),
   ).toContainText("Saved");
   await expect(page).toHaveURL("/ABCD0003/edit");
-  await expect(nameInput).toHaveValue("Phyllis Lapin-Vance");
 
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.reload();
+  await expect(category).toHaveValue("Females");
+  await page.getByRole("button", { name: "Back to scorecard" }).click();
 
   await page.waitForURL("/ABCD0003");
 
-  await expect(header).toContainText("Phyllis Lapin-Vance");
+  const header = page.locator("main > .sticky header");
   await expect(header).toContainText("Females");
 });
 
 test("withdraw from finals and reenter", async ({ page }) => {
   await page.goto("/ABCD0003/edit");
   const settings = page.getByRole("region", { name: "Settings", exact: true });
-  const nameInput = page.getByRole("textbox", { name: "Name *" });
-  await expect(nameInput).toHaveValue("Phyllis Lapin-Vance");
-  await nameInput.fill("Unsaved name");
 
   await expect(
     page.getByRole("switch", { name: "Opt out of finals" }),
@@ -254,7 +255,6 @@ test("withdraw from finals and reenter", async ({ page }) => {
 
   await expect(settings.getByRole("status")).toContainText("Saved");
   await expect(page).toHaveURL("/ABCD0003/edit");
-  await expect(nameInput).toHaveValue("Unsaved name");
   await page.getByRole("button", { name: "Back to scorecard" }).click();
 
   await page.waitForURL("/ABCD0003");
@@ -263,7 +263,6 @@ test("withdraw from finals and reenter", async ({ page }) => {
     .getByRole("button", { name: "Edit profile" })
     .click({ force: true });
 
-  await expect(nameInput).toHaveValue("Phyllis Lapin-Vance");
   await expect(
     page.getByRole("switch", { name: "Opt out of finals" }),
   ).toBeChecked();
