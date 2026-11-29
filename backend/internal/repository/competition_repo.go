@@ -108,7 +108,7 @@ func (d *Database) GetCompetitionsCurrentlyRunningOrByStartTime(ctx context.Cont
 			Description:        record.Description,
 			ArchivedAt:         record.ArchivedAt,
 			Created:            record.Created,
-			DuplicatedBy:       record.DuplicatedBy,
+			DuplicatedAt:       record.DuplicatedAt,
 			DuplicatedFrom:     record.DuplicatedFrom,
 			Location:           record.Location,
 			Country:            record.Country,
@@ -157,12 +157,12 @@ func (d *Database) StoreCompetition(ctx context.Context, tx domain.Transaction, 
 		GracePeriod:        int32(competition.GracePeriod / time.Minute),
 		NameRetentionTime:  int32(competition.NameRetentionTime / time.Minute),
 		Created:            competition.Created,
-		DuplicatedBy:       sql.NullTime{},
+		DuplicatedAt:       sql.NullTime{},
 		DuplicatedFrom:     sql.NullInt32{},
 	}
 
-	if competition.DuplicatedBy != nil {
-		params.DuplicatedBy = sql.NullTime{Time: *competition.DuplicatedBy, Valid: true}
+	if competition.DuplicatedAt != nil {
+		params.DuplicatedAt = sql.NullTime{Time: *competition.DuplicatedAt, Valid: true}
 	}
 
 	if competition.DuplicatedFrom != nil {

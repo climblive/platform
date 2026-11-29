@@ -19,15 +19,15 @@ const competition = {
 };
 
 test.each([
-  { duplicatedBy: null, duplicatedFrom: null },
-  { duplicatedBy: "2026-11-27T18:00:00Z", duplicatedFrom: 42 },
-  { duplicatedBy: "2026-11-27T18:00:00Z", duplicatedFrom: null },
-  { duplicatedBy: null, duplicatedFrom: 42 },
+  { duplicatedAt: null, duplicatedFrom: null },
+  { duplicatedAt: "2026-11-27T18:00:00Z", duplicatedFrom: 42 },
+  { duplicatedAt: "2026-11-27T18:00:00Z", duplicatedFrom: null },
+  { duplicatedAt: null, duplicatedFrom: 42 },
 ])("parses nullable duplication metadata %j", (metadata) => {
   const parsed = competitionSchema.parse({ ...competition, ...metadata });
 
   expect(parsed.duplicatedFrom).toBe(metadata.duplicatedFrom);
-  expect(parsed.duplicatedBy).toEqual(
-    metadata.duplicatedBy === null ? null : new Date(metadata.duplicatedBy),
+  expect(parsed.duplicatedAt).toEqual(
+    metadata.duplicatedAt === null ? null : new Date(metadata.duplicatedAt),
   );
 });

@@ -85,12 +85,12 @@ func competitionToDomain(record database.Competition) domain.Competition {
 		GracePeriod:           time.Duration(record.GracePeriod) * time.Minute,
 		NameRetentionTime:     time.Duration(record.NameRetentionTime) * time.Minute,
 		Created:               record.Created,
-		DuplicatedBy:          nil,
+		DuplicatedAt:          nil,
 		DuplicatedFrom:        nil,
 	}
 
-	if record.DuplicatedBy.Valid {
-		competition.DuplicatedBy = &record.DuplicatedBy.Time
+	if record.DuplicatedAt.Valid {
+		competition.DuplicatedAt = &record.DuplicatedAt.Time
 	}
 
 	if record.DuplicatedFrom.Valid {
