@@ -106,7 +106,6 @@ export interface Competition {
   timeBegin?: Date;
   timeEnd?: Date;
   created: Date;
-  duplicatedAt: Date | null;
   duplicatedFrom: CompetitionID | null;
   registeredCompetitors: number /* int */;
 }

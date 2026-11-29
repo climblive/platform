@@ -39,7 +39,6 @@ type Competition struct {
 	GracePeriod        int32
 	NameRetentionTime  int32
 	Created            time.Time
-	DuplicatedAt       sql.NullTime
 	DuplicatedFrom     sql.NullInt32
 }
 

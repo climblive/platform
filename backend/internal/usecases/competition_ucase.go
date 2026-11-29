@@ -343,7 +343,6 @@ func (uc *CompetitionUseCase) CreateCompetition(ctx context.Context, organizerID
 		GracePeriod:           tmpl.GracePeriod,
 		NameRetentionTime:     tmpl.NameRetentionTime,
 		Created:               time.Now(),
-		DuplicatedAt:          nil,
 		DuplicatedFrom:        nil,
 	}
 
@@ -387,7 +386,6 @@ func (uc *CompetitionUseCase) DuplicateCompetition(ctx context.Context, competit
 	duplicatedCompetition.ID = 0
 	duplicatedCompetition.Name += " (Copy)"
 	duplicatedCompetition.Created = time.Now()
-	duplicatedCompetition.DuplicatedAt = &duplicatedCompetition.Created
 	duplicatedCompetition.DuplicatedFrom = &competitionID
 
 	tx, err := uc.Repo.Begin()

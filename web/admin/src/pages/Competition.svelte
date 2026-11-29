@@ -236,13 +236,6 @@
       Competition created on <time datetime={competition.created.toISOString()}
         >{format(competition.created, "PPp")}</time
       >
-      {#if competition.duplicatedAt !== null}
-        <br />
-        Duplicated on
-        <time datetime={competition.duplicatedAt.toISOString()}
-          >{format(competition.duplicatedAt, "PPp")}</time
-        >
-      {/if}
       {#if competition.duplicatedFrom !== null}
         <br />
         Duplicated from
