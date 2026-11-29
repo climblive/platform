@@ -81,10 +81,10 @@
             >. Tickets, results and raffles will not be copied.
           </p>
           <wa-checkbox {@attach name("includeProblems")} checked>
-            Include problems
+            Copy problems
           </wa-checkbox>
           <wa-checkbox {@attach name("includeCategories")} checked>
-            Include categories
+            Copy categories
           </wa-checkbox>
           <NameRetentionInput />
         </div>
