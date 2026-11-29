@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"github.com/climblive/platform/backend/internal/domain"
+	"github.com/climblive/platform/backend/internal/testutils"
 	"github.com/climblive/platform/backend/internal/usecases/validators"
 	"github.com/stretchr/testify/assert"
 )
@@ -14,7 +15,7 @@ func TestProblemValidator(t *testing.T) {
 	validProblem := func() domain.Problem {
 		return domain.Problem{
 			ID:                 domain.ProblemID(1),
-			CompetitionID:      domain.CompetitionID(1),
+			CompetitionID:      testutils.RandomCompetitionID(),
 			Number:             1,
 			HoldColorPrimary:   "#ffffff",
 			HoldColorSecondary: "#000000",

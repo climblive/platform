@@ -17,7 +17,7 @@ func competitorToDomain(record database.GetCompetitorRow) domain.Competitor {
 			CompetitorID: nillableIntToResourceID[domain.CompetitorID](&record.Competitor.ID),
 		},
 		Result:              nil,
-		CompetitionID:       domain.CompetitionID(record.Competitor.CompetitionID),
+		CompetitionID:       uuid.MustParse(record.Competitor.CompetitionID),
 		CategoryID:          domain.CategoryID(record.Competitor.CategoryID.Int32),
 		RegistrationCode:    record.Competitor.RegistrationCode,
 		Name:                record.Competitor.Name.String,
@@ -51,7 +51,7 @@ func categoryToDomain(record database.Category) domain.Category {
 			OrganizerID:  domain.OrganizerID(record.OrganizerID),
 			CompetitorID: nil,
 		},
-		CompetitionID: domain.CompetitionID(record.CompetitionID),
+		CompetitionID: uuid.MustParse(record.CompetitionID),
 		Name:          record.Name,
 		Description:   record.Description.String,
 		TimeBegin:     record.TimeBegin,
@@ -61,7 +61,7 @@ func categoryToDomain(record database.Category) domain.Category {
 
 func competitionToDomain(record database.Competition) domain.Competition {
 	competition := domain.Competition{
-		ID: domain.CompetitionID(record.ID),
+		ID: uuid.MustParse(record.ID),
 		Ownership: domain.OwnershipData{
 			OrganizerID:  domain.OrganizerID(record.OrganizerID),
 			CompetitorID: nil,
@@ -85,7 +85,7 @@ func competitionToDomain(record database.Competition) domain.Competition {
 		GracePeriod:           time.Duration(record.GracePeriod) * time.Minute,
 		NameRetentionTime:     time.Duration(record.NameRetentionTime) * time.Minute,
 		Created:               record.Created,
-		DuplicatedFrom:        domain.CompetitionID(record.DuplicatedFrom.Int32),
+		DuplicatedFrom:        uuidFromNullString(record.DuplicatedFrom),
 	}
 
 	return competition
@@ -98,7 +98,7 @@ func problemToDomain(record database.Problem) domain.Problem {
 			OrganizerID:  domain.OrganizerID(record.OrganizerID),
 			CompetitorID: nil,
 		},
-		CompetitionID:      domain.CompetitionID(record.CompetitionID),
+		CompetitionID:      uuid.MustParse(record.CompetitionID),
 		Number:             int(record.Number),
 		HoldColorPrimary:   record.HoldColorPrimary,
 		HoldColorSecondary: record.HoldColorSecondary.String,
@@ -122,7 +122,7 @@ func tickToDomain(record database.Tick) domain.Tick {
 			CompetitorID: nillableIntToResourceID[domain.CompetitorID](&record.CompetitorID),
 		},
 		Timestamp:     record.Timestamp,
-		CompetitionID: domain.CompetitionID(record.CompetitionID),
+		CompetitionID: uuid.MustParse(record.CompetitionID),
 		Revision:      int(record.Revision),
 		ProblemID:     domain.ProblemID(record.ProblemID),
 		Zone1:         record.Zone1,
@@ -161,7 +161,7 @@ func raffleToDomain(record database.Raffle) domain.Raffle {
 			OrganizerID:  domain.OrganizerID(record.OrganizerID),
 			CompetitorID: nil,
 		},
-		CompetitionID: domain.CompetitionID(record.CompetitionID),
+		CompetitionID: uuid.MustParse(record.CompetitionID),
 	}
 }
 
@@ -187,6 +187,20 @@ func organizerInviteToDomain(record database.OrganizerInvite, organizerName stri
 		OrganizerName: organizerName,
 		ExpiresAt:     record.ExpiresAt,
 	}
+}
+
+func uuidFromNullString(value sql.NullString) uuid.UUID {
+	if !value.Valid {
+		return uuid.Nil()
+	}
+	return uuid.MustParse(value.String)
+}
+
+func makeNullUUID(value uuid.UUID) sql.NullString {
+	if value == uuid.Nil() {
+		return sql.NullString{}
+	}
+	return makeNullString(value.String())
 }
 
 func makeNullString(value string) sql.NullString {

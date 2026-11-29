@@ -11,7 +11,7 @@ import (
 )
 
 func (d *Database) GetCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) (domain.Competition, error) {
-	record, err := d.WithTx(tx).GetCompetition(ctx, int32(competitionID))
+	record, err := d.WithTx(tx).GetCompetition(ctx, competitionID.String())
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return domain.Competition{}, errors.Wrap(domain.ErrNotFound, 0)
@@ -138,7 +138,7 @@ func (d *Database) GetCompetitionsCurrentlyRunningOrByStartTime(ctx context.Cont
 
 func (d *Database) StoreCompetition(ctx context.Context, tx domain.Transaction, competition domain.Competition) (domain.Competition, error) {
 	params := database.UpsertCompetitionParams{
-		ID:                 int32(competition.ID),
+		ID:                 competition.ID.String(),
 		OrganizerID:        int32(competition.Ownership.OrganizerID),
 		ArchivedAt:         makeNullTime(competition.ArchivedAt),
 		SeriesID:           makeNullInt32(int32(competition.SeriesID)),
@@ -156,23 +156,19 @@ func (d *Database) StoreCompetition(ctx context.Context, tx domain.Transaction, 
 		GracePeriod:        int32(competition.GracePeriod / time.Minute),
 		NameRetentionTime:  int32(competition.NameRetentionTime / time.Minute),
 		Created:            competition.Created,
-		DuplicatedFrom:     makeNullInt32(int32(competition.DuplicatedFrom)),
+		DuplicatedFrom:     makeNullUUID(competition.DuplicatedFrom),
 	}
 
-	insertID, err := d.WithTx(tx).UpsertCompetition(ctx, params)
+	err := d.WithTx(tx).UpsertCompetition(ctx, params)
 	if err != nil {
 		return domain.Competition{}, errors.Wrap(err, 0)
-	}
-
-	if insertID != 0 {
-		competition.ID = domain.CompetitionID(insertID)
 	}
 
 	return competition, err
 }
 
 func (d *Database) DeleteCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) error {
-	err := d.WithTx(tx).DeleteCompetition(ctx, int32(competitionID))
+	err := d.WithTx(tx).DeleteCompetition(ctx, competitionID.String())
 	if err != nil {
 		return errors.Wrap(err, 0)
 	}
