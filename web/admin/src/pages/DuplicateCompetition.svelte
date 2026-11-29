@@ -74,7 +74,7 @@
       }}
     >
       {#if open}
-        <div class="wa-stack">
+        <div class="content">
           <p>
             You are about to create a copy of the competition <strong
               >{competitionName}</strong
@@ -108,6 +108,12 @@
 <style>
   wa-dialog {
     white-space: normal;
+  }
+
+  .content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wa-space-m);
   }
 
   p {
