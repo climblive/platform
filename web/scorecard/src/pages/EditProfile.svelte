@@ -152,15 +152,10 @@
         competitor.scrubbedAt !== undefined || competitionState === "ENDED"}
 
       <div class="profile-page">
-        <wa-button
-          class="back-button"
-          size="s"
-          appearance="plain"
-          onclick={gotoScorecard}
-        >
-          <wa-icon slot="start" name="arrow-left"></wa-icon>
+        <a class="back-link" href={`/${competitor.registrationCode}`}>
+          <wa-icon name="arrow-left"></wa-icon>
           Back to scorecard
-        </wa-button>
+        </a>
 
         <section aria-labelledby="profile-heading">
           <h2 id="profile-heading">Profile</h2>
@@ -317,12 +312,11 @@
     padding: var(--wa-space-m);
   }
 
-  .back-button {
+  .back-link {
     align-self: start;
-
-    &::part(base) {
-      padding-inline: 0;
-    }
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wa-space-xs);
   }
 
   section {
