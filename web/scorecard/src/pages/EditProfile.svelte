@@ -1,7 +1,7 @@
 <script lang="ts">
-  import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import type { ScorecardSession } from "@/types";
   import "@awesome.me/webawesome/dist/components/button/button.js";
+  import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import type WaDialog from "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
@@ -18,9 +18,9 @@
   import { checked, GenericForm, name, value } from "@climblive/lib/forms";
   import type { CompetitorPatch } from "@climblive/lib/models";
   import {
-    getCompetitorQuery,
-    getCompetitionQuery,
     getCategoriesQuery,
+    getCompetitionQuery,
+    getCompetitorQuery,
     patchCompetitorMutation,
     scrubCompetitorMutation,
   } from "@climblive/lib/queries";
@@ -150,7 +150,14 @@
         competitor.scrubbedAt !== undefined || competitionState === "ENDED"}
 
       <div class="profile-page">
-        <a class="back-link" href={`/${competitor.registrationCode}`}>
+        <a
+          class="back-link"
+          href={`/${competitor.registrationCode}`}
+          onclick={(event) => {
+            event.preventDefault();
+            gotoScorecard();
+          }}
+        >
           <wa-icon name="arrow-left"></wa-icon>
           Back to scorecard
         </a>
@@ -318,10 +325,6 @@
     display: flex;
     flex-direction: column;
     gap: var(--wa-space-s);
-
-    & + section {
-      margin-block-start: var(--wa-space-m);
-    }
   }
 
   .section-heading {
