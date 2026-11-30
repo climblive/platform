@@ -312,7 +312,6 @@
     display: inline-flex;
     align-items: center;
     gap: var(--wa-space-xs);
-    font-size: var(--wa-font-size-s);
   }
 
   section {
