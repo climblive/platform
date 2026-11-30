@@ -87,7 +87,7 @@
     margin-block-start: var(--wa-space-2xs);
     font-size: var(--wa-font-size-m);
     color: var(--wa-color-text-quiet);
-    line-height: var(--wa-line-height-condensed);
+    line-height: var(--wa-line-height-normal);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
