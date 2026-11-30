@@ -141,7 +141,7 @@
         <wa-button
           size="s"
           appearance="outlined"
-          variant="brand"
+          variant="neutral"
           onclick={() =>
             navigate(`/admin/competitions/${competition.id}/tickets`)}
         >
