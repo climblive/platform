@@ -4,6 +4,7 @@
   import ProblemView from "@/components/ProblemView.svelte";
   import Summary from "@/components/Summary.svelte";
   import type { ScorecardSession } from "@/types";
+  import { pointsAvailability } from "@/utils/pointsAvailability";
   import type { WaTabShowEvent } from "@awesome.me/webawesome";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
@@ -51,7 +52,7 @@
     updateRulesInQueryCache,
     updateTickInQueryCache,
   } from "@climblive/lib/queries";
-  import { roundPoints } from "@climblive/lib/utils";
+  import { roundPoints, SyncedTime } from "@climblive/lib/utils";
   import { useQueryClient } from "@tanstack/svelte-query";
   import { getContext, onDestroy, onMount } from "svelte";
   import { type Readable } from "svelte/store";
@@ -81,6 +82,10 @@
   const placement = $derived(competitor?.result?.placement);
   const finalist = $derived(competitor?.result?.finalist ?? false);
   let competition = $derived(competitionQuery.data);
+  const time = new SyncedTime(1_000);
+  const pointsUnavailableLabel = $derived(
+    pointsAvailability(competition?.timeBegin, time.current),
+  );
   let categories = $derived(categoriesQuery.data);
   let ticks = $derived(ticksQuery.data);
   let selectedCategory = $derived(
@@ -412,6 +417,9 @@
 
   onMount(() => {
     startEventSubscription();
+    time.start();
+
+    return () => time.stop();
   });
 
   onDestroy(() => {
@@ -517,6 +525,7 @@
                     counted={competition.qualifyingProblems === 0 ||
                       (!!tick && countedTickIds.has(tick.id))}
                     enablePoints={competition.usePoints}
+                    {pointsUnavailableLabel}
                     enableAttempts={!competition.usePoints ||
                       competition.maxAttempts > 0 ||
                       competition.pointDeduction > 0}

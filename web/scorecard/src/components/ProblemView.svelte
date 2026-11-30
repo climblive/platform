@@ -17,6 +17,7 @@
     disabled: boolean;
     counted: boolean;
     enablePoints: boolean;
+    pointsUnavailableLabel: string;
     enableAttempts: boolean;
   }
 
@@ -26,6 +27,7 @@
     disabled,
     counted,
     enablePoints,
+    pointsUnavailableLabel,
     enableAttempts,
   }: Props = $props();
 </script>
@@ -61,6 +63,8 @@
           </span>
         {/if}
       </span>
+    {:else if enablePoints}
+      <span class="points-pending">{pointsUnavailableLabel}</span>
     {/if}
 
     {#if problem.description}
@@ -141,6 +145,14 @@
 
     & .flash {
       font-size: var(--wa-font-size-s);
+    }
+
+    & .points-pending {
+      max-inline-size: 8rem;
+      white-space: normal;
+      font-size: var(--wa-font-size-2xs);
+      line-height: var(--wa-line-height-condensed);
+      color: var(--wa-color-text-quiet);
     }
   }
 
