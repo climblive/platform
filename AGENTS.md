@@ -33,6 +33,8 @@
 
 ## Testing Guidelines
 
+- Always ask the user for confirmation before adding a test.
+
 ### Backend
 
 - The simulator (`backend/cmd/simulator`) must never have tests.
