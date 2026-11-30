@@ -122,7 +122,7 @@
     {:else}
       <CompetitionDashboard {competitionId} />
 
-      <div class="shortcuts">
+      <div class="results">
         <wa-button
           size="s"
           appearance="outlined"
@@ -131,16 +131,6 @@
             navigate(`/admin/competitions/${competition.id}/results`)}
         >
           View results
-          <wa-icon slot="end" name="arrow-right"></wa-icon>
-        </wa-button>
-        <wa-button
-          size="s"
-          appearance="outlined"
-          variant="brand"
-          onclick={() =>
-            navigate(`/admin/competitions/${competition.id}/tickets`)}
-        >
-          View tickets
           <wa-icon slot="end" name="arrow-right"></wa-icon>
         </wa-button>
       </div>
@@ -291,10 +281,7 @@
     flex-wrap: wrap;
   }
 
-  .shortcuts {
-    display: flex;
-    gap: var(--wa-space-xs);
-    flex-wrap: wrap;
+  .results {
     margin-block-start: var(--wa-space-m);
   }
 
