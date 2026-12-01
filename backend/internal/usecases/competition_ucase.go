@@ -49,6 +49,7 @@ type CompetitionUseCase struct {
 	ResultKeeper       domain.ResultKeeper
 	ScoreEngineManager scoreEngineManager
 	EventBroker        domain.EventBroker
+	UUIDGenerator      domain.UUIDGenerator
 }
 
 var sanitizationPolicy = bluemonday.UGCPolicy()
@@ -319,7 +320,7 @@ func (uc *CompetitionUseCase) CreateCompetition(ctx context.Context, organizerID
 	}
 
 	competition := domain.Competition{
-		ID: 0,
+		ID: uc.UUIDGenerator.Generate(),
 		Ownership: domain.OwnershipData{
 			OrganizerID:  organizerID,
 			CompetitorID: nil,
@@ -343,7 +344,7 @@ func (uc *CompetitionUseCase) CreateCompetition(ctx context.Context, organizerID
 		GracePeriod:           tmpl.GracePeriod,
 		NameRetentionTime:     tmpl.NameRetentionTime,
 		Created:               time.Now(),
-		DuplicatedFrom:        0,
+		DuplicatedFrom:        domain.CompetitionID{},
 	}
 
 	if err := (validators.CompetitionValidator{}).Validate(competition); err != nil {
@@ -373,7 +374,7 @@ func (uc *CompetitionUseCase) DuplicateCompetition(ctx context.Context, competit
 	}
 
 	duplicatedCompetition := competition
-	duplicatedCompetition.ID = 0
+	duplicatedCompetition.ID = uc.UUIDGenerator.Generate()
 	duplicatedCompetition.Name += " (Copy)"
 	duplicatedCompetition.Created = time.Now()
 	duplicatedCompetition.DuplicatedFrom = competitionID
