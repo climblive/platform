@@ -20,6 +20,7 @@
     EmptyState,
     LabeledText,
     RegistrationCode,
+    SaveIndicator,
     Score,
     useEvents,
   } from "@climblive/lib/components";
@@ -66,6 +67,11 @@
   const competitorQuery = $derived(getCompetitorQuery(competitorId));
   const patchCompetitor = $derived(patchCompetitorMutation(competitorId));
   const scrubCompetitor = $derived(scrubCompetitorMutation(competitorId));
+  const settingsMutation = $derived(
+    scrubCompetitor.submittedAt > patchCompetitor.submittedAt
+      ? scrubCompetitor
+      : patchCompetitor,
+  );
   const competitor = $derived(competitorQuery.data);
   const competitionId = $derived(competitor?.competitionId ?? 0);
 
@@ -392,7 +398,14 @@
       ></TickList>
     {/if}
 
-    <h2>Settings</h2>
+    <div class="settings-header">
+      <h2>Settings</h2>
+      {#if settingsMutation.isSuccess}
+        {#key settingsMutation.submittedAt}
+          <SaveIndicator />
+        {/key}
+      {/if}
+    </div>
     <wa-divider style="--color: var(--wa-color-brand-fill-normal);"
     ></wa-divider>
     <div class="controls">
@@ -502,6 +515,17 @@
 
   h2 {
     margin-top: var(--wa-space-2xl);
+  }
+
+  .settings-header {
+    display: flex;
+    align-items: center;
+    gap: var(--wa-space-s);
+    margin-block-start: var(--wa-space-2xl);
+
+    h2 {
+      margin: 0;
+    }
   }
 
   section {
