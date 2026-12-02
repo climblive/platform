@@ -67,11 +67,6 @@
   const competitorQuery = $derived(getCompetitorQuery(competitorId));
   const patchCompetitor = $derived(patchCompetitorMutation(competitorId));
   const scrubCompetitor = $derived(scrubCompetitorMutation(competitorId));
-  const settingsMutation = $derived(
-    scrubCompetitor.submittedAt > patchCompetitor.submittedAt
-      ? scrubCompetitor
-      : patchCompetitor,
-  );
   const competitor = $derived(competitorQuery.data);
   const competitionId = $derived(competitor?.competitionId ?? 0);
 
@@ -400,8 +395,8 @@
 
     <div class="settings-header">
       <h2>Settings</h2>
-      {#if settingsMutation.isSuccess}
-        {#key settingsMutation.submittedAt}
+      {#if patchCompetitor.isSuccess}
+        {#key patchCompetitor.submittedAt}
           <SaveIndicator />
         {/key}
       {/if}
