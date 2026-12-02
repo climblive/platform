@@ -28,22 +28,54 @@ func TestGetCategory(t *testing.T) {
 		Ownership: fakedOwnership,
 	}
 
-	mockedRepo := new(repositoryMock)
+	makeMocks := func() (*repositoryMock, *authorizerMock) {
+		mockedRepo := new(repositoryMock)
+		mockedRepo.
+			On("GetCategory", mock.Anything, nil, fakedCategoryID).
+			Return(fakedCategory, nil)
 
-	mockedRepo.
-		On("GetCategory", mock.Anything, nil, fakedCategoryID).
-		Return(fakedCategory, nil)
-
-	ucase := usecases.CategoryUseCase{
-		Repo: mockedRepo,
+		return mockedRepo, new(authorizerMock)
 	}
 
-	category, err := ucase.GetCategory(context.Background(), fakedCategoryID)
+	t.Run("HappyCase", func(t *testing.T) {
+		mockedRepo, mockedAuthorizer := makeMocks()
+		mockedAuthorizer.
+			On("HasOwnership", mock.Anything, fakedOwnership).
+			Return(domain.OrganizerRole, nil)
 
-	require.NoError(t, err)
-	assert.Equal(t, fakedCategory, category)
+		ucase := usecases.CategoryUseCase{
+			Repo:       mockedRepo,
+			Authorizer: mockedAuthorizer,
+		}
 
-	mockedRepo.AssertExpectations(t)
+		category, err := ucase.GetCategory(context.Background(), fakedCategoryID)
+
+		require.NoError(t, err)
+		assert.Equal(t, fakedCategory, category)
+
+		mockedRepo.AssertExpectations(t)
+		mockedAuthorizer.AssertExpectations(t)
+	})
+
+	t.Run("BadCredentials", func(t *testing.T) {
+		mockedRepo, mockedAuthorizer := makeMocks()
+		mockedAuthorizer.
+			On("HasOwnership", mock.Anything, fakedOwnership).
+			Return(domain.NilRole, domain.ErrNoOwnership)
+
+		ucase := usecases.CategoryUseCase{
+			Repo:       mockedRepo,
+			Authorizer: mockedAuthorizer,
+		}
+
+		category, err := ucase.GetCategory(context.Background(), fakedCategoryID)
+
+		require.ErrorIs(t, err, domain.ErrNoOwnership)
+		assert.Empty(t, category)
+
+		mockedRepo.AssertExpectations(t)
+		mockedAuthorizer.AssertExpectations(t)
+	})
 }
 
 func TestGetCategoriesByCompetition(t *testing.T) {
