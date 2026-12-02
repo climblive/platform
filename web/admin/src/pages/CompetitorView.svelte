@@ -396,9 +396,7 @@
     <div class="settings-header">
       <h2>Settings</h2>
       {#if patchCompetitor.isSuccess}
-        {#key patchCompetitor.submittedAt}
-          <SaveIndicator />
-        {/key}
+        <SaveIndicator />
       {/if}
     </div>
     <wa-divider style="--color: var(--wa-color-brand-fill-normal);"
