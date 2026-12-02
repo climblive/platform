@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getProblemPoints } from "@/utils/problemPoints";
   import {
     HoldColorIndicator,
     ProblemDescription,
@@ -28,6 +29,8 @@
     enablePoints,
     enableAttempts,
   }: Props = $props();
+
+  const points = $derived(getProblemPoints(problem, problem.pointValue));
 </script>
 
 <section
@@ -43,18 +46,18 @@
   />
   <span class="number">#{problem.number}</span>
   <span class="points">
-    {#if enablePoints && problem.pointValue}
+    {#if enablePoints}
       <span class="top">
         <Score
-          value={problem.pointValue.top + "p"}
-          compactThreshold={problem.pointValue.flashBonus > 0 ? 999 : 9_999_999}
+          value={points.top + "p"}
+          compactThreshold={points.flashBonus > 0 ? 999 : 9_999_999}
           animate
         />
-        {#if problem.pointValue.flashBonus > 0}
+        {#if points.flashBonus > 0}
           <span class="flash">
             +
             <Score
-              value={problem.pointValue.flashBonus + "p"}
+              value={points.flashBonus + "p"}
               compactThreshold={999}
               animate
             />
