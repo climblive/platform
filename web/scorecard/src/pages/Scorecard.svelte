@@ -578,7 +578,7 @@
   }
 
   main {
-    --header-height: 7rem;
+    --header-height: 7.5rem;
 
     height: 100%;
     display: flex;

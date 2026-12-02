@@ -152,11 +152,15 @@ func write(w http.ResponseWriter, data string) bool {
 }
 
 func sanitize(filters []domain.EventFilter) bool {
-	if len(filters) > 5 {
+	if len(filters) == 0 || len(filters) > 5 {
 		return false
 	}
 
 	for _, filter := range filters {
+		if filter.CompetitionID <= 0 {
+			return false
+		}
+
 		if len(filter.EventTypes) > 20 {
 			return false
 		}
