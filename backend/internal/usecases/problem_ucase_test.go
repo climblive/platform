@@ -13,6 +13,68 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func TestGetProblem(t *testing.T) {
+	t.Parallel()
+
+	fakedProblemID := testutils.RandomResourceID[domain.ProblemID]()
+	fakedOwnership := domain.OwnershipData{
+		OrganizerID: testutils.RandomResourceID[domain.OrganizerID](),
+	}
+	fakedProblem := domain.Problem{
+		ID:        fakedProblemID,
+		Ownership: fakedOwnership,
+	}
+
+	makeMocks := func() (*repositoryMock, *authorizerMock) {
+		mockedRepo := new(repositoryMock)
+		mockedRepo.
+			On("GetProblem", mock.Anything, nil, fakedProblemID).
+			Return(fakedProblem, nil)
+
+		return mockedRepo, new(authorizerMock)
+	}
+
+	t.Run("HappyCase", func(t *testing.T) {
+		mockedRepo, mockedAuthorizer := makeMocks()
+		mockedAuthorizer.
+			On("HasOwnership", mock.Anything, fakedOwnership).
+			Return(domain.OrganizerRole, nil)
+
+		ucase := usecases.ProblemUseCase{
+			Repo:       mockedRepo,
+			Authorizer: mockedAuthorizer,
+		}
+
+		problem, err := ucase.GetProblem(context.Background(), fakedProblemID)
+
+		require.NoError(t, err)
+		assert.Equal(t, fakedProblem, problem)
+
+		mockedRepo.AssertExpectations(t)
+		mockedAuthorizer.AssertExpectations(t)
+	})
+
+	t.Run("BadCredentials", func(t *testing.T) {
+		mockedRepo, mockedAuthorizer := makeMocks()
+		mockedAuthorizer.
+			On("HasOwnership", mock.Anything, fakedOwnership).
+			Return(domain.NilRole, domain.ErrNoOwnership)
+
+		ucase := usecases.ProblemUseCase{
+			Repo:       mockedRepo,
+			Authorizer: mockedAuthorizer,
+		}
+
+		problem, err := ucase.GetProblem(context.Background(), fakedProblemID)
+
+		require.ErrorIs(t, err, domain.ErrNoOwnership)
+		assert.Empty(t, problem)
+
+		mockedRepo.AssertExpectations(t)
+		mockedAuthorizer.AssertExpectations(t)
+	})
+}
+
 func TestGetProblemsByCompetition(t *testing.T) {
 	fakedCompetitionID := testutils.RandomResourceID[domain.CompetitionID]()
 	fakedProblems := []domain.Problem{
