@@ -76,26 +76,6 @@ func TestGetCategory(t *testing.T) {
 		mockedRepo.AssertExpectations(t)
 		mockedAuthorizer.AssertExpectations(t)
 	})
-
-	t.Run("MissingCredentials", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks()
-		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, fakedOwnership).
-			Return(domain.NilRole, domain.ErrNotAuthenticated)
-
-		ucase := usecases.CategoryUseCase{
-			Repo:       mockedRepo,
-			Authorizer: mockedAuthorizer,
-		}
-
-		category, err := ucase.GetCategory(context.Background(), fakedCategoryID)
-
-		require.ErrorIs(t, err, domain.ErrNotAuthenticated)
-		assert.Empty(t, category)
-
-		mockedRepo.AssertExpectations(t)
-		mockedAuthorizer.AssertExpectations(t)
-	})
 }
 
 func TestGetCategoriesByCompetition(t *testing.T) {

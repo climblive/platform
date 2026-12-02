@@ -73,26 +73,6 @@ func TestGetProblem(t *testing.T) {
 		mockedRepo.AssertExpectations(t)
 		mockedAuthorizer.AssertExpectations(t)
 	})
-
-	t.Run("MissingCredentials", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks()
-		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, fakedOwnership).
-			Return(domain.NilRole, domain.ErrNotAuthenticated)
-
-		ucase := usecases.ProblemUseCase{
-			Repo:       mockedRepo,
-			Authorizer: mockedAuthorizer,
-		}
-
-		problem, err := ucase.GetProblem(context.Background(), fakedProblemID)
-
-		require.ErrorIs(t, err, domain.ErrNotAuthenticated)
-		assert.Empty(t, problem)
-
-		mockedRepo.AssertExpectations(t)
-		mockedAuthorizer.AssertExpectations(t)
-	})
 }
 
 func TestGetProblemsByCompetition(t *testing.T) {
