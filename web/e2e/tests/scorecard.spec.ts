@@ -91,8 +91,8 @@ test("enter competition by entering registration code", async ({ page }) => {
   await page
     .getByRole("textbox", { name: "Name *" })
     .pressSequentially("Dwight Schrute");
-  const compClass = page.getByRole("combobox", { name: "Category *" });
-  await compClass.click();
+  const category = page.getByRole("combobox", { name: "Category *" });
+  await category.click();
   await page
     .getByRole("option", { name: "Males 16 years and older", exact: true })
     .click();
@@ -191,14 +191,12 @@ test("garbage session value in local storage is thrown out", async ({
   ).toHaveValue("");
 });
 
-test("edit profile", async ({ page }) => {
+test("edit name", async ({ page }) => {
   await page.goto("/ABCD0003");
 
   const header = page.locator("main > .sticky header");
 
   await expect(header).toContainText("Michael Scott");
-  await expect(header).toContainText("World Testing Championships");
-  await expect(header).toContainText("Males");
 
   await page
     .getByRole("button", { name: "Edit profile" })
@@ -210,22 +208,39 @@ test("edit profile", async ({ page }) => {
   await nameInput.fill("");
   await nameInput.pressSequentially("Phyllis Lapin-Vance");
 
-  const compClass = page.getByRole("combobox", { name: "Category *" });
-  await compClass.click();
-  await page
-    .getByRole("option", { name: "Females 16 years and older", exact: true })
-    .click();
-
   await page.getByRole("button", { name: "Save" }).click();
 
   await page.waitForURL("/ABCD0003");
 
   await expect(header).toContainText("Phyllis Lapin-Vance");
+});
+
+test("change category", async ({ page }) => {
+  await page.goto("/ABCD0003/edit");
+
+  const category = page.getByRole("combobox", { name: "Category *" });
+  await expect(category).toHaveValue("Males");
+  await category.click();
+  await page
+    .getByRole("option", { name: "Females 16 years and older", exact: true })
+    .click();
+
+  await expect(
+    page
+      .getByRole("region", { name: "Category", exact: true })
+      .getByRole("status"),
+  ).toContainText("Saved");
+  await page.getByRole("link", { name: "Back to scorecard" }).click();
+
+  await page.waitForURL("/ABCD0003");
+
+  const header = page.locator("main > .sticky header");
   await expect(header).toContainText("Females");
 });
 
 test("withdraw from finals and reenter", async ({ page }) => {
   await page.goto("/ABCD0003/edit");
+  const settings = page.getByRole("region", { name: "Settings", exact: true });
 
   await expect(
     page.getByRole("switch", { name: "Opt out of finals" }),
@@ -234,7 +249,8 @@ test("withdraw from finals and reenter", async ({ page }) => {
     .getByRole("switch", { name: "Opt out of finals" })
     .check({ force: true });
 
-  await page.getByRole("button", { name: "Save" }).click();
+  await expect(settings.getByRole("status")).toContainText("Saved");
+  await page.getByRole("link", { name: "Back to scorecard" }).click();
 
   await page.waitForURL("/ABCD0003");
 
@@ -249,7 +265,8 @@ test("withdraw from finals and reenter", async ({ page }) => {
     .getByRole("switch", { name: "Opt out of finals" })
     .uncheck({ force: true });
 
-  await page.getByRole("button", { name: "Save" }).click();
+  await expect(settings.getByRole("status")).toContainText("Saved");
+  await page.getByRole("link", { name: "Back to scorecard" }).click();
 
   await page.waitForURL("/ABCD0003");
 
@@ -262,10 +279,11 @@ test("withdraw from finals and reenter", async ({ page }) => {
   ).not.toBeChecked();
 });
 
-test("cancel edit profile", async ({ page }) => {
+test("back to scorecard discards unsaved profile changes", async ({ page }) => {
   await page.goto("/ABCD0001/edit");
 
-  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("textbox", { name: "Name *" }).fill("Unsaved name");
+  await page.getByRole("link", { name: "Back to scorecard" }).click();
 
   await page.waitForURL("/ABCD0001");
 
@@ -274,6 +292,7 @@ test("cancel edit profile", async ({ page }) => {
 
 test("tick and untick all problems", async ({ page }) => {
   await page.goto("/ABCD0003");
+  const summary = page.locator(".summary");
 
   for (let p = 1; p <= 5; p++) {
     const problem = page.getByRole("region", { name: `Problem ${p}` });
@@ -285,7 +304,7 @@ test("tick and untick all problems", async ({ page }) => {
     await expect(problem.getByText(`+${p * 100}p`)).toBeVisible();
   }
 
-  await expect(page.getByText("1,500p")).toBeVisible();
+  await expect(summary.getByText("1,500p", { exact: true })).toBeVisible();
   await expect(page.getByText("1st").first()).toBeVisible();
 
   for (let p = 1; p <= 5; p++) {
@@ -298,7 +317,7 @@ test("tick and untick all problems", async ({ page }) => {
     await expect(problem.getByText(`+${p * 100}p`)).not.toBeVisible();
   }
 
-  await expect(page.getByText("0p", { exact: true })).toBeVisible();
+  await expect(summary.getByText("0p", { exact: true })).toBeVisible();
   await expect(page.getByText("1st").first()).toBeVisible();
 });
 
@@ -509,7 +528,9 @@ test("info tab", async ({ page }) => {
   await expect(page.getByText("Location On the web")).toBeVisible();
   await expect(page.getByText("Categories Males, Females")).toBeVisible();
   await expect(page.getByText("Number of problems 5")).toBeVisible();
-  await expect(page.getByText("Qualifying problems 10 hardest")).toBeVisible();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Hardest 10 problems count" }),
+  ).toBeVisible();
   await expect(page.getByText("Number of finalists 7")).toBeVisible();
 
   await page.getByRole("button", { name: "General info" }).click();

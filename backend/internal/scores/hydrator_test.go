@@ -17,17 +17,17 @@ func TestHydrate(t *testing.T) {
 	mockedStore := new(engineStoreMock)
 
 	fakedTickID := testutils.RandomResourceID[domain.TickID]()
-	fakedContestID := testutils.RandomResourceID[domain.ContestID]()
+	fakedCompetitionID := testutils.RandomResourceID[domain.CompetitionID]()
 	fakedProblemID := testutils.RandomResourceID[domain.ProblemID]()
-	fakedContenderID := testutils.RandomResourceID[domain.ContenderID]()
-	fakedCompClassID := testutils.RandomResourceID[domain.CompClassID]()
+	fakedCompetitorID := testutils.RandomResourceID[domain.CompetitorID]()
+	fakedCategoryID := testutils.RandomResourceID[domain.CategoryID]()
 
 	now := time.Now()
 
 	mockedRepo.
-		On("GetContest", mock.Anything, nil, fakedContestID).
-		Return(domain.Contest{
-			ID:                 fakedContestID,
+		On("GetCompetition", mock.Anything, nil, fakedCompetitionID).
+		Return(domain.Competition{
+			ID:                 fakedCompetitionID,
 			QualifyingProblems: 10,
 			Finalists:          7,
 			UsePoints:          true,
@@ -37,7 +37,7 @@ func TestHydrate(t *testing.T) {
 		}, nil)
 
 	mockedRepo.
-		On("GetProblemsByContest", mock.Anything, nil, fakedContestID).
+		On("GetProblemsByCompetition", mock.Anything, nil, fakedCompetitionID).
 		Return([]domain.Problem{
 			{
 				ID:           fakedProblemID,
@@ -53,28 +53,28 @@ func TestHydrate(t *testing.T) {
 		}, nil)
 
 	mockedRepo.
-		On("GetContendersByContest", mock.Anything, nil, fakedContestID).
-		Return([]domain.Contender{
+		On("GetCompetitorsByCompetition", mock.Anything, nil, fakedCompetitionID).
+		Return([]domain.Competitor{
 			{
-				ID:                  fakedContenderID,
-				CompClassID:         fakedCompClassID,
+				ID:                  fakedCompetitorID,
+				CategoryID:          fakedCategoryID,
 				Disqualified:        true,
 				WithdrawnFromFinals: true,
 				Entered:             now,
 			},
 			{
-				ID:          fakedContenderID + 1,
-				CompClassID: 0,
+				ID:         fakedCompetitorID + 1,
+				CategoryID: 0,
 			},
 		}, nil)
 
 	mockedRepo.
-		On("GetTicksByContest", mock.Anything, nil, fakedContestID).
+		On("GetTicksByCompetition", mock.Anything, nil, fakedCompetitionID).
 		Return([]domain.Tick{
-			{
+			testutils.MustTick(domain.Tick{
 				ID: fakedTickID,
 				Ownership: domain.OwnershipData{
-					ContenderID: &fakedContenderID,
+					CompetitorID: &fakedCompetitorID,
 				},
 				Revision:      1,
 				ProblemID:     fakedProblemID,
@@ -84,7 +84,7 @@ func TestHydrate(t *testing.T) {
 				AttemptsZone1: 1,
 				Zone2:         true,
 				AttemptsZone2: 2,
-			},
+			}),
 		}, nil)
 
 	mockedStore.On("SaveRules", scores.Rules{
@@ -108,17 +108,17 @@ func TestHydrate(t *testing.T) {
 		},
 	}).Return()
 
-	mockedStore.On("SaveContender", scores.Contender{
-		ID:                  fakedContenderID,
-		CompClassID:         fakedCompClassID,
+	mockedStore.On("SaveCompetitor", scores.Competitor{
+		ID:                  fakedCompetitorID,
+		CategoryID:          fakedCategoryID,
 		Disqualified:        true,
 		WithdrawnFromFinals: true,
 	}).Return()
 
-	mockedStore.On("SaveTick", fakedContenderID, scores.Tick{
+	mockedStore.On("SaveTick", fakedCompetitorID, testutils.MustTick(scores.Tick{
 		ID:            fakedTickID,
 		Revision:      1,
-		ContenderID:   fakedContenderID,
+		CompetitorID:  fakedCompetitorID,
 		ProblemID:     fakedProblemID,
 		Top:           true,
 		AttemptsTop:   999,
@@ -126,10 +126,10 @@ func TestHydrate(t *testing.T) {
 		AttemptsZone1: 1,
 		Zone2:         true,
 		AttemptsZone2: 2,
-	}).Return()
+	})).Return()
 
 	hydrator := &scores.StandardEngineStoreHydrator{Repo: mockedRepo}
-	err := hydrator.Hydrate(context.Background(), fakedContestID, mockedStore)
+	err := hydrator.Hydrate(context.Background(), fakedCompetitionID, mockedStore)
 
 	require.NoError(t, err)
 
