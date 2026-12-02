@@ -29,13 +29,19 @@ func TestGetCategory(t *testing.T) {
 	}
 
 	mockedRepo := new(repositoryMock)
+	mockedAuthorizer := new(authorizerMock)
+
+	mockedAuthorizer.
+		On("HasOwnership", mock.Anything, fakedOwnership).
+		Return(domain.OrganizerRole, nil)
 
 	mockedRepo.
 		On("GetCategory", mock.Anything, nil, fakedCategoryID).
 		Return(fakedCategory, nil)
 
 	ucase := usecases.CategoryUseCase{
-		Repo: mockedRepo,
+		Repo:       mockedRepo,
+		Authorizer: mockedAuthorizer,
 	}
 
 	category, err := ucase.GetCategory(context.Background(), fakedCategoryID)
@@ -44,6 +50,7 @@ func TestGetCategory(t *testing.T) {
 	assert.Equal(t, fakedCategory, category)
 
 	mockedRepo.AssertExpectations(t)
+	mockedAuthorizer.AssertExpectations(t)
 }
 
 func TestGetCategoriesByCompetition(t *testing.T) {
