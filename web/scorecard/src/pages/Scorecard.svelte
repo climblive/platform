@@ -4,7 +4,7 @@
   import ProblemView from "@/components/ProblemView.svelte";
   import Summary from "@/components/Summary.svelte";
   import type { ScorecardSession } from "@/types";
-  import { pointsAvailability } from "@/utils/pointsAvailability";
+  import { getProblemPoints } from "@/utils/problemPoints";
   import type { WaTabShowEvent } from "@awesome.me/webawesome";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
@@ -52,7 +52,7 @@
     updateRulesInQueryCache,
     updateTickInQueryCache,
   } from "@climblive/lib/queries";
-  import { roundPoints, SyncedTime } from "@climblive/lib/utils";
+  import { roundPoints } from "@climblive/lib/utils";
   import { useQueryClient } from "@tanstack/svelte-query";
   import { getContext, onDestroy, onMount } from "svelte";
   import { type Readable } from "svelte/store";
@@ -82,10 +82,6 @@
   const placement = $derived(competitor?.result?.placement);
   const finalist = $derived(competitor?.result?.finalist ?? false);
   let competition = $derived(competitionQuery.data);
-  const time = new SyncedTime(1_000);
-  const pointsUnavailableLabel = $derived(
-    pointsAvailability(competition?.timeBegin, time.current),
-  );
   let categories = $derived(categoriesQuery.data);
   let ticks = $derived(ticksQuery.data);
   let selectedCategory = $derived(
@@ -134,27 +130,18 @@
         break;
       case "points":
         clonedProblems.sort((p1: ScorecardProblem, p2: ScorecardProblem) => {
-          if (p1.pointValue === undefined && p2.pointValue === undefined) {
-            return p1.number - p2.number;
-          }
-
-          if (p1.pointValue === undefined) {
-            return 1;
-          }
-
-          if (p2.pointValue === undefined) {
-            return -1;
-          }
+          const p1Points = getProblemPoints(p1, p1.pointValue);
+          const p2Points = getProblemPoints(p2, p2.pointValue);
 
           const p1Max = Math.max(
-            p1.pointValue.zone1,
-            p1.pointValue.zone2,
-            roundPoints(p1.pointValue.top + p1.pointValue.flashBonus),
+            p1Points.zone1,
+            p1Points.zone2,
+            roundPoints(p1Points.top + p1Points.flashBonus),
           );
           const p2Max = Math.max(
-            p2.pointValue.zone1,
-            p2.pointValue.zone2,
-            roundPoints(p2.pointValue.top + p2.pointValue.flashBonus),
+            p2Points.zone1,
+            p2Points.zone2,
+            roundPoints(p2Points.top + p2Points.flashBonus),
           );
 
           if (p1Max === p2Max) {
@@ -417,9 +404,6 @@
 
   onMount(() => {
     startEventSubscription();
-    time.start();
-
-    return () => time.stop();
   });
 
   onDestroy(() => {
@@ -525,7 +509,6 @@
                     counted={competition.qualifyingProblems === 0 ||
                       (!!tick && countedTickIds.has(tick.id))}
                     enablePoints={competition.usePoints}
-                    {pointsUnavailableLabel}
                     enableAttempts={!competition.usePoints ||
                       competition.maxAttempts > 0 ||
                       competition.pointDeduction > 0}

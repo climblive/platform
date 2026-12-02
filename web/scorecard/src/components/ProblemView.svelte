@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getProblemPoints } from "@/utils/problemPoints";
   import {
     HoldColorIndicator,
     ProblemDescription,
@@ -17,7 +18,6 @@
     disabled: boolean;
     counted: boolean;
     enablePoints: boolean;
-    pointsUnavailableLabel: string;
     enableAttempts: boolean;
   }
 
@@ -27,9 +27,10 @@
     disabled,
     counted,
     enablePoints,
-    pointsUnavailableLabel,
     enableAttempts,
   }: Props = $props();
+
+  const points = $derived(getProblemPoints(problem, problem.pointValue));
 </script>
 
 <section
@@ -45,26 +46,24 @@
   />
   <span class="number">#{problem.number}</span>
   <span class="points">
-    {#if enablePoints && problem.pointValue}
+    {#if enablePoints}
       <span class="top">
         <Score
-          value={problem.pointValue.top + "p"}
-          compactThreshold={problem.pointValue.flashBonus > 0 ? 999 : 9_999_999}
+          value={points.top + "p"}
+          compactThreshold={points.flashBonus > 0 ? 999 : 9_999_999}
           animate
         />
-        {#if problem.pointValue.flashBonus > 0}
+        {#if points.flashBonus > 0}
           <span class="flash">
             +
             <Score
-              value={problem.pointValue.flashBonus + "p"}
+              value={points.flashBonus + "p"}
               compactThreshold={999}
               animate
             />
           </span>
         {/if}
       </span>
-    {:else if enablePoints}
-      <span class="points-pending">{pointsUnavailableLabel}</span>
     {/if}
 
     {#if problem.description}
@@ -145,14 +144,6 @@
 
     & .flash {
       font-size: var(--wa-font-size-s);
-    }
-
-    & .points-pending {
-      max-inline-size: 8rem;
-      white-space: normal;
-      font-size: var(--wa-font-size-2xs);
-      line-height: var(--wa-line-height-condensed);
-      color: var(--wa-color-text-quiet);
     }
   }
 
