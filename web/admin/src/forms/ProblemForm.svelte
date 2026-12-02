@@ -1,8 +1,9 @@
 <script lang="ts" module>
-  import { labelRegex, z } from "@climblive/lib/utils";
+  import { problemLabelSchema } from "@climblive/lib/models";
+  import { z } from "@climblive/lib/utils";
 
   export const formSchema = z.object({
-    label: z.string().regex(labelRegex).min(1).max(6),
+    label: problemLabelSchema,
     holdColorPrimary: z.string().regex(/^#([0-9a-fA-F]{3}){1,2}$/),
     holdColorSecondary: z.string().optional(),
     description: z.string().optional(),
@@ -147,9 +148,7 @@
       label="Label"
       required
       value={data.label}
-      minlength={0}
-      maxlength={6}
-      hint="Labels must contain numbers but can optionally be prefixed or suffixed with letters, like B10, 10B, etc."
+      hint="Any characters, up to 6 in total."
     ></wa-input>
     <div class="colors">
       <HoldColorPicker

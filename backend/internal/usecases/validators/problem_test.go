@@ -50,14 +50,20 @@ func TestProblemValidator(t *testing.T) {
 		assert.True(t, validator.IsValidationError(err))
 	})
 
-	t.Run("LabelWithInvalidCharacters", func(t *testing.T) {
+	for _, label := range []string{"Slab", "!@#$%^", "A 1-B", "🧗🧗🧗🧗🧗🧗"} {
+		t.Run("ValidLabel/"+label, func(t *testing.T) {
+			problem := validProblem()
+			problem.Label = label
+
+			assert.NoError(t, validator.Validate(problem))
+		})
+	}
+
+	t.Run("UnicodeLabelTooLong", func(t *testing.T) {
 		problem := validProblem()
-		problem.Label = "!10"
+		problem.Label = "🧗🧗🧗🧗🧗🧗🧗"
 
-		err := validator.Validate(problem)
-
-		assert.ErrorIs(t, err, domain.ErrInvalidData)
-		assert.True(t, validator.IsValidationError(err))
+		assert.ErrorIs(t, validator.Validate(problem), domain.ErrInvalidData)
 	})
 
 	t.Run("InvalidPrimaryColorFormat", func(t *testing.T) {

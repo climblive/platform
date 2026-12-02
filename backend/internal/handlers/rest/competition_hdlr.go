@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/climblive/platform/backend/internal/domain"
@@ -359,8 +358,7 @@ func (hdlr *competitionHandler) DownloadResults(w http.ResponseWriter, r *http.R
 			for _, problem := range problems {
 				label := problem.Label
 
-				_, err := strconv.ParseFloat(label, 64)
-				if err == nil {
+				if strings.Trim(label, "0123456789") == "" {
 					label = "#" + label
 				}
 

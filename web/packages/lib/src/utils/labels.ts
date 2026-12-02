@@ -13,4 +13,28 @@ export const renderLabel = (label: string) => {
   return label;
 };
 
-export const labelRegex = /^(\p{L}*)([0-9]+)(\p{L}*)$/u;
+export const getNextLabel = (label: string, existingLabels: string[]) => {
+  let next = label;
+
+  do {
+    const incremented = next.replace(/[0-9]+(?=[^0-9]*$)/, (digits) =>
+      String(Number(digits) + 1).padStart(digits.length, "0"),
+    );
+    next = incremented === next ? next + "1" : incremented;
+
+    if ([...next].length > 6) {
+      return "";
+    }
+  } while (
+    existingLabels.some(
+      (existing) =>
+        existing
+          .replace(/ +$/, "")
+          .localeCompare(next.replace(/ +$/, ""), undefined, {
+            sensitivity: "base",
+          }) === 0,
+    )
+  );
+
+  return next;
+};
