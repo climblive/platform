@@ -14,13 +14,25 @@ export const renderLabel = (label: string) => {
 };
 
 export const getNextLabel = (label: string, existingLabels: string[]) => {
+  if (label.length > 12 || [...label].length > 6) {
+    return "";
+  }
+
   let next = label;
 
   do {
-    const incremented = next.replace(/[0-9]+(?=[^0-9]*$)/, (digits) =>
-      String(Number(digits) + 1).padStart(digits.length, "0"),
-    );
-    next = incremented === next ? next + "1" : incremented;
+    const parts = next.split(/([0-9]+)/);
+    const digits = parts.at(-2);
+
+    if (digits === undefined) {
+      next += "1";
+    } else {
+      parts[parts.length - 2] = String(Number(digits) + 1).padStart(
+        digits.length,
+        "0",
+      );
+      next = parts.join("");
+    }
 
     if ([...next].length > 6) {
       return "";
