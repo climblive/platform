@@ -3,6 +3,7 @@
 ## Git Worktrees
 
 - Implement every new task in a new branch and worktree unless explicitly instructed otherwise.
+- Fetch `origin` and base every new task branch on `origin/master`, unless explicitly instructed otherwise.
 - Always create worktrees inside the main repository at `.local/worktrees/<name>`, never in `/tmp` or outside the repository.
 - Use relative Git worktree links (`--relative-paths`) so worktrees remain accessible from both the host and the devcontainer.
 
