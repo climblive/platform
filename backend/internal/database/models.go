@@ -71,7 +71,7 @@ type Problem struct {
 	ID                 int32
 	OrganizerID        int32
 	CompetitionID      int32
-	Number             int32
+	Label              string
 	HoldColorPrimary   string
 	HoldColorSecondary sql.NullString
 	Zone1Enabled       bool

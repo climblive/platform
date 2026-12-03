@@ -36,10 +36,10 @@ func (d *Database) GetProblem(ctx context.Context, tx domain.Transaction, proble
 	return problemToDomain(record.Problem), nil
 }
 
-func (d *Database) GetProblemByNumber(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID, problemNumber int) (domain.Problem, error) {
-	record, err := d.WithTx(tx).GetProblemByNumber(ctx, database.GetProblemByNumberParams{
+func (d *Database) GetProblemByLabel(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID, problemLabel string) (domain.Problem, error) {
+	record, err := d.WithTx(tx).GetProblemByLabel(ctx, database.GetProblemByLabelParams{
 		CompetitionID: int32(competitionID),
-		Number:        int32(problemNumber),
+		Label:         problemLabel,
 	})
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
@@ -56,7 +56,7 @@ func (d *Database) StoreProblem(ctx context.Context, tx domain.Transaction, prob
 		ID:                 int32(problem.ID),
 		OrganizerID:        int32(problem.Ownership.OrganizerID),
 		CompetitionID:      int32(problem.CompetitionID),
-		Number:             int32(problem.Number),
+		Label:              problem.Label,
 		HoldColorPrimary:   problem.HoldColorPrimary,
 		HoldColorSecondary: makeNullString(problem.HoldColorSecondary),
 		Description:        makeNullString(problem.Description),

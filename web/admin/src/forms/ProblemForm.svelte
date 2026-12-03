@@ -1,8 +1,9 @@
 <script lang="ts" module>
+  import { problemLabelSchema } from "@climblive/lib/models";
   import { z } from "@climblive/lib/utils";
 
   export const formSchema = z.object({
-    number: z.coerce.number().min(0),
+    label: problemLabelSchema,
     holdColorPrimary: z.string().regex(/^#([0-9a-fA-F]{3}){1,2}$/),
     holdColorSecondary: z.string().optional(),
     description: z.string().optional(),
@@ -141,14 +142,14 @@
 
 <GenericForm {schema} submit={handleSubmit}>
   <fieldset>
-    <wa-number-input
+    <wa-input
       size="s"
-      {@attach name("number")}
-      label="Number"
+      {@attach name("label")}
+      label="Label"
       required
-      value={data.number}
-      min={0}
-    ></wa-number-input>
+      value={data.label}
+      hint="Any characters, up to 6 in total."
+    ></wa-input>
     <div class="colors">
       <HoldColorPicker
         name="holdColorPrimary"

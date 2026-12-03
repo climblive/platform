@@ -8,7 +8,7 @@
     getCompetitionQuery,
     getProblemsQuery,
   } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { getNextLabel, toastUnexpectedError } from "@climblive/lib/utils";
   import { navigate } from "svelte-routing";
 
   interface Props {
@@ -22,18 +22,16 @@
 
   const problemsQuery = $derived(getProblemsQuery(competitionId));
 
-  let highestProblem = $derived.by<Problem | undefined | null>(() => {
+  const lastProblem = $derived.by<Problem | undefined | null>(() => {
     if (problemsQuery.data === undefined) {
       return undefined;
-    } else if (problemsQuery.data.length > 0) {
-      const sortedProblems = problemsQuery.data.toSorted(
-        (p1, p2) => p1.number - p2.number,
-      );
-
-      return sortedProblems.slice(-1)[0];
-    } else {
-      return null;
     }
+
+    return problemsQuery.data.reduce<Problem | null>(
+      (last, problem) =>
+        last === null || problem.id > last.id ? problem : last,
+      null,
+    );
   });
 
   const createProblem = $derived(createProblemMutation(competitionId));
@@ -50,16 +48,19 @@
   };
 
   const template = $derived.by<Partial<Problem>>(() => {
-    if (highestProblem) {
+    if (lastProblem) {
       return {
-        ...highestProblem,
-        number: highestProblem.number + 1,
+        ...lastProblem,
+        label: getNextLabel(
+          lastProblem.label,
+          (problemsQuery.data ?? []).map(({ label }) => label),
+        ),
         holdColorPrimary: "#000000",
         holdColorSecondary: undefined,
       };
     } else {
       return {
-        number: 1,
+        label: "1",
         holdColorPrimary: "#000000",
         pointsTop: competition?.usePoints ? 100 : 0,
         flashBonus: 0,
@@ -68,7 +69,7 @@
   });
 </script>
 
-{#if highestProblem === undefined}
+{#if lastProblem === undefined}
   <Loader />
 {:else}
   <ProblemForm
