@@ -35,6 +35,10 @@ func (uc *ProblemUseCase) GetProblem(ctx context.Context, problemID domain.Probl
 		return domain.Problem{}, errors.Wrap(err, 0)
 	}
 
+	if _, err := uc.Authorizer.HasOwnership(ctx, problem.Ownership); err != nil {
+		return domain.Problem{}, errors.Wrap(err, 0)
+	}
+
 	return problem, nil
 }
 

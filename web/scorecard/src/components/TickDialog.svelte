@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ScorecardSession } from "@/types";
+  import { getProblemPoints } from "@/utils/problemPoints";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
@@ -31,6 +32,10 @@
     enablePoints,
     enableAttempts,
   }: Props = $props();
+
+  const points = $derived(
+    enablePoints ? getProblemPoints(problem, pointValue) : undefined,
+  );
 
   const session = getContext<Readable<ScorecardSession>>("scorecardSession");
   const putTick = $derived(putTickMutation($session.competitorId));
@@ -115,14 +120,15 @@
     </div>
 
     {#if enableAttempts}
-      <TickEditor
+      <TickEditor {problem} {tick} pointValue={points} {putTick} />
+    {:else}
+      <SimpleTickEditor
         {problem}
         {tick}
-        pointValue={enablePoints ? pointValue : undefined}
+        pointValue={points}
         {putTick}
+        bind:open
       />
-    {:else}
-      <SimpleTickEditor {problem} {tick} {pointValue} {putTick} bind:open />
     {/if}
 
     <div class="footer">
