@@ -71,6 +71,13 @@
     patchCompetitorMutation(competitorId),
   );
   const scrubCompetitor = $derived(scrubCompetitorMutation(competitorId));
+  const settingsSaved = $derived(
+    [
+      changeCategory.isSuccess,
+      withdrawFromFinals.isSuccess,
+      changeDisqualification.isSuccess,
+    ].some(Boolean),
+  );
   const competitor = $derived(competitorQuery.data);
   const competitionId = $derived(competitor?.competitionId ?? 0);
 
@@ -198,71 +205,62 @@
   let scrubDialog: WaDialog | undefined = $state();
   let settingsPending = $state(false);
 
-  const beginSettingsChange = () => {
+  const runSettingsChange = async (
+    change: () => Promise<unknown>,
+    errorMessage = "Failed to update competitor settings.",
+  ) => {
     if (settingsPending) {
-      return false;
+      return;
     }
 
     settingsPending = true;
     changeCategory.reset();
     withdrawFromFinals.reset();
     changeDisqualification.reset();
-    return true;
-  };
 
-  const settingsMutationOptions = {
-    onSettled: () => {
+    try {
+      await change();
+    } catch {
+      toastUnexpectedError(errorMessage);
+    } finally {
       settingsPending = false;
-    },
+    }
   };
 
   const handleToggleWithdrawFromFinals = () => {
-    if (!withdrawFromFinalsToggle || !beginSettingsChange()) {
+    if (!withdrawFromFinalsToggle) {
       return;
     }
 
-    withdrawFromFinals.mutate(
-      { withdrawnFromFinals: withdrawFromFinalsToggle.checked },
-      settingsMutationOptions,
+    const withdrawnFromFinals = withdrawFromFinalsToggle.checked;
+
+    return runSettingsChange(() =>
+      withdrawFromFinals.mutateAsync({ withdrawnFromFinals }),
     );
   };
 
-  const handleDisqualify = () => {
-    if (!beginSettingsChange()) {
-      return;
-    }
-
-    changeDisqualification.mutate(
-      { disqualified: true },
-      settingsMutationOptions,
+  const handleDisqualify = () =>
+    runSettingsChange(() =>
+      changeDisqualification.mutateAsync({ disqualified: true }),
     );
-  };
 
-  const handleRequalify = () => {
-    if (!beginSettingsChange()) {
-      return;
-    }
-
-    changeDisqualification.mutate(
-      { disqualified: false },
-      settingsMutationOptions,
+  const handleRequalify = () =>
+    runSettingsChange(() =>
+      changeDisqualification.mutateAsync({ disqualified: false }),
     );
-  };
 
   const handleScrub = () => {
-    if (!competitor?.name || !beginSettingsChange()) {
+    if (!competitor?.name) {
       return;
     }
 
-    scrubCompetitor.mutate(undefined, {
-      ...settingsMutationOptions,
-      onSuccess: () => {
-        if (scrubDialog) {
-          scrubDialog.open = false;
-        }
-      },
-      onError: () => toastUnexpectedError("Failed to remove competitor name."),
-    });
+    return runSettingsChange(async () => {
+      await scrubCompetitor.mutateAsync(undefined);
+
+      if (scrubDialog) {
+        scrubDialog.open = false;
+      }
+    }, "Failed to remove competitor name.");
   };
 
   const handleCategoryChange = () => {
@@ -276,13 +274,8 @@
 
     const newCategoryId = parseInt(categorySelect.value, 10);
 
-    if (!beginSettingsChange()) {
-      return;
-    }
-
-    changeCategory.mutate(
-      { categoryId: newCategoryId },
-      settingsMutationOptions,
+    return runSettingsChange(() =>
+      changeCategory.mutateAsync({ categoryId: newCategoryId }),
     );
   };
 </script>
@@ -435,7 +428,7 @@
 
     <div class="settings-header">
       <h2>Settings</h2>
-      {#if !settingsPending && (changeCategory.isSuccess || withdrawFromFinals.isSuccess || changeDisqualification.isSuccess)}
+      {#if settingsSaved && !settingsPending}
         <SaveIndicator />
       {/if}
     </div>
