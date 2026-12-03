@@ -13,6 +13,16 @@ export const renderLabel = (label: string) => {
   return label;
 };
 
+const trimTrailingSpaces = (label: string) => {
+  let end = label.length;
+
+  while (end > 0 && label[end - 1] === " ") {
+    end--;
+  }
+
+  return label.slice(0, end);
+};
+
 export const getNextLabel = (label: string, existingLabels: string[]) => {
   if (label.length > 12 || [...label].length > 6) {
     return "";
@@ -40,11 +50,13 @@ export const getNextLabel = (label: string, existingLabels: string[]) => {
   } while (
     existingLabels.some(
       (existing) =>
-        existing
-          .replace(/ +$/, "")
-          .localeCompare(next.replace(/ +$/, ""), undefined, {
+        trimTrailingSpaces(existing).localeCompare(
+          trimTrailingSpaces(next),
+          undefined,
+          {
             sensitivity: "base",
-          }) === 0,
+          },
+        ) === 0,
     )
   );
 

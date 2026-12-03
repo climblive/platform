@@ -15,6 +15,7 @@ test.each<[string, string[], string]>([
   ["ABCDEF", [], ""],
   ["999998", ["999999"], ""],
   ["0".repeat(100_000) + "a0", [], ""],
+  ["Red", [" ".repeat(100_000) + "x"], "Red1"],
 ])("suggests the next label after %s", (label, existing, expected) => {
   expect(getNextLabel(label, existing)).toBe(expected);
 });
