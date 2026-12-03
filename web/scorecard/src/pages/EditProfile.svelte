@@ -158,15 +158,18 @@
             onclick={(event: MouseEvent) => {
               event.preventDefault();
               gotoScorecard();
-            }}>Scorecard</wa-breadcrumb-item
+            }}
           >
+            <wa-icon slot="start" name="clipboard-list"></wa-icon>
+            Scorecard
+          </wa-breadcrumb-item>
           <wa-breadcrumb-item>Settings</wa-breadcrumb-item>
         </wa-breadcrumb>
 
         <section aria-labelledby="profile-heading">
           <h2 id="profile-heading">Profile</h2>
           <GenericForm schema={profileSchema} submit={handleSubmit}>
-            <fieldset>
+            <fieldset class="profile-fields">
               <wa-input
                 size="s"
                 {@attach name("name")}
@@ -176,17 +179,15 @@
                 value={competitor.name}
                 {disabled}
               ></wa-input>
-              <div class="controls">
-                <wa-button
-                  size="s"
-                  type="submit"
-                  loading={patchCompetitor.isPending}
-                  variant="neutral"
-                  appearance="accent"
-                  {disabled}
-                  >Save
-                </wa-button>
-              </div>
+              <wa-button
+                size="s"
+                type="submit"
+                loading={patchCompetitor.isPending}
+                variant="neutral"
+                appearance="accent"
+                {disabled}
+                >Save
+              </wa-button>
             </fieldset>
           </GenericForm>
         </section>
@@ -340,11 +341,14 @@
     margin: 0;
   }
 
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: end;
-    gap: var(--wa-space-xs);
+  .profile-fields {
+    flex-direction: row;
+    align-items: end;
+
+    wa-input {
+      flex: 1;
+      min-width: 0;
+    }
   }
 
   .scrub-button {
