@@ -147,8 +147,8 @@
     {#if competitionDuration}
       <wa-badge variant="neutral" pill>
         <wa-icon slot="start" name="stopwatch"></wa-icon>
-        {competitionDuration} long</wa-badge
-      >
+        {competitionDuration} long
+      </wa-badge>
     {/if}
 
     {#if competition.timeBegin && competition.timeEnd}

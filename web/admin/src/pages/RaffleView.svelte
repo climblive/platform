@@ -182,9 +182,9 @@
       All eligible winners have been drawn.
     </wa-callout>
   {:else}
-    <wa-button variant="neutral" onclick={handleDrawWinner}
-      >Draw winner at random</wa-button
-    >
+    <wa-button variant="neutral" onclick={handleDrawWinner}>
+      Draw winner at random
+    </wa-button>
   {/if}
 {/snippet}
 
@@ -194,17 +194,21 @@
       onclick={() =>
         navigate(
           `/admin/organizers/${competition.ownership.organizerId}/competitions`,
-        )}><wa-icon name="home"></wa-icon></wa-breadcrumb-item
+        )}
     >
+      <wa-icon name="home"></wa-icon>
+    </wa-breadcrumb-item>
     <wa-breadcrumb-item
       onclick={() => navigate(`/admin/competitions/${raffle.competitionId}`)}
-      >{competition.name}</wa-breadcrumb-item
     >
+      {competition.name}
+    </wa-breadcrumb-item>
     <wa-breadcrumb-item
       onclick={() =>
         navigate(`/admin/competitions/${raffle.competitionId}#raffles`)}
-      >Raffles</wa-breadcrumb-item
     >
+      Raffles
+    </wa-breadcrumb-item>
   </wa-breadcrumb>
 
   <h1>Raffle {raffle.id}</h1>

@@ -64,8 +64,10 @@
     onclick={() => {
       tickMutator.subtractAttempt();
       saveTick();
-    }}>−</button
+    }}
   >
+    −
+  </button>
   <span role="status" aria-label="Attempts">
     {tickMutator.attempts}
     {tickMutator.attempts === 1 ? "attempt" : "attempts"}
@@ -76,8 +78,10 @@
     onclick={() => {
       tickMutator.addAttempt();
       saveTick();
-    }}>Add failed attempt</button
+    }}
   >
+    Add failed attempt
+  </button>
 </div>
 
 {#each [...tickMutator.features].reverse() as feature (feature)}
@@ -101,9 +105,14 @@
 {/each}
 
 {#if tick}
-  <button class="remove" type="button" onclick={removeTick} disabled={isPending}
-    >Remove</button
+  <button
+    class="remove"
+    type="button"
+    onclick={removeTick}
+    disabled={isPending}
   >
+    Remove
+  </button>
 {/if}
 
 <style>

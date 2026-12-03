@@ -68,8 +68,8 @@
   stop any running score engines.<br /><br />
   Archived competitions may be permanently deleted in the future.
   <wa-button slot="footer" appearance="plain" onclick={handleCancel}>
-    Cancel</wa-button
-  >
+    Cancel
+  </wa-button>
   <wa-button
     slot="footer"
     variant="danger"

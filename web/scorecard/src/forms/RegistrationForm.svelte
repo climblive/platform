@@ -89,8 +89,10 @@
         {@attach name("withdrawnFromFinals")}
         hint="If you do not wish to participate in the finals, you can give up your spot."
         {disabled}
-        {@attach checked(data.withdrawnFromFinals)}>Opt out of finals</wa-switch
+        {@attach checked(data.withdrawnFromFinals)}
       >
+        Opt out of finals
+      </wa-switch>
       {@render children?.()}
     </fieldset>
   </GenericForm>

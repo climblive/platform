@@ -62,31 +62,37 @@
 
 <div>
   {#if tick}
-    <button type="button" onclick={removeTick} disabled={deleteTick.isPending}
-      >Unsend</button
-    >
+    <button type="button" onclick={removeTick} disabled={deleteTick.isPending}>
+      Unsend
+    </button>
   {:else}
     {#if problem.zone1Enabled}
       <button
         type="button"
         onclick={addTick("zone1")}
-        disabled={putTick.isPending}>Zone 1</button
+        disabled={putTick.isPending}
       >
+        Zone 1
+      </button>
     {/if}
     {#if problem.zone2Enabled}
       <button
         type="button"
         onclick={addTick("zone2")}
-        disabled={putTick.isPending}>Zone 2</button
+        disabled={putTick.isPending}
       >
+        Zone 2
+      </button>
     {/if}
-    <button type="button" onclick={addTick("top")} disabled={putTick.isPending}
-      >Top</button
-    >
+    <button type="button" onclick={addTick("top")} disabled={putTick.isPending}>
+      Top
+    </button>
     <button
       type="button"
       onclick={addTick("flash")}
-      disabled={putTick.isPending}>Flash</button
+      disabled={putTick.isPending}
     >
+      Flash
+    </button>
   {/if}
 </div>

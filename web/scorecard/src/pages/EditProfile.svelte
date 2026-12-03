@@ -201,7 +201,8 @@
                   variant="neutral"
                   appearance="accent"
                   {disabled}
-                  >Save
+                >
+                  Save
                 </wa-button>
               </div>
             </fieldset>
@@ -255,8 +256,10 @@
               hint="If you do not wish to participate in the finals, you can give up your spot."
               disabled={disabled || patchSettings.isPending}
               {@attach checked(competitor.withdrawnFromFinals)}
-              onchange={handleSettingsChange}>Opt out of finals</wa-switch
+              onchange={handleSettingsChange}
             >
+              Opt out of finals
+            </wa-switch>
           </fieldset>
         </section>
       </div>
@@ -291,8 +294,10 @@
         if (scrubDialog) {
           scrubDialog.open = false;
         }
-      }}>Cancel</wa-button
+      }}
     >
+      Cancel
+    </wa-button>
     <wa-button
       size="s"
       slot="footer"

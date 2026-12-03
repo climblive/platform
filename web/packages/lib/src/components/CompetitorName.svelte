@@ -23,9 +23,9 @@
       "yyyy-MM-dd HH:mm",
     )}.
 
-    <wa-button data-popover="close" variant="primary" size="s"
-      >Got it!</wa-button
-    >
+    <wa-button data-popover="close" variant="primary" size="s">
+      Got it!
+    </wa-button>
   </wa-popover>
 {/if}
 
