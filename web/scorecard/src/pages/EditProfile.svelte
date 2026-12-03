@@ -1,5 +1,7 @@
 <script lang="ts">
   import type { ScorecardSession } from "@/types";
+  import "@awesome.me/webawesome/dist/components/breadcrumb/breadcrumb.js";
+  import "@awesome.me/webawesome/dist/components/breadcrumb-item/breadcrumb-item.js";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
@@ -150,17 +152,16 @@
         competitor.scrubbedAt !== undefined || competitionState === "ENDED"}
 
       <div class="profile-page">
-        <a
-          class="back-link"
-          href={`/${competitor.registrationCode}`}
-          onclick={(event) => {
-            event.preventDefault();
-            gotoScorecard();
-          }}
-        >
-          <wa-icon name="arrow-left"></wa-icon>
-          Back to scorecard
-        </a>
+        <wa-breadcrumb>
+          <wa-breadcrumb-item
+            href={`/${competitor.registrationCode}`}
+            onclick={(event: MouseEvent) => {
+              event.preventDefault();
+              gotoScorecard();
+            }}>Scorecard</wa-breadcrumb-item
+          >
+          <wa-breadcrumb-item>Settings</wa-breadcrumb-item>
+        </wa-breadcrumb>
 
         <section aria-labelledby="profile-heading">
           <h2 id="profile-heading">Profile</h2>
@@ -247,34 +248,30 @@
             <h2 id="privacy-heading">Privacy</h2>
             <wa-callout variant="neutral" size="s">
               <wa-icon slot="icon" name="circle-info"></wa-icon>
-              <div class="privacy-content">
-                <div>
-                  {#if retentionDuration}
-                    Your name will be kept stored for {retentionDuration} from now,
-                    after which it will be removed and your results anonymized.
-                  {:else}
-                    Your name will be removed and your results anonymized
-                    shortly.
-                  {/if}
-                </div>
-                {#if !!competitor.name}
-                  <wa-button
-                    size="s"
-                    type="button"
-                    variant="danger"
-                    appearance="outlined"
-                    onclick={() => {
-                      if (scrubDialog) {
-                        scrubDialog.open = true;
-                      }
-                    }}
-                  >
-                    <wa-icon slot="start" name="user-secret"></wa-icon>
-                    Remove my name
-                  </wa-button>
-                {/if}
-              </div>
+              {#if retentionDuration}
+                Your name will be kept stored for {retentionDuration} from now, after
+                which it will be removed and your results anonymized.
+              {:else}
+                Your name will be removed and your results anonymized shortly.
+              {/if}
             </wa-callout>
+            {#if !!competitor.name}
+              <wa-button
+                class="scrub-button"
+                size="s"
+                type="button"
+                variant="danger"
+                appearance="outlined"
+                onclick={() => {
+                  if (scrubDialog) {
+                    scrubDialog.open = true;
+                  }
+                }}
+              >
+                <wa-icon slot="start" name="user-secret"></wa-icon>
+                Remove my name
+              </wa-button>
+            {/if}
           </section>
         {/if}
       </div>
@@ -318,13 +315,6 @@
     padding: var(--wa-space-m);
   }
 
-  .back-link {
-    align-self: start;
-    display: inline-flex;
-    align-items: center;
-    gap: var(--wa-space-xs);
-  }
-
   section {
     display: flex;
     flex-direction: column;
@@ -357,10 +347,7 @@
     gap: var(--wa-space-xs);
   }
 
-  .privacy-content {
-    display: flex;
-    flex-direction: column;
-    align-items: start;
-    gap: var(--wa-space-s);
+  .scrub-button {
+    align-self: start;
   }
 </style>
