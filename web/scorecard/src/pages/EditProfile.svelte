@@ -175,25 +175,7 @@
                 value={competitor.name}
                 {disabled}
               ></wa-input>
-              {@render profileCallout()}
               <div class="controls">
-                {#if !!competitor.name}
-                  <wa-button
-                    class="scrub-button"
-                    size="s"
-                    type="button"
-                    variant="danger"
-                    appearance="outlined"
-                    onclick={() => {
-                      if (scrubDialog) {
-                        scrubDialog.open = true;
-                      }
-                    }}
-                  >
-                    <wa-icon slot="start" name="user-secret"></wa-icon>
-                    Remove my name
-                  </wa-button>
-                {/if}
                 <wa-button
                   size="s"
                   type="submit"
@@ -259,21 +241,43 @@
             >
           </fieldset>
         </section>
-      </div>
 
-      {#snippet profileCallout()}
-        {#if !competitor?.scrubbedAt}
-          <wa-callout variant="neutral" size="s">
-            <wa-icon slot="icon" name="circle-info"></wa-icon>
-            {#if retentionDuration}
-              Your name will be kept stored for {retentionDuration} from now, after
-              which it will be removed and your results anonymized.
-            {:else}
-              Your name will be removed and your results anonymized shortly.
-            {/if}
-          </wa-callout>
+        {#if !competitor.scrubbedAt}
+          <section aria-labelledby="privacy-heading">
+            <h2 id="privacy-heading">Privacy</h2>
+            <wa-callout variant="neutral" size="s">
+              <wa-icon slot="icon" name="circle-info"></wa-icon>
+              <div class="privacy-content">
+                <div>
+                  {#if retentionDuration}
+                    Your name will be kept stored for {retentionDuration} from now,
+                    after which it will be removed and your results anonymized.
+                  {:else}
+                    Your name will be removed and your results anonymized
+                    shortly.
+                  {/if}
+                </div>
+                {#if !!competitor.name}
+                  <wa-button
+                    size="s"
+                    type="button"
+                    variant="danger"
+                    appearance="outlined"
+                    onclick={() => {
+                      if (scrubDialog) {
+                        scrubDialog.open = true;
+                      }
+                    }}
+                  >
+                    <wa-icon slot="start" name="user-secret"></wa-icon>
+                    Remove my name
+                  </wa-button>
+                {/if}
+              </div>
+            </wa-callout>
+          </section>
         {/if}
-      {/snippet}
+      </div>
     {/snippet}
   </CompetitionStateProvider>
 
@@ -351,9 +355,12 @@
     flex-wrap: wrap;
     justify-content: end;
     gap: var(--wa-space-xs);
+  }
 
-    & > .scrub-button {
-      margin-right: auto;
-    }
+  .privacy-content {
+    display: flex;
+    flex-direction: column;
+    align-items: start;
+    gap: var(--wa-space-s);
   }
 </style>
