@@ -65,7 +65,11 @@
   const { subscribeEvents, unsubscribeEvents } = useEvents();
 
   const competitorQuery = $derived(getCompetitorQuery(competitorId));
-  const patchCompetitor = $derived(patchCompetitorMutation(competitorId));
+  const changeCategory = $derived(patchCompetitorMutation(competitorId));
+  const withdrawFromFinals = $derived(patchCompetitorMutation(competitorId));
+  const changeDisqualification = $derived(
+    patchCompetitorMutation(competitorId),
+  );
   const scrubCompetitor = $derived(scrubCompetitorMutation(competitorId));
   const competitor = $derived(competitorQuery.data);
   const competitionId = $derived(competitor?.competitionId ?? 0);
@@ -192,35 +196,66 @@
   let withdrawFromFinalsToggle: WaSwitch | undefined = $state();
   let categorySelect: WaSelect | undefined = $state();
   let scrubDialog: WaDialog | undefined = $state();
+  let settingsPending = $state(false);
+
+  const beginSettingsChange = () => {
+    if (settingsPending) {
+      return false;
+    }
+
+    settingsPending = true;
+    changeCategory.reset();
+    withdrawFromFinals.reset();
+    changeDisqualification.reset();
+    return true;
+  };
+
+  const settingsMutationOptions = {
+    onSettled: () => {
+      settingsPending = false;
+    },
+  };
 
   const handleToggleWithdrawFromFinals = () => {
-    if (!withdrawFromFinalsToggle) {
+    if (!withdrawFromFinalsToggle || !beginSettingsChange()) {
       return;
     }
 
-    patchCompetitor.mutate({
-      withdrawnFromFinals: withdrawFromFinalsToggle.checked,
-    });
+    withdrawFromFinals.mutate(
+      { withdrawnFromFinals: withdrawFromFinalsToggle.checked },
+      settingsMutationOptions,
+    );
   };
 
   const handleDisqualify = () => {
-    patchCompetitor.mutate({
-      disqualified: true,
-    });
+    if (!beginSettingsChange()) {
+      return;
+    }
+
+    changeDisqualification.mutate(
+      { disqualified: true },
+      settingsMutationOptions,
+    );
   };
 
   const handleRequalify = () => {
-    patchCompetitor.mutate({
-      disqualified: false,
-    });
+    if (!beginSettingsChange()) {
+      return;
+    }
+
+    changeDisqualification.mutate(
+      { disqualified: false },
+      settingsMutationOptions,
+    );
   };
 
   const handleScrub = () => {
-    if (!competitor?.name || scrubCompetitor.isPending) {
+    if (!competitor?.name || !beginSettingsChange()) {
       return;
     }
 
     scrubCompetitor.mutate(undefined, {
+      ...settingsMutationOptions,
       onSuccess: () => {
         if (scrubDialog) {
           scrubDialog.open = false;
@@ -241,9 +276,14 @@
 
     const newCategoryId = parseInt(categorySelect.value, 10);
 
-    patchCompetitor.mutate({
-      categoryId: newCategoryId,
-    });
+    if (!beginSettingsChange()) {
+      return;
+    }
+
+    changeCategory.mutate(
+      { categoryId: newCategoryId },
+      settingsMutationOptions,
+    );
   };
 </script>
 
@@ -395,7 +435,7 @@
 
     <div class="settings-header">
       <h2>Settings</h2>
-      {#if patchCompetitor.isSuccess}
+      {#if !settingsPending && (changeCategory.isSuccess || withdrawFromFinals.isSuccess || changeDisqualification.isSuccess)}
         <SaveIndicator />
       {/if}
     </div>
@@ -409,7 +449,7 @@
         hint="Change the category for this competitor."
         {@attach value(competitor.categoryId)}
         onchange={handleCategoryChange}
-        disabled={competitor.disqualified || patchCompetitor.isPending}
+        disabled={competitor.disqualified || settingsPending}
       >
         {#each categories as category (category.id)}
           <wa-option value={category.id} label={category.name}>
@@ -427,7 +467,7 @@
         hint="In case the competitor does not wish to take part in the finals."
         {@attach checked(competitor.withdrawnFromFinals)}
         onchange={handleToggleWithdrawFromFinals}
-        disabled={competitor.disqualified || patchCompetitor.isPending}
+        disabled={competitor.disqualified || settingsPending}
         >Withdraw from finals</wa-switch
       >
 
@@ -435,7 +475,8 @@
         {#if competitor.disqualified}
           <wa-button
             onclick={handleRequalify}
-            loading={patchCompetitor.isPending}
+            loading={changeDisqualification.isPending}
+            disabled={settingsPending}
             appearance="outlined"
             >Requalify competitor<wa-icon slot="start" name="right-to-bracket"
             ></wa-icon></wa-button
@@ -445,7 +486,8 @@
             size="s"
             variant="danger"
             onclick={handleDisqualify}
-            loading={patchCompetitor.isPending}
+            loading={changeDisqualification.isPending}
+            disabled={settingsPending}
             >Disqualify competitor<wa-icon slot="start" name="user-slash"
             ></wa-icon></wa-button
           >
@@ -455,10 +497,10 @@
             size="s"
             variant="danger"
             appearance="outlined"
-            disabled={patchCompetitor.isPending}
+            disabled={settingsPending}
             loading={scrubCompetitor.isPending}
             onclick={() => {
-              if (scrubDialog) {
+              if (!settingsPending && scrubDialog) {
                 scrubDialog.open = true;
               }
             }}
@@ -491,6 +533,7 @@
         slot="footer"
         variant="danger"
         loading={scrubCompetitor.isPending}
+        disabled={settingsPending}
         onclick={handleScrub}
       >
         <wa-icon slot="start" name="user-secret"></wa-icon>
@@ -513,6 +556,7 @@
   .settings-header {
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: var(--wa-space-s);
     margin-block-start: var(--wa-space-2xl);
 

@@ -66,6 +66,7 @@
 2. Make sure that `golangci-lint run` and `go test ./...` pass.
 3. Make sure that `pnpm check` and `pnpm lint` pass.
 4. Make sure to format front-end code using `pnpm format`.
+5. Always commit and push completed work unless the prompt explicitly instructs otherwise or prohibits it.
 
 For questions about specific subsystems, examine existing tests and implementation files in the relevant package.
 
