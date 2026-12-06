@@ -106,7 +106,7 @@
   </button>
 
   <wa-dialog
-    label="Problem {problem.label}"
+    label="Problem {renderLabel(problem.label)}"
     {open}
     onwa-hide={() => (open = false)}
   >

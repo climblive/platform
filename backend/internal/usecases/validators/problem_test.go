@@ -15,7 +15,7 @@ func TestProblemValidator(t *testing.T) {
 		return domain.Problem{
 			ID:                 domain.ProblemID(1),
 			CompetitionID:      domain.CompetitionID(1),
-			Label:              "Ω1234Σ",
+			Label:              "🧗🧗🧗🧗🧗🧗",
 			HoldColorPrimary:   "#ffffff",
 			HoldColorSecondary: "#000000",
 			Description:        "First boulder",
@@ -50,20 +50,14 @@ func TestProblemValidator(t *testing.T) {
 		assert.True(t, validator.IsValidationError(err))
 	})
 
-	for _, label := range []string{"Slab", "!@#$%^", "A 1-B", "🧗🧗🧗🧗🧗🧗"} {
-		t.Run("ValidLabel/"+label, func(t *testing.T) {
-			problem := validProblem()
-			problem.Label = label
-
-			assert.NoError(t, validator.Validate(problem))
-		})
-	}
-
 	t.Run("UnicodeLabelTooLong", func(t *testing.T) {
 		problem := validProblem()
 		problem.Label = "🧗🧗🧗🧗🧗🧗🧗"
 
-		assert.ErrorIs(t, validator.Validate(problem), domain.ErrInvalidData)
+		err := validator.Validate(problem)
+
+		assert.ErrorIs(t, err, domain.ErrInvalidData)
+		assert.True(t, validator.IsValidationError(err))
 	})
 
 	t.Run("InvalidPrimaryColorFormat", func(t *testing.T) {

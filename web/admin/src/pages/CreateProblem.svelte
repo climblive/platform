@@ -49,12 +49,23 @@
 
   const template = $derived.by<Partial<Problem>>(() => {
     if (lastProblem) {
+      let label = getNextLabel(lastProblem.label);
+
+      while (
+        label &&
+        problemsQuery.data?.some(
+          (problem) =>
+            problem.label.trimEnd().localeCompare(label.trimEnd(), undefined, {
+              sensitivity: "base",
+            }) === 0,
+        )
+      ) {
+        label = getNextLabel(label);
+      }
+
       return {
         ...lastProblem,
-        label: getNextLabel(
-          lastProblem.label,
-          (problemsQuery.data ?? []).map(({ label }) => label),
-        ),
+        label,
         holdColorPrimary: "#000000",
         holdColorSecondary: undefined,
       };
