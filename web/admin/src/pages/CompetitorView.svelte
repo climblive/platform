@@ -20,6 +20,7 @@
     EmptyState,
     LabeledText,
     RegistrationCode,
+    SaveIndicator,
     Score,
     useEvents,
   } from "@climblive/lib/components";
@@ -64,8 +65,19 @@
   const { subscribeEvents, unsubscribeEvents } = useEvents();
 
   const competitorQuery = $derived(getCompetitorQuery(competitorId));
-  const patchCompetitor = $derived(patchCompetitorMutation(competitorId));
+  const changeCategory = $derived(patchCompetitorMutation(competitorId));
+  const withdrawFromFinals = $derived(patchCompetitorMutation(competitorId));
+  const changeDisqualification = $derived(
+    patchCompetitorMutation(competitorId),
+  );
   const scrubCompetitor = $derived(scrubCompetitorMutation(competitorId));
+  const settingsSaved = $derived(
+    [
+      changeCategory.isSuccess,
+      withdrawFromFinals.isSuccess,
+      changeDisqualification.isSuccess,
+    ].some(Boolean),
+  );
   const competitor = $derived(competitorQuery.data);
   const competitionId = $derived(competitor?.competitionId ?? 0);
 
@@ -191,42 +203,64 @@
   let withdrawFromFinalsToggle: WaSwitch | undefined = $state();
   let categorySelect: WaSelect | undefined = $state();
   let scrubDialog: WaDialog | undefined = $state();
+  let settingsPending = $state(false);
+
+  const runSettingsChange = async (
+    change: () => Promise<unknown>,
+    errorMessage = "Failed to update competitor settings.",
+  ) => {
+    if (settingsPending) {
+      return;
+    }
+
+    settingsPending = true;
+    changeCategory.reset();
+    withdrawFromFinals.reset();
+    changeDisqualification.reset();
+
+    try {
+      await change();
+    } catch {
+      toastUnexpectedError(errorMessage);
+    } finally {
+      settingsPending = false;
+    }
+  };
 
   const handleToggleWithdrawFromFinals = () => {
     if (!withdrawFromFinalsToggle) {
       return;
     }
 
-    patchCompetitor.mutate({
-      withdrawnFromFinals: withdrawFromFinalsToggle.checked,
-    });
+    const withdrawnFromFinals = withdrawFromFinalsToggle.checked;
+
+    return runSettingsChange(() =>
+      withdrawFromFinals.mutateAsync({ withdrawnFromFinals }),
+    );
   };
 
-  const handleDisqualify = () => {
-    patchCompetitor.mutate({
-      disqualified: true,
-    });
-  };
+  const handleDisqualify = () =>
+    runSettingsChange(() =>
+      changeDisqualification.mutateAsync({ disqualified: true }),
+    );
 
-  const handleRequalify = () => {
-    patchCompetitor.mutate({
-      disqualified: false,
-    });
-  };
+  const handleRequalify = () =>
+    runSettingsChange(() =>
+      changeDisqualification.mutateAsync({ disqualified: false }),
+    );
 
   const handleScrub = () => {
-    if (!competitor?.name || scrubCompetitor.isPending) {
+    if (!competitor?.name) {
       return;
     }
 
-    scrubCompetitor.mutate(undefined, {
-      onSuccess: () => {
-        if (scrubDialog) {
-          scrubDialog.open = false;
-        }
-      },
-      onError: () => toastUnexpectedError("Failed to remove competitor name."),
-    });
+    return runSettingsChange(async () => {
+      await scrubCompetitor.mutateAsync(undefined);
+
+      if (scrubDialog) {
+        scrubDialog.open = false;
+      }
+    }, "Failed to remove competitor name.");
   };
 
   const handleCategoryChange = () => {
@@ -240,9 +274,9 @@
 
     const newCategoryId = parseInt(categorySelect.value, 10);
 
-    patchCompetitor.mutate({
-      categoryId: newCategoryId,
-    });
+    return runSettingsChange(() =>
+      changeCategory.mutateAsync({ categoryId: newCategoryId }),
+    );
   };
 </script>
 
@@ -396,7 +430,12 @@
       ></TickList>
     {/if}
 
-    <h2>Settings</h2>
+    <div class="settings-header">
+      <h2>Settings</h2>
+      {#if settingsSaved && !settingsPending}
+        <SaveIndicator />
+      {/if}
+    </div>
     <wa-divider style="--color: var(--wa-color-brand-fill-normal);"
     ></wa-divider>
     <div class="controls">
@@ -407,7 +446,7 @@
         hint="Change the category for this competitor."
         {@attach value(competitor.categoryId)}
         onchange={handleCategoryChange}
-        disabled={competitor.disqualified || patchCompetitor.isPending}
+        disabled={competitor.disqualified || settingsPending}
       >
         {#each categories as category (category.id)}
           <wa-option value={category.id} label={category.name}>
@@ -425,7 +464,7 @@
         hint="In case the competitor does not wish to take part in the finals."
         {@attach checked(competitor.withdrawnFromFinals)}
         onchange={handleToggleWithdrawFromFinals}
-        disabled={competitor.disqualified || patchCompetitor.isPending}
+        disabled={competitor.disqualified || settingsPending}
       >
         Withdraw from finals
       </wa-switch>
@@ -434,7 +473,8 @@
         {#if competitor.disqualified}
           <wa-button
             onclick={handleRequalify}
-            loading={patchCompetitor.isPending}
+            loading={changeDisqualification.isPending}
+            disabled={settingsPending}
             appearance="outlined"
           >
             Requalify competitor<wa-icon slot="start" name="right-to-bracket"
@@ -445,7 +485,8 @@
             size="s"
             variant="danger"
             onclick={handleDisqualify}
-            loading={patchCompetitor.isPending}
+            loading={changeDisqualification.isPending}
+            disabled={settingsPending}
           >
             Disqualify competitor<wa-icon slot="start" name="user-slash"
             ></wa-icon>
@@ -456,10 +497,10 @@
             size="s"
             variant="danger"
             appearance="outlined"
-            disabled={patchCompetitor.isPending}
+            disabled={settingsPending}
             loading={scrubCompetitor.isPending}
             onclick={() => {
-              if (scrubDialog) {
+              if (!settingsPending && scrubDialog) {
                 scrubDialog.open = true;
               }
             }}
@@ -494,6 +535,7 @@
         slot="footer"
         variant="danger"
         loading={scrubCompetitor.isPending}
+        disabled={settingsPending}
         onclick={handleScrub}
       >
         <wa-icon slot="start" name="user-secret"></wa-icon>
@@ -511,6 +553,18 @@
 
   h2 {
     margin-top: var(--wa-space-2xl);
+  }
+
+  .settings-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--wa-space-s);
+    margin-block-start: var(--wa-space-2xl);
+
+    h2 {
+      margin: 0;
+    }
   }
 
   section {

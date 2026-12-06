@@ -230,7 +230,7 @@ test("change category", async ({ page }) => {
       .getByRole("region", { name: "Category", exact: true })
       .getByRole("status"),
   ).toContainText("Saved");
-  await page.getByRole("link", { name: "Back to scorecard" }).click();
+  await page.getByRole("link", { name: "Scorecard", exact: true }).click();
 
   await page.waitForURL("/ABCD0003");
 
@@ -250,7 +250,7 @@ test("withdraw from finals and reenter", async ({ page }) => {
     .check({ force: true });
 
   await expect(settings.getByRole("status")).toContainText("Saved");
-  await page.getByRole("link", { name: "Back to scorecard" }).click();
+  await page.getByRole("link", { name: "Scorecard", exact: true }).click();
 
   await page.waitForURL("/ABCD0003");
 
@@ -266,7 +266,7 @@ test("withdraw from finals and reenter", async ({ page }) => {
     .uncheck({ force: true });
 
   await expect(settings.getByRole("status")).toContainText("Saved");
-  await page.getByRole("link", { name: "Back to scorecard" }).click();
+  await page.getByRole("link", { name: "Scorecard", exact: true }).click();
 
   await page.waitForURL("/ABCD0003");
 
@@ -283,7 +283,7 @@ test("back to scorecard discards unsaved profile changes", async ({ page }) => {
   await page.goto("/ABCD0001/edit");
 
   await page.getByRole("textbox", { name: "Name *" }).fill("Unsaved name");
-  await page.getByRole("link", { name: "Back to scorecard" }).click();
+  await page.getByRole("link", { name: "Scorecard", exact: true }).click();
 
   await page.waitForURL("/ABCD0001");
 
