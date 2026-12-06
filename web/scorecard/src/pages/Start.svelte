@@ -122,9 +122,9 @@
         aria-label="Saved session {restoredSession.registrationCode}"
       >
         <h3>
-          Saved session <span class="code"
-            >{restoredSession.registrationCode}</span
-          >
+          Saved session <span class="code">
+            {restoredSession.registrationCode}
+          </span>
         </h3>
         <p class="timestamp">
           Expires {format(restoredSession.expiryTime, "Pp")}
@@ -138,15 +138,16 @@
           loading={loadingCompetitor}
           size="s"
           appearance="outlined"
-          >Restore
+        >
+          Restore
           <wa-icon slot="start" name="arrow-right-to-bracket"></wa-icon>
         </wa-button>
       </section>
     {/each}
 
-    <span class="admin-hint"
-      >Looking for the <a href="/admin">admin</a> page?</span
-    >
+    <span class="admin-hint">
+      Looking for the <a href="/admin">admin</a> page?
+    </span>
   </main>
 {/if}
 

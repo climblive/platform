@@ -105,14 +105,16 @@
           size="s"
           bind:this={showAllToggle}
           {@attach checked(showAll)}
-          onchange={toggleShowAll}>Show all</wa-switch
+          onchange={toggleShowAll}
         >
+          Show all
+        </wa-switch>
       {/if}
     </div>
 
-    <Link to={`./organizers/${organizerId}`}
-      >Organizer settings and invites</Link
-    >
+    <Link to={`./organizers/${organizerId}`}>
+      Organizer settings and invites
+    </Link>
   </div>
 {/if}
 

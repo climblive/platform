@@ -56,14 +56,17 @@
         size="s"
         type="button"
         appearance="plain"
-        onclick={history.back()}>Cancel</wa-button
+        onclick={history.back()}
       >
+        Cancel
+      </wa-button>
       <wa-button
         size="s"
         type="submit"
         loading={patchCompetition.isPending}
         variant="neutral"
-        >Save
+      >
+        Save
       </wa-button>
     </div>
   </CompetitionForm>

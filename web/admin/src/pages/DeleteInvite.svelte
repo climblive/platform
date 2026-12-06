@@ -43,8 +43,8 @@
 <wa-dialog bind:this={dialog} label="Delete invite">
   Deleting an invite will permanently remove it and it cannot be restored.
   <wa-button slot="footer" appearance="plain" onclick={handleCancel}>
-    Cancel</wa-button
-  >
+    Cancel
+  </wa-button>
   <wa-button
     slot="footer"
     variant="danger"

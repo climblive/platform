@@ -204,9 +204,9 @@
 
 {#snippet renderUsed({ entered }: Competitor)}
   {#if entered}
-    <wa-badge variant="success"
-      ><wa-icon slot="start" name="user-check"></wa-icon>Registered</wa-badge
-    >
+    <wa-badge variant="success">
+      <wa-icon slot="start" name="user-check"></wa-icon>Registered
+    </wa-badge>
   {:else}
     <wa-badge variant="neutral" appearance="filled">Unused</wa-badge>
   {/if}
@@ -218,12 +218,15 @@
       onclick={() =>
         navigate(
           `/admin/organizers/${competition.ownership.organizerId}/competitions`,
-        )}><wa-icon name="home"></wa-icon></wa-breadcrumb-item
+        )}
     >
+      <wa-icon name="home"></wa-icon>
+    </wa-breadcrumb-item>
     <wa-breadcrumb-item
       onclick={() => navigate(`/admin/competitions/${competitionId}`)}
-      >{competition.name}</wa-breadcrumb-item
     >
+      {competition.name}
+    </wa-breadcrumb-item>
     <wa-breadcrumb-item>Tickets</wa-breadcrumb-item>
   </wa-breadcrumb>
 
@@ -244,8 +247,8 @@
         disabled={remainingCodes === undefined || remainingCodes === 0}
       >
         <wa-icon slot="start" name="plus"></wa-icon>
-        Create tickets</wa-button
-      >
+        Create tickets
+      </wa-button>
       <a href={printUrl} target="_blank">
         <wa-button
           size="s"
@@ -264,8 +267,10 @@
     <wa-switch
       size="s"
       checked={showUnusedOnly}
-      onchange={handleToggleUnusedOnly}>Show unused only</wa-switch
+      onchange={handleToggleUnusedOnly}
     >
+      Show unused only
+    </wa-switch>
   </div>
 
   <CreateTicketsDialog

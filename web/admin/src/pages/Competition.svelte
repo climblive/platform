@@ -117,8 +117,10 @@
         onclick={() =>
           navigate(
             `/admin/organizers/${competition.ownership.organizerId}/competitions`,
-          )}><wa-icon name="home"></wa-icon></wa-breadcrumb-item
+          )}
       >
+        <wa-icon name="home"></wa-icon>
+      </wa-breadcrumb-item>
       <wa-breadcrumb-item>{competition.name}</wa-breadcrumb-item>
     </wa-breadcrumb>
 
@@ -231,7 +233,8 @@
             appearance="outlined"
             disabled={!competitors || competitors.length === 0}
             onclick={handleDownloadSimulatorConfig}
-            >Download simulator config
+          >
+            Download simulator config
             <wa-icon name="download" slot="start"></wa-icon>
           </wa-button>
 
@@ -248,15 +251,15 @@
     {/if}
 
     <p class="created">
-      Competition created on <time datetime={competition.created.toISOString()}
-        >{format(competition.created, "PPp")}</time
-      >.
+      Competition created on <time datetime={competition.created.toISOString()}>
+        {format(competition.created, "PPp")}
+      </time>.
       {#if competition.duplicatedFrom !== undefined}
         Duplicated from competition
-        <Link to={`/admin/competitions/${competition.duplicatedFrom}`}
-          >{sourceCompetitionQuery?.data?.name ??
-            `#${competition.duplicatedFrom}`}</Link
-        >.
+        <Link to={`/admin/competitions/${competition.duplicatedFrom}`}>
+          {sourceCompetitionQuery?.data?.name ??
+            `#${competition.duplicatedFrom}`}
+        </Link>.
       {/if}
     </p>
   {/if}
