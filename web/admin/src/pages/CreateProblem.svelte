@@ -8,7 +8,11 @@
     getCompetitionQuery,
     getProblemsQuery,
   } from "@climblive/lib/queries";
-  import { getNextLabel, toastUnexpectedError } from "@climblive/lib/utils";
+  import {
+    compareLabels,
+    getNextLabel,
+    toastUnexpectedError,
+  } from "@climblive/lib/utils";
   import { navigate } from "svelte-routing";
 
   interface Props {
@@ -55,9 +59,7 @@
         label &&
         problemsQuery.data?.some(
           (problem) =>
-            problem.label.trimEnd().localeCompare(label.trimEnd(), undefined, {
-              sensitivity: "base",
-            }) === 0,
+            compareLabels(problem.label.trimEnd(), label.trimEnd()) === 0,
         )
       ) {
         label = getNextLabel(label);

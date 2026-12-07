@@ -18,16 +18,19 @@ export const getNextLabel = (label: string) => {
     return "";
   }
 
-  const parts = label.split(/([0-9]+)/);
-  const digits = parts.at(-2);
+  const lastNumber = label.match(/[0-9]+/g)?.at(-1);
   let next = label + "1";
 
-  if (digits !== undefined) {
-    parts[parts.length - 2] = String(Number(digits) + 1).padStart(
-      digits.length,
+  if (lastNumber !== undefined) {
+    const start = label.lastIndexOf(lastNumber);
+    const nextNumber = String(Number(lastNumber) + 1).padStart(
+      lastNumber.length,
       "0",
     );
-    next = parts.join("");
+    next =
+      label.slice(0, start) +
+      nextNumber +
+      label.slice(start + lastNumber.length);
   }
 
   return [...next].length <= 6 ? next : "";
