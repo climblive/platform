@@ -148,6 +148,7 @@
       label="Label"
       required
       value={data.label}
+      maxlength={6}
       hint="Any characters, up to 6 in total."
     ></wa-input>
     <div class="colors">
