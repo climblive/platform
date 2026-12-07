@@ -3,6 +3,7 @@ module github.com/climblive/platform/backend
 go 1.27.4
 
 require (
+	github.com/go-chi/chi/v5 v5.5.0
 	github.com/go-errors/errors v1.5.1
 	github.com/go-faker/faker/v4 v4.12.1
 	github.com/go-jose/go-jose/v4 v4.1.9

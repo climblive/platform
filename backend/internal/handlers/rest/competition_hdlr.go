@@ -52,16 +52,8 @@ func InstallCompetitionHandler(
 	mux.HandleFunc("POST /organizers/{organizerID}/competitions", handler.CreateCompetition)
 	mux.HandleFunc("POST /competitions/{competitionID}/duplicate", handler.DuplicateCompetition)
 	mux.HandleFunc("POST /competitions/{competitionID}/transfer", handler.TransferCompetition)
-	mux.HandleFunc("POST /competitions/{competitionID}", func(w http.ResponseWriter, r *http.Request) {
-		switch extractResourceAction(r, "competitionID") {
-		case "archive":
-			handler.ArchiveCompetition(w, r)
-		case "restore":
-			handler.RestoreCompetition(w, r)
-		default:
-			http.NotFound(w, r)
-		}
-	})
+	mux.HandleFunc("POST /competitions/{competitionID}:archive", handler.ArchiveCompetition)
+	mux.HandleFunc("POST /competitions/{competitionID}:restore", handler.RestoreCompetition)
 	mux.HandleFunc("GET /competitions/{competitionID}/results", handler.DownloadResults)
 	mux.HandleFunc("PATCH /competitions/{competitionID}", handler.PatchCompetition)
 }
