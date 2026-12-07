@@ -12,10 +12,10 @@
   const id = $props.id();
 </script>
 
-<wa-button size="xs" appearance="plain" pill {id}
-  ><wa-icon name="info-circle" label={`Description for problem ${label}`}
-  ></wa-icon></wa-button
->
+<wa-button size="xs" appearance="plain" pill {id}>
+  <wa-icon name="info-circle" label={`Description for problem ${label}`}
+  ></wa-icon>
+</wa-button>
 
 <wa-popover for={id}>
   {description}
@@ -23,8 +23,10 @@
     appearance="outlined"
     variant="neutral"
     size="s"
-    data-popover="close">Got it!</wa-button
+    data-popover="close"
   >
+    Got it!
+  </wa-button>
 </wa-popover>
 
 <style>

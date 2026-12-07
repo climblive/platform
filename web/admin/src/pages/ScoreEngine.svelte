@@ -91,7 +91,8 @@
       variant="danger"
       onclick={() => stopScoreEngine.mutate(scoreEngine.instanceId)}
       loading={stopScoreEngine.isPending}
-      >Stop engine
+    >
+      Stop engine
       <wa-icon name="stop" slot="start"></wa-icon>
     </wa-button>
   {/each}
@@ -106,7 +107,8 @@
         })}
       loading={startScoreEngine.isPending}
       disabled={earliestStartTime && isBefore(new Date(), earliestStartTime)}
-      >Start engine manually
+    >
+      Start engine manually
       <wa-icon name="play" slot="start"></wa-icon>
     </wa-button>
   {/if}

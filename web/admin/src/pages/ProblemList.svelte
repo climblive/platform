@@ -230,12 +230,13 @@
     appearance="accent"
     disabled={limitReached}
     onclick={() => navigate(`competitions/${competitionId}/new-problem`)}
-    >Create problem</wa-button
   >
+    Create problem
+  </wa-button>
   {#if limitReached}
-    <wa-tooltip for={createButtonId} placement="top-start"
-      >Limit of {maxProblems} problems per competition reached.</wa-tooltip
-    >
+    <wa-tooltip for={createButtonId} placement="top-start">
+      Limit of {maxProblems} problems per competition reached.
+    </wa-tooltip>
   {/if}
 {/snippet}
 
@@ -283,9 +284,9 @@
   {/if}
 
   {#if sortedProblemsWithAscents !== undefined && tableLimit !== undefined && tableLimit < sortedProblemsWithAscents.length}
-    <wa-button class="show-more" appearance="plain" onclick={showAll}
-      >Show all</wa-button
-    >
+    <wa-button class="show-more" appearance="plain" onclick={showAll}>
+      Show all
+    </wa-button>
   {/if}
 </section>
 

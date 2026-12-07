@@ -286,16 +286,20 @@
       onclick={() =>
         navigate(
           `/admin/organizers/${competition.ownership.organizerId}/competitions`,
-        )}><wa-icon name="home"></wa-icon></wa-breadcrumb-item
+        )}
     >
+      <wa-icon name="home"></wa-icon>
+    </wa-breadcrumb-item>
     <wa-breadcrumb-item
       onclick={() => navigate(`/admin/competitions/${competitionId}`)}
-      >{competition.name}</wa-breadcrumb-item
     >
+      {competition.name}
+    </wa-breadcrumb-item>
     <wa-breadcrumb-item
       onclick={() => navigate(`/admin/competitions/${competitionId}/results`)}
-      >Results</wa-breadcrumb-item
     >
+      Results
+    </wa-breadcrumb-item>
   </wa-breadcrumb>
 
   <h1>
@@ -379,22 +383,22 @@
 
     <section>
       <article>
-        <LabeledText label="Category"
-          >{categories.find(({ id }) => id === competitor.categoryId)?.name ??
-            "-"}</LabeledText
-        >
+        <LabeledText label="Category">
+          {categories.find(({ id }) => id === competitor.categoryId)?.name ??
+            "-"}
+        </LabeledText>
         <span class="entered">
-          <LabeledText label="Entered"
-            >{format(competitor.entered, "yyyy-MM-dd HH:mm")}</LabeledText
-          ></span
-        >
+          <LabeledText label="Entered">
+            {format(competitor.entered, "yyyy-MM-dd HH:mm")}
+          </LabeledText>
+        </span>
         <LabeledText label="Placement">
           {#if competitor.disqualified}
             Disqualified
           {:else if competitor.result?.placement}
-            {competitor.result.placement}<sup
-              >{ordinalSuperscript(competitor.result.placement)}</sup
-            >
+            {competitor.result.placement}<sup>
+              {ordinalSuperscript(competitor.result.placement)}
+            </sup>
           {:else}
             -
           {/if}
@@ -461,8 +465,9 @@
         {@attach checked(competitor.withdrawnFromFinals)}
         onchange={handleToggleWithdrawFromFinals}
         disabled={competitor.disqualified || settingsPending}
-        >Withdraw from finals</wa-switch
       >
+        Withdraw from finals
+      </wa-switch>
 
       <div class="actions">
         {#if competitor.disqualified}
@@ -471,9 +476,10 @@
             loading={changeDisqualification.isPending}
             disabled={settingsPending}
             appearance="outlined"
-            >Requalify competitor<wa-icon slot="start" name="right-to-bracket"
-            ></wa-icon></wa-button
           >
+            Requalify competitor<wa-icon slot="start" name="right-to-bracket"
+            ></wa-icon>
+          </wa-button>
         {:else}
           <wa-button
             size="s"
@@ -481,9 +487,10 @@
             onclick={handleDisqualify}
             loading={changeDisqualification.isPending}
             disabled={settingsPending}
-            >Disqualify competitor<wa-icon slot="start" name="user-slash"
-            ></wa-icon></wa-button
           >
+            Disqualify competitor<wa-icon slot="start" name="user-slash"
+            ></wa-icon>
+          </wa-button>
         {/if}
         {#if competitor.name}
           <wa-button
@@ -519,8 +526,10 @@
           if (scrubDialog) {
             scrubDialog.open = false;
           }
-        }}>Cancel</wa-button
+        }}
       >
+        Cancel
+      </wa-button>
       <wa-button
         size="s"
         slot="footer"

@@ -92,12 +92,14 @@
     variant="neutral"
     appearance="accent"
     disabled={limitReached}
-    onclick={handleCreateRaffle}>Start new raffle</wa-button
+    onclick={handleCreateRaffle}
   >
+    Start new raffle
+  </wa-button>
   {#if limitReached}
-    <wa-tooltip for={createButtonId} placement="top-start"
-      >Limit of {maxRaffles} raffles per competition reached.</wa-tooltip
-    >
+    <wa-tooltip for={createButtonId} placement="top-start">
+      Limit of {maxRaffles} raffles per competition reached.
+    </wa-tooltip>
   {/if}
 {/snippet}
 

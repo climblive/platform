@@ -104,7 +104,8 @@
           variant="neutral"
           appearance="accent"
           disabled={tooLate}
-          >Register
+        >
+          Register
         </wa-button>
       </RegistrationForm>
 

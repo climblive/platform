@@ -136,12 +136,12 @@
         : undefined}
     ></wa-input>
     <div class="quick-controls">
-      <wa-button pill size="s" onclick={() => extendTimeEnd(5)}
-        >+5 min</wa-button
-      >
-      <wa-button pill size="s" onclick={() => extendTimeEnd(15)}
-        >+15 min</wa-button
-      >
+      <wa-button pill size="s" onclick={() => extendTimeEnd(5)}>
+        +5 min
+      </wa-button>
+      <wa-button pill size="s" onclick={() => extendTimeEnd(15)}>
+        +15 min
+      </wa-button>
     </div>
     {@render children?.()}
   </fieldset>

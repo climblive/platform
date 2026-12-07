@@ -46,9 +46,9 @@
 </script>
 
 <div class="timer" data-alignment={align}>
-  <span role="timer" aria-live="off" aria-labelledby={labelId}
-    >{displayValue}</span
-  >
+  <span role="timer" aria-live="off" aria-labelledby={labelId}>
+    {displayValue}
+  </span>
   <label class:hidden={hideLabel} for="" id={labelId}>{label}</label>
 </div>
 

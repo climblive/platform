@@ -96,14 +96,16 @@
         appearance="plain"
         onclick={() =>
           navigate(`/admin/competitions/${competitionId}#problems`)}
-        >Cancel</wa-button
       >
+        Cancel
+      </wa-button>
       <wa-button
         size="s"
         type="submit"
         loading={createProblem.isPending}
         variant="neutral"
-        >Create
+      >
+        Create
       </wa-button>
     </div>
   </ProblemForm>

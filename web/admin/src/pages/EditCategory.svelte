@@ -41,14 +41,16 @@
         appearance="plain"
         onclick={() =>
           navigate(`/admin/competitions/${category.competitionId}#categories`)}
-        >Cancel</wa-button
       >
+        Cancel
+      </wa-button>
       <wa-button
         size="s"
         type="submit"
         loading={patchCategory.isPending}
         variant="neutral"
-        >Save
+      >
+        Save
       </wa-button>
     </div>
   </CategoryForm>

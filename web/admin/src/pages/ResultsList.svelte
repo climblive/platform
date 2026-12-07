@@ -34,8 +34,8 @@
 </script>
 
 <div class="controls">
-  <wa-button appearance="outlined" onclick={handleDownloadResults}
-    >Download results
+  <wa-button appearance="outlined" onclick={handleDownloadResults}>
+    Download results
     <wa-icon name="file-excel" slot="start"></wa-icon>
   </wa-button>
 

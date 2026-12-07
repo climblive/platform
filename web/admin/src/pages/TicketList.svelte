@@ -46,12 +46,12 @@
     disabled={remainingCodes === undefined || remainingCodes === 0}
   >
     <wa-icon slot="start" name="plus"></wa-icon>
-    Create tickets</wa-button
-  >
+    Create tickets
+  </wa-button>
   {#if competitors && competitors.length > 0}
     <Link to={`/admin/competitions/${competitionId}/tickets`}>
-      <wa-button appearance="outlined" size="s"
-        >View and print tickets
+      <wa-button appearance="outlined" size="s">
+        View and print tickets
         <wa-icon name="list" slot="start"></wa-icon>
       </wa-button>
     </Link>

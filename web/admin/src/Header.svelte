@@ -38,8 +38,10 @@
           onclick={() => navigate("./help")}
           size="s"
           variant="neutral"
-          appearance="outlined"><wa-icon name="headset"></wa-icon></wa-button
+          appearance="outlined"
         >
+          <wa-icon name="headset"></wa-icon>
+        </wa-button>
         {#if self?.admin}
           <wa-button
             onclick={() => navigate("./health")}

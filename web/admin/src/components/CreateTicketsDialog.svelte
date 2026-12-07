@@ -104,9 +104,9 @@
     ></wa-number-input>
   </div>
 
-  <wa-button slot="footer" appearance="plain" onclick={closeDialog}
-    >Cancel</wa-button
-  >
+  <wa-button slot="footer" appearance="plain" onclick={closeDialog}>
+    Cancel
+  </wa-button>
   <wa-button
     slot="footer"
     size="s"
@@ -121,9 +121,9 @@
 
 <wa-dialog bind:this={printDialog} label="Print tickets">
   Do you want to print the tickets that you just created?
-  <wa-button slot="footer" appearance="plain" onclick={closePrintDialog}
-    >Later</wa-button
-  >
+  <wa-button slot="footer" appearance="plain" onclick={closePrintDialog}>
+    Later
+  </wa-button>
   <wa-button slot="footer" variant="neutral" onclick={handlePrintNewTickets}>
     <wa-icon slot="start" name="print"></wa-icon>
     Print now

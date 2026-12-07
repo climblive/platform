@@ -209,8 +209,10 @@
         {@attach name("zone2Enabled")}
         hint="Add a second zone."
         onchange={handleZone2Toggle}
-        {@attach checked(zone2Enabled)}>Enable zone Z2</wa-switch
+        {@attach checked(zone2Enabled)}
       >
+        Enable zone Z2
+      </wa-switch>
     {/if}
     <wa-number-input
       bind:this={pointsZone2Input}
@@ -233,8 +235,10 @@
       {@attach name("zone1Enabled")}
       hint="Add a zone."
       onchange={handleZone1Toggle}
-      {@attach checked(zone1Enabled)}>Enable zone Z1</wa-switch
+      {@attach checked(zone1Enabled)}
     >
+      Enable zone Z1
+    </wa-switch>
     <wa-number-input
       bind:this={pointsZone1Input}
       size="s"
@@ -257,9 +261,9 @@
 
 <wa-dialog bind:this={dialog} label="Inconsistent zone points">
   Points for the second zone are lower than points for the first zone.
-  <wa-button slot="footer" appearance="plain" onclick={handleCancelDialog}
-    >Cancel</wa-button
-  >
+  <wa-button slot="footer" appearance="plain" onclick={handleCancelDialog}>
+    Cancel
+  </wa-button>
   <wa-button slot="footer" variant="warning" onclick={handleConfirmDialog}>
     Save anyway
   </wa-button>
