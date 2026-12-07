@@ -8,6 +8,7 @@ import (
 	"mime"
 	"net/http"
 	"strconv"
+	"strings"
 
 	"github.com/climblive/platform/backend/internal/domain"
 	"github.com/climblive/platform/backend/internal/utils"
@@ -15,6 +16,12 @@ import (
 )
 
 const maxJSONBodySize = 1 << 20
+
+func extractResourceAction(r *http.Request, resourceName string) string {
+	id, action, _ := strings.Cut(r.PathValue(resourceName), ":")
+	r.SetPathValue(resourceName, id)
+	return action
+}
 
 func parseResourceID[T domain.ResourceIDType](id string) (T, error) {
 	number, err := strconv.ParseInt(id, 10, 32)
