@@ -20,7 +20,12 @@
     getProblemsQuery,
     getTicksByCompetitionQuery,
   } from "@climblive/lib/queries";
-  import { isDefined, localizedPointsValue } from "@climblive/lib/utils";
+  import {
+    compareLabels,
+    isDefined,
+    localizedPointsValue,
+    renderLabel,
+  } from "@climblive/lib/utils";
   import { navigate } from "svelte-routing";
   import CopyProblems from "./CopyProblems.svelte";
   import DeleteProblem from "./DeleteProblem.svelte";
@@ -86,7 +91,7 @@
       ascents: ascentsByProblem.get(problem.id) ?? 0,
     }));
 
-    return problems?.sort((p1, p2) => p1.number - p2.number);
+    return problems?.sort((p1, p2) => compareLabels(p1.label, p2.label));
   });
 
   const showAll = () => {
@@ -143,11 +148,11 @@
       primary={problem.holdColorPrimary}
       secondary={problem.holdColorSecondary}
     />
-    #{problem.number}
+    {renderLabel(problem.label)}
     {#if problem.description}
       <ProblemDescription
         description={problem.description}
-        number={problem.number}
+        label={problem.label}
       />
     {/if}
   </div>

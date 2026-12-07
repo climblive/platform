@@ -52,7 +52,7 @@
     updateRulesInQueryCache,
     updateTickInQueryCache,
   } from "@climblive/lib/queries";
-  import { roundPoints } from "@climblive/lib/utils";
+  import { compareLabels, roundPoints } from "@climblive/lib/utils";
   import { useQueryClient } from "@tanstack/svelte-query";
   import { getContext, onDestroy, onMount } from "svelte";
   import { type Readable } from "svelte/store";
@@ -123,8 +123,8 @@
 
     switch (orderProblemsBy) {
       case "number":
-        clonedProblems.sort(
-          (p1: ScorecardProblem, p2: ScorecardProblem) => p1.number - p2.number,
+        clonedProblems.sort((p1: ScorecardProblem, p2: ScorecardProblem) =>
+          compareLabels(p1.label, p2.label),
         );
 
         break;
@@ -145,7 +145,7 @@
           );
 
           if (p1Max === p2Max) {
-            return p1.number - p2.number;
+            return compareLabels(p1.label, p2.label);
           }
 
           return p1Max - p2Max;
