@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/climblive/platform/backend/internal/domain"
 	"github.com/go-errors/errors"
@@ -30,7 +31,7 @@ type OrganizerUseCase struct {
 
 func (uc *OrganizerUseCase) CreateOrganizer(ctx context.Context, template domain.OrganizerTemplate) (domain.Organizer, error) {
 	name := strings.TrimSpace(template.Name)
-	if name == "" {
+	if name == "" || utf8.RuneCountInString(name) > domain.MaxOrganizerNameLength {
 		return domain.Organizer{}, errors.Wrap(domain.ErrInvalidData, 0)
 	}
 
@@ -104,7 +105,7 @@ func (uc *OrganizerUseCase) PatchOrganizer(ctx context.Context, organizerID doma
 
 	if patch.Name.Present {
 		name := strings.TrimSpace(patch.Name.Value)
-		if name == "" {
+		if name == "" || utf8.RuneCountInString(name) > domain.MaxOrganizerNameLength {
 			return domain.Organizer{}, errors.Wrap(domain.ErrInvalidData, 0)
 		}
 

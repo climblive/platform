@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/climblive/platform/backend/internal/domain"
 	"github.com/go-errors/errors"
@@ -197,6 +198,9 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 		if competitor.Entered.IsZero() {
 			competitor.Entered = time.Now()
 			competitor.ScrubBefore = category.TimeEnd.Add(competition.NameRetentionTime)
+			if competitor.ScrubBefore.Before(time.Unix(domain.MinTimestampUnix, 0)) || competitor.ScrubBefore.After(time.Unix(domain.MaxTimestampUnix, 0)) {
+				return mty, errors.Wrap(domain.ErrInvalidData, 0)
+			}
 		}
 	}
 
@@ -213,6 +217,10 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 
 		if competitor.Name == "" {
 			return mty, errors.Errorf("%w: %w", domain.ErrInvalidData, domain.ErrEmptyName)
+		}
+
+		if utf8.RuneCountInString(competitor.Name) > domain.MaxCompetitorNameLength {
+			return mty, errors.Wrap(domain.ErrInvalidData, 0)
 		}
 	}
 
@@ -330,6 +338,10 @@ func (uc *CompetitorUseCase) DeleteCompetitor(ctx context.Context, competitorID 
 const registrationCodeLength = 8
 
 func (uc *CompetitorUseCase) CreateCompetitors(ctx context.Context, competitionID domain.CompetitionID, number int) ([]domain.Competitor, error) {
+	if number < 1 || number > 500 {
+		return nil, errors.Wrap(domain.ErrInvalidData, 0)
+	}
+
 	competition, err := uc.Repo.GetCompetition(ctx, nil, competitionID)
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
@@ -344,7 +356,7 @@ func (uc *CompetitorUseCase) CreateCompetitors(ctx context.Context, competitionI
 		return nil, errors.Wrap(err, 0)
 	}
 
-	if numberOfCompetitors+number > 500 {
+	if number > 500-numberOfCompetitors {
 		return nil, errors.New(domain.ErrLimitExceeded)
 	}
 

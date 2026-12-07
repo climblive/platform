@@ -5,7 +5,7 @@
   import "@awesome.me/webawesome/dist/components/select/select.js";
   import "@awesome.me/webawesome/dist/components/switch/switch.js";
   import { checked, GenericForm, name, value } from "@climblive/lib/forms";
-  import { type CompetitorPatch } from "@climblive/lib/models";
+  import { type CompetitorPatch, shortTextSchema } from "@climblive/lib/models";
   import { getCategoriesQuery } from "@climblive/lib/queries";
   import type { CompetitionState } from "@climblive/lib/types";
   import { z } from "@climblive/lib/utils";
@@ -14,7 +14,7 @@
   import type { Readable } from "svelte/store";
 
   const registrationFormSchema: z.ZodType<CompetitorPatch> = z.object({
-    name: z.string().min(1),
+    name: shortTextSchema(64).min(1),
     categoryId: z.coerce.number().gt(0, { message: "" }),
     withdrawnFromFinals: z.coerce.boolean().default(false),
   });

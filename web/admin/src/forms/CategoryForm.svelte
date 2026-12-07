@@ -1,14 +1,18 @@
 <script lang="ts" module>
+  import {
+    categoryTimestampSchema,
+    shortTextSchema,
+  } from "@climblive/lib/models";
   import { z } from "@climblive/lib/utils";
 
   const oneMonth = 31 * 24 * 60 * 60 * 1_000;
 
   export const formSchema = z
     .object({
-      name: z.string().min(1),
-      description: z.string().optional(),
-      timeBegin: z.coerce.date(),
-      timeEnd: z.coerce.date(),
+      name: shortTextSchema(45).min(1),
+      description: shortTextSchema(255).optional(),
+      timeBegin: categoryTimestampSchema,
+      timeEnd: categoryTimestampSchema,
     })
     .check((ctx) => {
       const data = ctx.value;
@@ -121,6 +125,7 @@
       {@attach name("timeBegin")}
       label="Start time"
       type="datetime-local"
+      required
       value={data.timeBegin
         ? format(data.timeBegin, "yyyy-MM-dd'T'HH:mm")
         : undefined}
@@ -131,6 +136,7 @@
       {@attach name("timeEnd")}
       label="End time"
       type="datetime-local"
+      required
       value={data.timeEnd
         ? format(data.timeEnd, "yyyy-MM-dd'T'HH:mm")
         : undefined}

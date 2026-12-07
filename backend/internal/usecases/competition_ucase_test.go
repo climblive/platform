@@ -733,6 +733,10 @@ func TestDuplicateCompetition(t *testing.T) {
 			fakedDuplicatedCompetition.DuplicatedFrom = fakedCompetitionID
 			fakedDuplicatedCompetition.NameRetentionTime = 30 * 24 * time.Hour
 
+			mockedRepo.
+				On("GetCompetitionsByOrganizer", mock.Anything, nil, fakedOwnership.OrganizerID).
+				Return([]domain.Competition{fakedCompetition}, nil)
+
 			mockedAuthorizer.
 				On("HasOwnership", mock.Anything, fakedOwnership).
 				Return(domain.OrganizerRole, nil)

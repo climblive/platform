@@ -18,7 +18,7 @@
     SaveIndicator,
   } from "@climblive/lib/components";
   import { checked, GenericForm, name, value } from "@climblive/lib/forms";
-  import type { CompetitorPatch } from "@climblive/lib/models";
+  import { type CompetitorPatch, shortTextSchema } from "@climblive/lib/models";
   import {
     getCategoriesQuery,
     getCompetitionQuery,
@@ -43,7 +43,7 @@
   const patchSettings = $derived(
     patchCompetitorMutation($session.competitorId),
   );
-  const profileSchema = z.object({ name: z.string().min(1) });
+  const profileSchema = z.object({ name: shortTextSchema(64).min(1) });
   const competitionQuery = $derived(
     getCompetitionQuery($session.competitionId),
   );
