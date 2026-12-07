@@ -220,7 +220,7 @@ importers:
         version: 3.10.1
       prettier-plugin-svelte:
         specifier: ^4.2.0
-        version: 4.2.0(prettier@3.10.1)(svelte@5.60.0(@typescript-eslint/types@8.74.0))
+        version: 4.2.0(prettier@3.10.1)(svelte@5.60.2(@typescript-eslint/types@8.74.0))
 
   admin:
     dependencies:
@@ -232,13 +232,13 @@ importers:
         version: link:../packages/lib
       '@sentry/svelte':
         specifier: ^11.23.0
-        version: 11.23.0(svelte@5.60.0(@typescript-eslint/types@8.74.0))
+        version: 11.23.0(svelte@5.60.2(@typescript-eslint/types@8.74.0))
       '@svelte-put/qr':
         specifier: ^2.1.4
-        version: 2.1.4(svelte@5.60.0(@typescript-eslint/types@8.74.0))
+        version: 2.1.4(svelte@5.60.2(@typescript-eslint/types@8.74.0))
       '@tanstack/svelte-query':
         specifier: ^6.4.7
-        version: 6.4.7(svelte@5.60.0(@typescript-eslint/types@8.74.0))
+        version: 6.4.7(svelte@5.60.2(@typescript-eslint/types@8.74.0))
       '@tiptap/core':
         specifier: ^3.35.1
         version: 3.35.1(@tiptap/pm@3.35.1)
@@ -266,10 +266,10 @@ importers:
         version: 11.23.0
       '@sveltejs/vite-plugin-svelte':
         specifier: ^7.3.2
-        version: 7.3.2(svelte@5.60.0(@typescript-eslint/types@8.74.0))(vite@8.4.1(yaml@2.9.1))
+        version: 7.3.2(svelte@5.60.2(@typescript-eslint/types@8.74.0))(vite@8.4.1(yaml@2.9.1))
       '@tanstack/svelte-query-devtools':
         specifier: ^6.4.7
-        version: 6.4.7(@tanstack/svelte-query@6.4.7(svelte@5.60.0(@typescript-eslint/types@8.74.0)))(svelte@5.60.0(@typescript-eslint/types@8.74.0))
+        version: 6.4.7(@tanstack/svelte-query@6.4.7(svelte@5.60.2(@typescript-eslint/types@8.74.0)))(svelte@5.60.2(@typescript-eslint/types@8.74.0))
       '@tsconfig/svelte':
         specifier: ^5.0.9
         version: 5.0.9
@@ -277,11 +277,11 @@ importers:
         specifier: ^3.5.0
         version: 3.5.0
       svelte:
-        specifier: ^5.60.0
-        version: 5.60.0(@typescript-eslint/types@8.74.0)
+        specifier: ^5.60.2
+        version: 5.60.2(@typescript-eslint/types@8.74.0)
       svelte-check:
         specifier: ^4.7.9
-        version: 4.7.9(picomatch@4.0.7)(svelte@5.60.0(@typescript-eslint/types@8.74.0))(typescript@6.0.3)
+        version: 4.7.9(picomatch@4.0.7)(svelte@5.60.2(@typescript-eslint/types@8.74.0))(typescript@6.0.3)
       tslib:
         specifier: ^2.9.1
         version: 2.9.1
@@ -320,10 +320,10 @@ importers:
         version: 3.15.0(@floating-ui/utils@0.2.12)(@types/react@19.3.3)
       '@sentry/svelte':
         specifier: ^11.23.0
-        version: 11.23.0(svelte@5.60.0(@typescript-eslint/types@8.74.0))
+        version: 11.23.0(svelte@5.60.2(@typescript-eslint/types@8.74.0))
       '@tanstack/svelte-query':
         specifier: ^6.4.7
-        version: 6.4.7(svelte@5.60.0(@typescript-eslint/types@8.74.0))
+        version: 6.4.7(svelte@5.60.2(@typescript-eslint/types@8.74.0))
       axios:
         specifier: ^1.21.1
         version: 1.21.1(debug@4.4.3)
@@ -345,25 +345,25 @@ importers:
         version: 12.3.1(tslib@2.9.1)(typescript@6.0.3)
       '@sveltejs/vite-plugin-svelte':
         specifier: ^7.3.2
-        version: 7.3.2(svelte@5.60.0(@typescript-eslint/types@8.74.0))(vite@8.4.1(yaml@2.9.1))
+        version: 7.3.2(svelte@5.60.2(@typescript-eslint/types@8.74.0))(vite@8.4.1(yaml@2.9.1))
       '@tsconfig/svelte':
         specifier: ^5.0.9
         version: 5.0.9
       eslint-plugin-svelte:
         specifier: ^3.24.1
-        version: 3.24.1(eslint@10.16.0)(svelte@5.60.0(@typescript-eslint/types@8.74.0))
+        version: 3.24.1(eslint@10.16.0)(svelte@5.60.2(@typescript-eslint/types@8.74.0))
       globals:
         specifier: ^17.15.0
         version: 17.15.0
       svelte:
-        specifier: ^5.60.0
-        version: 5.60.0(@typescript-eslint/types@8.74.0)
+        specifier: ^5.60.2
+        version: 5.60.2(@typescript-eslint/types@8.74.0)
       svelte-check:
         specifier: ^4.7.9
-        version: 4.7.9(picomatch@4.0.7)(svelte@5.60.0(@typescript-eslint/types@8.74.0))(typescript@6.0.3)
+        version: 4.7.9(picomatch@4.0.7)(svelte@5.60.2(@typescript-eslint/types@8.74.0))(typescript@6.0.3)
       svelte-eslint-parser:
         specifier: ^1.13.0
-        version: 1.13.0(svelte@5.60.0(@typescript-eslint/types@8.74.0))
+        version: 1.13.0(svelte@5.60.2(@typescript-eslint/types@8.74.0))
       tslib:
         specifier: ^2.9.1
         version: 2.9.1
@@ -390,10 +390,10 @@ importers:
         version: link:../packages/lib
       '@sentry/svelte':
         specifier: ^11.23.0
-        version: 11.23.0(svelte@5.60.0(@typescript-eslint/types@8.74.0))
+        version: 11.23.0(svelte@5.60.2(@typescript-eslint/types@8.74.0))
       '@tanstack/svelte-query':
         specifier: ^6.4.7
-        version: 6.4.7(svelte@5.60.0(@typescript-eslint/types@8.74.0))
+        version: 6.4.7(svelte@5.60.2(@typescript-eslint/types@8.74.0))
       date-fns:
         specifier: ^4.4.0
         version: 4.4.0
@@ -409,10 +409,10 @@ importers:
         version: 11.23.0
       '@sveltejs/vite-plugin-svelte':
         specifier: ^7.3.2
-        version: 7.3.2(svelte@5.60.0(@typescript-eslint/types@8.74.0))(vite@8.4.1(yaml@2.9.1))
+        version: 7.3.2(svelte@5.60.2(@typescript-eslint/types@8.74.0))(vite@8.4.1(yaml@2.9.1))
       '@tanstack/svelte-query-devtools':
         specifier: ^6.4.7
-        version: 6.4.7(@tanstack/svelte-query@6.4.7(svelte@5.60.0(@typescript-eslint/types@8.74.0)))(svelte@5.60.0(@typescript-eslint/types@8.74.0))
+        version: 6.4.7(@tanstack/svelte-query@6.4.7(svelte@5.60.2(@typescript-eslint/types@8.74.0)))(svelte@5.60.2(@typescript-eslint/types@8.74.0))
       '@tsconfig/svelte':
         specifier: ^5.0.9
         version: 5.0.9
@@ -420,11 +420,11 @@ importers:
         specifier: ^3.5.0
         version: 3.5.0
       svelte:
-        specifier: ^5.60.0
-        version: 5.60.0(@typescript-eslint/types@8.74.0)
+        specifier: ^5.60.2
+        version: 5.60.2(@typescript-eslint/types@8.74.0)
       svelte-check:
         specifier: ^4.7.9
-        version: 4.7.9(picomatch@4.0.7)(svelte@5.60.0(@typescript-eslint/types@8.74.0))(typescript@6.0.3)
+        version: 4.7.9(picomatch@4.0.7)(svelte@5.60.2(@typescript-eslint/types@8.74.0))(typescript@6.0.3)
       tslib:
         specifier: ^2.9.1
         version: 2.9.1
@@ -445,10 +445,10 @@ importers:
         version: link:../packages/lib
       '@sentry/svelte':
         specifier: ^11.23.0
-        version: 11.23.0(svelte@5.60.0(@typescript-eslint/types@8.74.0))
+        version: 11.23.0(svelte@5.60.2(@typescript-eslint/types@8.74.0))
       '@tanstack/svelte-query':
         specifier: ^6.4.7
-        version: 6.4.7(svelte@5.60.0(@typescript-eslint/types@8.74.0))
+        version: 6.4.7(svelte@5.60.2(@typescript-eslint/types@8.74.0))
       axios:
         specifier: ^1.21.1
         version: 1.21.1(debug@4.4.3)
@@ -467,10 +467,10 @@ importers:
         version: 11.23.0
       '@sveltejs/vite-plugin-svelte':
         specifier: ^7.3.2
-        version: 7.3.2(svelte@5.60.0(@typescript-eslint/types@8.74.0))(vite@8.4.1(yaml@2.9.1))
+        version: 7.3.2(svelte@5.60.2(@typescript-eslint/types@8.74.0))(vite@8.4.1(yaml@2.9.1))
       '@tanstack/svelte-query-devtools':
         specifier: ^6.4.7
-        version: 6.4.7(@tanstack/svelte-query@6.4.7(svelte@5.60.0(@typescript-eslint/types@8.74.0)))(svelte@5.60.0(@typescript-eslint/types@8.74.0))
+        version: 6.4.7(@tanstack/svelte-query@6.4.7(svelte@5.60.2(@typescript-eslint/types@8.74.0)))(svelte@5.60.2(@typescript-eslint/types@8.74.0))
       '@tsconfig/svelte':
         specifier: ^5.0.9
         version: 5.0.9
@@ -481,11 +481,11 @@ importers:
         specifier: ^7.3.0
         version: 7.3.0(rolldown@1.3.4)
       svelte:
-        specifier: ^5.60.0
-        version: 5.60.0(@typescript-eslint/types@8.74.0)
+        specifier: ^5.60.2
+        version: 5.60.2(@typescript-eslint/types@8.74.0)
       svelte-check:
         specifier: ^4.7.9
-        version: 4.7.9(picomatch@4.0.7)(svelte@5.60.0(@typescript-eslint/types@8.74.0))(typescript@6.0.3)
+        version: 4.7.9(picomatch@4.0.7)(svelte@5.60.2(@typescript-eslint/types@8.74.0))(typescript@6.0.3)
       tslib:
         specifier: ^2.9.1
         version: 2.9.1
@@ -2857,8 +2857,8 @@ packages:
   svelte-routing@2.13.0:
     resolution: {integrity: sha512-/NTxqTwLc7Dq306hARJrH2HLXOBtKd7hu8nxgoFDlK0AC4SOKnzisiX/9m8Uksei1QAWtlAEdF91YphNM8iDMg==}
 
-  svelte@5.60.0:
-    resolution: {integrity: sha512-bDTfmx+ShVS/q+spRLZ5DEHGzdOivIMlWzapnDO/SonFmL5QhRPhs6E/RsnkIyjLYwFCctXlre0uFLFUQGoKmQ==}
+  svelte@5.60.2:
+    resolution: {integrity: sha512-AlsscDbX17QNh1MV4ZO/7a8XpjDrWTDX8Wv3QjHzFATvC7NL+z/PRvu0poBAkVZe8dvpvieGBqcJio7aopkh0A==}
     engines: {node: '>=18'}
 
   tapable@2.3.4:
@@ -3579,13 +3579,13 @@ snapshots:
       '@sentry/browser-utils': 11.23.0
       '@sentry/core': 11.23.0
 
-  '@sentry/svelte@11.23.0(svelte@5.60.0(@typescript-eslint/types@8.74.0))':
+  '@sentry/svelte@11.23.0(svelte@5.60.2(@typescript-eslint/types@8.74.0))':
     dependencies:
       '@sentry/browser': 11.23.0
       '@sentry/conventions': 0.37.0
       '@sentry/core': 11.23.0
       magic-string: 0.30.21
-      svelte: 5.60.0(@typescript-eslint/types@8.74.0)
+      svelte: 5.60.2(@typescript-eslint/types@8.74.0)
 
   '@sentry/vite-plugin@11.23.0':
     dependencies:
@@ -3666,10 +3666,10 @@ snapshots:
     dependencies:
       solid-js: 1.9.20
 
-  '@svelte-put/qr@2.1.4(svelte@5.60.0(@typescript-eslint/types@8.74.0))':
+  '@svelte-put/qr@2.1.4(svelte@5.60.2(@typescript-eslint/types@8.74.0))':
     dependencies:
       headless-qr: 1.0.3
-      svelte: 5.60.0(@typescript-eslint/types@8.74.0)
+      svelte: 5.60.2(@typescript-eslint/types@8.74.0)
 
   '@sveltejs/acorn-typescript@1.0.13(acorn@8.19.0)':
     dependencies:
@@ -3677,11 +3677,11 @@ snapshots:
 
   '@sveltejs/load-config@0.2.3': {}
 
-  '@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.0(@typescript-eslint/types@8.74.0))(vite@8.4.1(yaml@2.9.1))':
+  '@sveltejs/vite-plugin-svelte@7.3.2(svelte@5.60.2(@typescript-eslint/types@8.74.0))(vite@8.4.1(yaml@2.9.1))':
     dependencies:
       deepmerge: 4.3.1
       obug: 3.0.0
-      svelte: 5.60.0(@typescript-eslint/types@8.74.0)
+      svelte: 5.60.2(@typescript-eslint/types@8.74.0)
       vite: 8.4.1(yaml@2.9.1)
       vitefu: 1.1.4(vite@8.4.1(yaml@2.9.1))
 
@@ -3711,17 +3711,17 @@ snapshots:
       '@tanstack/virtual-core': 3.19.16
       solid-js: 1.9.20
 
-  '@tanstack/svelte-query-devtools@6.4.7(@tanstack/svelte-query@6.4.7(svelte@5.60.0(@typescript-eslint/types@8.74.0)))(svelte@5.60.0(@typescript-eslint/types@8.74.0))':
+  '@tanstack/svelte-query-devtools@6.4.7(@tanstack/svelte-query@6.4.7(svelte@5.60.2(@typescript-eslint/types@8.74.0)))(svelte@5.60.2(@typescript-eslint/types@8.74.0))':
     dependencies:
       '@tanstack/query-devtools': 5.108.4
-      '@tanstack/svelte-query': 6.4.7(svelte@5.60.0(@typescript-eslint/types@8.74.0))
+      '@tanstack/svelte-query': 6.4.7(svelte@5.60.2(@typescript-eslint/types@8.74.0))
       esm-env: 1.2.2
-      svelte: 5.60.0(@typescript-eslint/types@8.74.0)
+      svelte: 5.60.2(@typescript-eslint/types@8.74.0)
 
-  '@tanstack/svelte-query@6.4.7(svelte@5.60.0(@typescript-eslint/types@8.74.0))':
+  '@tanstack/svelte-query@6.4.7(svelte@5.60.2(@typescript-eslint/types@8.74.0))':
     dependencies:
       '@tanstack/query-core': 5.108.4
-      svelte: 5.60.0(@typescript-eslint/types@8.74.0)
+      svelte: 5.60.2(@typescript-eslint/types@8.74.0)
 
   '@tanstack/virtual-core@3.19.16': {}
 
@@ -4405,7 +4405,7 @@ snapshots:
 
   escape-string-regexp@4.0.0: {}
 
-  eslint-plugin-svelte@3.24.1(eslint@10.16.0)(svelte@5.60.0(@typescript-eslint/types@8.74.0)):
+  eslint-plugin-svelte@3.24.1(eslint@10.16.0)(svelte@5.60.2(@typescript-eslint/types@8.74.0)):
     dependencies:
       '@eslint-community/eslint-utils': 4.10.1(eslint@10.16.0)
       '@jridgewell/sourcemap-codec': 1.6.0
@@ -4417,9 +4417,9 @@ snapshots:
       postcss-load-config: 3.1.4(postcss@8.5.34)
       postcss-safe-parser: 7.1.0(postcss@8.5.34)
       semver: 7.8.6
-      svelte-eslint-parser: 1.13.0(svelte@5.60.0(@typescript-eslint/types@8.74.0))
+      svelte-eslint-parser: 1.13.0(svelte@5.60.2(@typescript-eslint/types@8.74.0))
     optionalDependencies:
-      svelte: 5.60.0(@typescript-eslint/types@8.74.0)
+      svelte: 5.60.2(@typescript-eslint/types@8.74.0)
     transitivePeerDependencies:
       - ts-node
 
@@ -5098,10 +5098,10 @@ snapshots:
 
   prelude-ls@1.2.1: {}
 
-  prettier-plugin-svelte@4.2.0(prettier@3.10.1)(svelte@5.60.0(@typescript-eslint/types@8.74.0)):
+  prettier-plugin-svelte@4.2.0(prettier@3.10.1)(svelte@5.60.2(@typescript-eslint/types@8.74.0)):
     dependencies:
       prettier: 3.10.1
-      svelte: 5.60.0(@typescript-eslint/types@8.74.0)
+      svelte: 5.60.2(@typescript-eslint/types@8.74.0)
 
   prettier@3.10.1: {}
 
@@ -5439,7 +5439,7 @@ snapshots:
 
   supports-preserve-symlinks-flag@1.0.0: {}
 
-  svelte-check@4.7.9(picomatch@4.0.7)(svelte@5.60.0(@typescript-eslint/types@8.74.0))(typescript@6.0.3):
+  svelte-check@4.7.9(picomatch@4.0.7)(svelte@5.60.2(@typescript-eslint/types@8.74.0))(typescript@6.0.3):
     dependencies:
       '@jridgewell/trace-mapping': 0.3.31
       '@sveltejs/load-config': 0.2.3
@@ -5447,12 +5447,12 @@ snapshots:
       fdir: 6.5.0(picomatch@4.0.7)
       picocolors: 1.1.1
       sade: 1.8.1
-      svelte: 5.60.0(@typescript-eslint/types@8.74.0)
+      svelte: 5.60.2(@typescript-eslint/types@8.74.0)
       typescript: 6.0.3
     transitivePeerDependencies:
       - picomatch
 
-  svelte-eslint-parser@1.13.0(svelte@5.60.0(@typescript-eslint/types@8.74.0)):
+  svelte-eslint-parser@1.13.0(svelte@5.60.2(@typescript-eslint/types@8.74.0)):
     dependencies:
       eslint-scope: 8.4.0
       eslint-visitor-keys: 4.2.1
@@ -5462,11 +5462,11 @@ snapshots:
       postcss-selector-parser: 7.2.1
       semver: 7.8.6
     optionalDependencies:
-      svelte: 5.60.0(@typescript-eslint/types@8.74.0)
+      svelte: 5.60.2(@typescript-eslint/types@8.74.0)
 
   svelte-routing@2.13.0: {}
 
-  svelte@5.60.0(@typescript-eslint/types@8.74.0):
+  svelte@5.60.2(@typescript-eslint/types@8.74.0):
     dependencies:
       '@jridgewell/remapping': 2.3.5
       '@jridgewell/sourcemap-codec': 1.6.0
