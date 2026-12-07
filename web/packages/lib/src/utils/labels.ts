@@ -14,7 +14,7 @@ export const renderLabel = (label: string) => {
 };
 
 export const getNextLabel = (label: string) => {
-  if (label.length > 12) {
+  if (label.length > 6) {
     return "";
   }
 
@@ -33,5 +33,5 @@ export const getNextLabel = (label: string) => {
       label.slice(start + lastNumber.length);
   }
 
-  return [...next].length <= 6 ? next : "";
+  return next.length <= 6 ? next : "";
 };
