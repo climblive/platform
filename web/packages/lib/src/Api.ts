@@ -221,7 +221,7 @@ export class ApiClient {
     competitionId: number,
     request: CompetitionDuplicationRequest,
   ) => {
-    const endpoint = `/competitions/${competitionId}/duplicate`;
+    const endpoint = `/competitions/${competitionId}:duplicate`;
 
     const result = await this.axiosInstance.post(endpoint, request, {
       headers: this.credentialsProvider?.getAuthHeaders(),
@@ -254,7 +254,7 @@ export class ApiClient {
     competitionId: number,
     newOrganizerId: number,
   ) => {
-    const endpoint = `/competitions/${competitionId}/transfer`;
+    const endpoint = `/competitions/${competitionId}:transfer`;
 
     const result = await this.axiosInstance.post(
       endpoint,
