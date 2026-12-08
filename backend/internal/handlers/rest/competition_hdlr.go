@@ -45,17 +45,17 @@ func InstallCompetitionHandler(
 		problemUseCase:     problemUseCase,
 	}
 
-	mux.HandleFunc("GET /competitions/{competitionID}", handler.GetCompetition)
-	mux.HandleFunc("GET /competitions", handler.GetAllCompetitions)
-	mux.HandleFunc("GET /competitions/{competitionID}/scoreboard", handler.GetScoreboard)
-	mux.HandleFunc("GET /organizers/{organizerID}/competitions", handler.GetCompetitionsByOrganizer)
-	mux.HandleFunc("POST /organizers/{organizerID}/competitions", handler.CreateCompetition)
-	mux.HandleFunc("POST /competitions/{competitionID}/duplicate", handler.DuplicateCompetition)
-	mux.HandleFunc("POST /competitions/{competitionID}/transfer", handler.TransferCompetition)
-	mux.HandleFunc("POST /competitions/{competitionID}:archive", handler.ArchiveCompetition)
-	mux.HandleFunc("POST /competitions/{competitionID}:restore", handler.RestoreCompetition)
-	mux.HandleFunc("GET /competitions/{competitionID}/results", handler.DownloadResults)
-	mux.HandleFunc("PATCH /competitions/{competitionID}", handler.PatchCompetition)
+	mux.HandleFunc("GET", "/competitions/{competitionID}", handler.GetCompetition)
+	mux.HandleFunc("GET", "/competitions", handler.GetAllCompetitions)
+	mux.HandleFunc("GET", "/competitions/{competitionID}/scoreboard", handler.GetScoreboard)
+	mux.HandleFunc("GET", "/organizers/{organizerID}/competitions", handler.GetCompetitionsByOrganizer)
+	mux.HandleFunc("POST", "/organizers/{organizerID}/competitions", handler.CreateCompetition)
+	mux.HandleFunc("POST", "/competitions/{competitionID}/duplicate", handler.DuplicateCompetition)
+	mux.HandleFunc("POST", "/competitions/{competitionID}/transfer", handler.TransferCompetition)
+	mux.HandleFunc("POST", "/competitions/{competitionID}:archive", handler.ArchiveCompetition)
+	mux.HandleFunc("POST", "/competitions/{competitionID}:restore", handler.RestoreCompetition)
+	mux.HandleFunc("GET", "/competitions/{competitionID}/results", handler.DownloadResults)
+	mux.HandleFunc("PATCH", "/competitions/{competitionID}", handler.PatchCompetition)
 }
 
 func (hdlr *competitionHandler) GetCompetition(w http.ResponseWriter, r *http.Request) {

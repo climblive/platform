@@ -4,10 +4,8 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
-	"github.com/go-chi/chi/v5/middleware"
 )
 
 type Middleware = func(http.Handler) http.Handler
@@ -18,11 +16,8 @@ type Mux struct {
 }
 
 func NewMux() *Mux {
-	mux := chi.NewRouter()
-	mux.Use(middleware.GetHead)
-
 	return &Mux{
-		mux:         mux,
+		mux:         chi.NewRouter(),
 		middlewares: make([]Middleware, 0),
 	}
 }
@@ -31,27 +26,14 @@ func (m *Mux) RegisterMiddleware(mw Middleware) {
 	m.middlewares = append(m.middlewares, mw)
 }
 
-func (m *Mux) HandleFunc(pattern string, handler func(http.ResponseWriter, *http.Request)) {
+func (m *Mux) HandleFunc(method, path string, handler func(http.ResponseWriter, *http.Request)) {
 	var chain http.Handler = http.HandlerFunc(handler)
 
 	for _, mw := range slices.Backward(m.middlewares) {
 		chain = mw(chain)
 	}
 
-	method, path, hasMethod := strings.Cut(pattern, " ")
-	if !hasMethod {
-		path = pattern
-	}
-	if strings.HasSuffix(path, "/") {
-		path += "*"
-	}
-
-	chain = unescapePathValues(chain)
-	if hasMethod {
-		m.mux.Method(method, path, chain)
-	} else {
-		m.mux.Handle(path, chain)
-	}
+	m.mux.Method(method, path, unescapePathValues(chain))
 }
 
 func (m *Mux) ServeHTTP(w http.ResponseWriter, r *http.Request) {

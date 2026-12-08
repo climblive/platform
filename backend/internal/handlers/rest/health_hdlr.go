@@ -23,9 +23,9 @@ func InstallHealthHandler(mux *Mux, healthUseCase healthUseCase) {
 		healthUseCase: healthUseCase,
 	}
 
-	mux.HandleFunc("GET /health", handler.GetHealth)
-	mux.HandleFunc("GET /health/ok", handler.GetHealthOk)
-	mux.HandleFunc("GET /version", handler.GetVersion)
+	mux.HandleFunc("GET", "/health", handler.GetHealth)
+	mux.HandleFunc("GET", "/health/ok", handler.GetHealthOk)
+	mux.HandleFunc("GET", "/version", handler.GetVersion)
 }
 
 func (hdlr *healthHandler) GetHealth(w http.ResponseWriter, r *http.Request) {

@@ -23,10 +23,10 @@ func InstallTickHandler(mux *Mux, tickUseCase tickUseCase) {
 		tickUseCase: tickUseCase,
 	}
 
-	mux.HandleFunc("GET /competitors/{competitorID}/ticks", handler.GetTicksByCompetitor)
-	mux.HandleFunc("GET /competitions/{competitionID}/ticks", handler.GetTicksByCompetition)
-	mux.HandleFunc("PUT /competitors/{competitorID}/ticks", handler.PutTick)
-	mux.HandleFunc("DELETE /ticks/{tickID}", handler.DeleteTick)
+	mux.HandleFunc("GET", "/competitors/{competitorID}/ticks", handler.GetTicksByCompetitor)
+	mux.HandleFunc("GET", "/competitions/{competitionID}/ticks", handler.GetTicksByCompetition)
+	mux.HandleFunc("PUT", "/competitors/{competitorID}/ticks", handler.PutTick)
+	mux.HandleFunc("DELETE", "/ticks/{tickID}", handler.DeleteTick)
 }
 
 func (hdlr *tickHandler) GetTicksByCompetitor(w http.ResponseWriter, r *http.Request) {

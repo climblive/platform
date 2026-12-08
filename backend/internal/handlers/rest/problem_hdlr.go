@@ -24,11 +24,11 @@ func InstallProblemHandler(mux *Mux, problemUseCase problemUseCase) {
 		problemUseCase: problemUseCase,
 	}
 
-	mux.HandleFunc("GET /problems/{problemID}", handler.GetProblem)
-	mux.HandleFunc("GET /competitions/{competitionID}/problems", handler.GetProblemsByCompetition)
-	mux.HandleFunc("PATCH /problems/{problemID}", handler.PatchProblem)
-	mux.HandleFunc("POST /competitions/{competitionID}/problems", handler.CreateProblem)
-	mux.HandleFunc("DELETE /problems/{problemID}", handler.DeleteProblem)
+	mux.HandleFunc("GET", "/problems/{problemID}", handler.GetProblem)
+	mux.HandleFunc("GET", "/competitions/{competitionID}/problems", handler.GetProblemsByCompetition)
+	mux.HandleFunc("PATCH", "/problems/{problemID}", handler.PatchProblem)
+	mux.HandleFunc("POST", "/competitions/{competitionID}/problems", handler.CreateProblem)
+	mux.HandleFunc("DELETE", "/problems/{problemID}", handler.DeleteProblem)
 }
 
 func (hdlr *problemHandler) GetProblem(w http.ResponseWriter, r *http.Request) {
