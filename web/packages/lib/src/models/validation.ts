@@ -3,12 +3,7 @@ import { z } from "@climblive/lib/utils";
 export const maxTextBytes = 65_535;
 
 export const shortTextSchema = (maxCharacters: number) =>
-  z
-    .string()
-    .trim()
-    .refine((value) => Array.from(value).length <= maxCharacters, {
-      message: `Must contain at most ${maxCharacters} characters`,
-    });
+  z.string().trim().max(maxCharacters);
 
 export const longTextSchema = z
   .string()
@@ -30,6 +25,6 @@ export const nameRetentionTimeSchema = z.coerce
   .int()
   .min(14 * nanosecondsInDay)
   .max(90 * nanosecondsInDay)
-  .refine((value) => value % nanosecondsInMinute === 0, {
+  .multipleOf(nanosecondsInMinute, {
     message: "Must be a whole number of minutes",
   });

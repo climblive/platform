@@ -9,6 +9,7 @@ const (
 	MaxCategoryNameLength              = 45
 	MaxCategoryDescriptionLength       = 255
 	MaxCompetitorNameLength            = 64
+	MaxCompetitorsPerCompetition       = 500
 	MaxProblemDescriptionLength        = 1024
 	MaxUsernameLength                  = 64
 	MaxTextBytes                       = 65_535

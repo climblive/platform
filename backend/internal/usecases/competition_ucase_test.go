@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"math/rand"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -881,6 +882,76 @@ func TestDuplicateCompetition(t *testing.T) {
 		mockedRepo.AssertExpectations(t)
 		mockedAuthorizer.AssertExpectations(t)
 	})
+}
+
+func TestDuplicateCompetitionLimits(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		role       domain.AuthRole
+		recent     int
+		old        bool
+		archived   bool
+		sourceName string
+		wantName   string
+		wantError  error
+	}{
+		{name: "last available slot", role: domain.OrganizerRole, recent: 9},
+		{name: "quota reached", role: domain.OrganizerRole, recent: 10, wantError: domain.ErrLimitExceeded},
+		{name: "admin bypasses quota", role: domain.AdminRole, recent: 10},
+		{name: "old competitions excluded", role: domain.OrganizerRole, recent: 10, old: true},
+		{name: "archived competitions excluded", role: domain.OrganizerRole, recent: 10, archived: true},
+		{name: "unicode copy name", role: domain.OrganizerRole, sourceName: strings.Repeat("🧗", 64), wantName: strings.Repeat("🧗", 57) + " (Copy)"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				repo := new(repositoryMock)
+				authorizer := new(authorizerMock)
+				ownership := domain.OwnershipData{OrganizerID: 1}
+				source := domain.Competition{ID: 1, Ownership: ownership, Name: "Competition", Country: "SE"}
+				if tc.sourceName != "" {
+					source.Name = tc.sourceName
+				}
+				repo.On("GetCompetition", mock.Anything, nil, domain.CompetitionID(1)).Return(source, nil)
+				authorizer.On("HasOwnership", mock.Anything, ownership).Return(tc.role, nil)
+				if tc.role != domain.AdminRole {
+					competitions := make([]domain.Competition, tc.recent)
+					for i := range competitions {
+						competitions[i].Created = time.Now()
+						if tc.old {
+							competitions[i].Created = time.Now().Add(-7 * 24 * time.Hour)
+						}
+						if tc.archived {
+							competitions[i].ArchivedAt = time.Now()
+						}
+					}
+					repo.On("GetCompetitionsByOrganizer", mock.Anything, nil, ownership.OrganizerID).Return(competitions, nil)
+				}
+				wantName := "Competition (Copy)"
+				if tc.wantName != "" {
+					wantName = tc.wantName
+				}
+				if tc.wantError == nil {
+					tx := new(transactionMock)
+					repo.On("Begin").Return(tx, nil)
+					repo.On("StoreCompetition", mock.Anything, tx, mock.MatchedBy(func(c domain.Competition) bool {
+						return c.ID == 0 && c.Name == wantName && c.DuplicatedFrom == source.ID && c.NameRetentionTime == 14*24*time.Hour
+					})).Return(domain.Competition{ID: 2, Name: wantName}, nil)
+					tx.On("Commit").Return(nil)
+					t.Cleanup(func() { tx.AssertExpectations(t) })
+				}
+				uc := usecases.CompetitionUseCase{Repo: repo, Authorizer: authorizer}
+				copy, err := uc.DuplicateCompetition(context.Background(), 1, domain.CompetitionDuplicationRequest{NameRetentionTime: 14 * 24 * time.Hour})
+				if tc.wantError != nil {
+					assert.ErrorIs(t, err, tc.wantError)
+				} else {
+					require.NoError(t, err)
+					assert.Equal(t, wantName, copy.Name)
+				}
+				repo.AssertExpectations(t)
+				authorizer.AssertExpectations(t)
+			})
+		})
+	}
 }
 
 func TestTransferCompetition(t *testing.T) {
