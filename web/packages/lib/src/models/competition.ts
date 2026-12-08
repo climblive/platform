@@ -3,7 +3,7 @@ import { ownershipDataSchema } from "./common";
 import type { Competition } from "./generated";
 
 export const competitionSchema: z.ZodType<Competition> = z.object({
-  id: z.number(),
+  id: z.uuid(),
   ownership: ownershipDataSchema,
   archivedAt: z.coerce.date().optional(),
   location: z.string().optional(),
@@ -26,6 +26,6 @@ export const competitionSchema: z.ZodType<Competition> = z.object({
   timeBegin: z.coerce.date().optional(),
   timeEnd: z.coerce.date().optional(),
   created: z.coerce.date(),
-  duplicatedFrom: z.number().optional(),
+  duplicatedFrom: z.uuid().optional(),
   registeredCompetitors: z.number(),
 });

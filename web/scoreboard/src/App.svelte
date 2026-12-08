@@ -25,8 +25,8 @@
     <EventsProvider>
       <Router>
         <Route path="/scoreboard/:competitionId">
-          {#snippet children({ params }: { params: { competitionId: number } })}
-            <Scoreboard competitionId={Number(params.competitionId)} />
+          {#snippet children({ params }: { params: { competitionId: string } })}
+            <Scoreboard competitionId={params.competitionId} />
           {/snippet}
         </Route>
       </Router>

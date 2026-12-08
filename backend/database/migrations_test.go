@@ -7,6 +7,7 @@ import (
 	"os"
 	"testing"
 
+	_ "github.com/climblive/platform/backend/cmd/api/migrations"
 	_ "github.com/go-sql-driver/mysql"
 	"github.com/pressly/goose/v3"
 	"github.com/stretchr/testify/require"
