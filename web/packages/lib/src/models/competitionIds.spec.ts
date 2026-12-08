@@ -72,7 +72,7 @@ const cases: {
     data: {
       id: 1,
       competitionId,
-      number: 1,
+      label: "1",
       holdColorPrimary: "#ffffff",
       zone1Enabled: false,
       zone2Enabled: false,

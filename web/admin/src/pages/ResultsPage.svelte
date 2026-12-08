@@ -25,12 +25,15 @@
       onclick={() =>
         navigate(
           `/admin/organizers/${competition.ownership.organizerId}/competitions`,
-        )}><wa-icon name="home"></wa-icon></wa-breadcrumb-item
+        )}
     >
+      <wa-icon name="home"></wa-icon>
+    </wa-breadcrumb-item>
     <wa-breadcrumb-item
       onclick={() => navigate(`/admin/competitions/${competitionId}`)}
-      >{competition.name}</wa-breadcrumb-item
     >
+      {competition.name}
+    </wa-breadcrumb-item>
     <wa-breadcrumb-item>Results</wa-breadcrumb-item>
   </wa-breadcrumb>
 

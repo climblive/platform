@@ -32,6 +32,10 @@ func (uc *CategoryUseCase) GetCategory(ctx context.Context, categoryID domain.Ca
 		return domain.Category{}, errors.Wrap(err, 0)
 	}
 
+	if _, err := uc.Authorizer.HasOwnership(ctx, category.Ownership); err != nil {
+		return domain.Category{}, errors.Wrap(err, 0)
+	}
+
 	return category, nil
 }
 

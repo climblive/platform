@@ -86,6 +86,7 @@ func backfillCompetitionReferences(ctx context.Context, db *sql.DB) error {
 
 func replaceCompetitionKeys(ctx context.Context, db *sql.DB) error {
 	return execCompetitionMigration(ctx, db,
+		"ALTER TABLE raffle_winner DROP FOREIGN KEY fk_raffle_winner_1, DROP FOREIGN KEY fk_raffle_winner_2",
 		"ALTER TABLE tick DROP FOREIGN KEY fk_tick_1, DROP FOREIGN KEY fk_tick_2",
 		"ALTER TABLE contender DROP FOREIGN KEY fk_contender_1, DROP FOREIGN KEY fk_contender_2",
 		"ALTER TABLE comp_class DROP FOREIGN KEY fk_comp_class_1",
@@ -97,16 +98,15 @@ func replaceCompetitionKeys(ctx context.Context, db *sql.DB) error {
 			DROP COLUMN contest_id,
 			MODIFY COLUMN competition_id VARCHAR(36) NOT NULL`,
 		`ALTER TABLE contender
-			DROP INDEX fk_contender_1_idx, DROP INDEX fk_contender_2_idx, DROP INDEX index5,
+			DROP INDEX fk_contender_1_idx, DROP INDEX fk_contender_2_idx, DROP INDEX index5, DROP INDEX index6,
 			DROP COLUMN contest_id,
-			MODIFY COLUMN competition_id VARCHAR(36) NOT NULL,
-			ADD INDEX index5 (id, organizer_id, competition_id)`,
+			MODIFY COLUMN competition_id VARCHAR(36) NOT NULL`,
 		`ALTER TABLE comp_class
 			DROP INDEX index3, DROP INDEX fk_comp_class_1_idx,
 			DROP COLUMN contest_id,
 			MODIFY COLUMN competition_id VARCHAR(36) NOT NULL`,
 		`ALTER TABLE problem
-			DROP INDEX fk_problem_1_idx, DROP INDEX index3, DROP INDEX index5,
+			DROP INDEX fk_problem_1_idx, DROP INDEX label_contest_unique, DROP INDEX index5,
 			DROP COLUMN contest_id,
 			MODIFY COLUMN competition_id VARCHAR(36) NOT NULL`,
 		`ALTER TABLE raffle
@@ -139,11 +139,13 @@ func restoreCompetitionConstraints(ctx context.Context, db *sql.DB) error {
 		`ALTER TABLE contender
 			ADD INDEX fk_contender_1_idx (class_id, competition_id),
 			ADD INDEX fk_contender_2_idx (competition_id, organizer_id),
+			ADD INDEX index5 (id, organizer_id, competition_id),
+			ADD INDEX index6 (scrub_before, scrubbed_at, name),
 			ADD CONSTRAINT fk_contender_1 FOREIGN KEY (class_id, competition_id) REFERENCES comp_class (id, competition_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
 			ADD CONSTRAINT fk_contender_2 FOREIGN KEY (competition_id, organizer_id) REFERENCES competition (id, organizer_id) ON DELETE RESTRICT ON UPDATE RESTRICT`,
 		`ALTER TABLE problem
 			ADD INDEX fk_problem_1_idx (competition_id, organizer_id),
-			ADD UNIQUE INDEX index3 (number, competition_id),
+			ADD UNIQUE INDEX label_competition_unique (label, competition_id),
 			ADD INDEX index5 (id, organizer_id, competition_id),
 			ADD CONSTRAINT fk_problem_1 FOREIGN KEY (competition_id, organizer_id) REFERENCES competition (id, organizer_id) ON DELETE RESTRICT ON UPDATE RESTRICT`,
 		`ALTER TABLE tick
@@ -153,7 +155,12 @@ func restoreCompetitionConstraints(ctx context.Context, db *sql.DB) error {
 			ADD CONSTRAINT fk_tick_2 FOREIGN KEY (contender_id, organizer_id, competition_id) REFERENCES contender (id, organizer_id, competition_id) ON DELETE RESTRICT ON UPDATE RESTRICT`,
 		`ALTER TABLE raffle
 			ADD INDEX fk_raffle_1_idx (competition_id, organizer_id),
-			ADD CONSTRAINT fk_raffle_1 FOREIGN KEY (competition_id, organizer_id) REFERENCES competition (id, organizer_id) ON DELETE NO ACTION ON UPDATE NO ACTION`,
+			DROP INDEX index3,
+			ADD INDEX index3 (id, organizer_id),
+			ADD CONSTRAINT fk_raffle_1 FOREIGN KEY (competition_id, organizer_id) REFERENCES competition (id, organizer_id) ON DELETE RESTRICT ON UPDATE RESTRICT`,
+		`ALTER TABLE raffle_winner
+			ADD CONSTRAINT fk_raffle_winner_1 FOREIGN KEY (raffle_id, organizer_id) REFERENCES raffle (id, organizer_id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+			ADD CONSTRAINT fk_raffle_winner_2 FOREIGN KEY (contender_id, organizer_id) REFERENCES contender (id, organizer_id) ON DELETE RESTRICT ON UPDATE RESTRICT`,
 	)
 }
 

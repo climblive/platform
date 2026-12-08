@@ -280,7 +280,9 @@ export class ApiClient {
   getProblem = async (problemId: number) => {
     const endpoint = `/problems/${problemId}`;
 
-    const result = await this.axiosInstance.get(endpoint);
+    const result = await this.axiosInstance.get(endpoint, {
+      headers: this.credentialsProvider?.getAuthHeaders(),
+    });
 
     return problemSchema.parse(result.data);
   };
@@ -324,7 +326,9 @@ export class ApiClient {
   getCategory = async (categoryId: number) => {
     const endpoint = `/categories/${categoryId}`;
 
-    const result = await this.axiosInstance.get(endpoint);
+    const result = await this.axiosInstance.get(endpoint, {
+      headers: this.credentialsProvider?.getAuthHeaders(),
+    });
 
     return categorySchema.parse(result.data);
   };

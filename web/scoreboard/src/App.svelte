@@ -24,12 +24,8 @@
   <QueryClientProvider client={queryClient}>
     <EventsProvider>
       <Router>
-        <Route path="/scoreboard/:competitionId"
-          >{#snippet children({
-            params,
-          }: {
-            params: { competitionId: string };
-          })}
+        <Route path="/scoreboard/:competitionId">
+          {#snippet children({ params }: { params: { competitionId: string } })}
             <Scoreboard competitionId={params.competitionId} />
           {/snippet}
         </Route>

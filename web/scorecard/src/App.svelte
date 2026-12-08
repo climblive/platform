@@ -100,9 +100,9 @@
       <wa-callout variant="neutral" appearance="outlined filled">
         <wa-icon slot="icon" name="life-ring"></wa-icon>
         If you experience issues with the app you can
-        <a href={code ? `/failsafe/${code}` : "/failsafe"}
-          >try a basic version</a
-        > instead.
+        <a href={code ? `/failsafe/${code}` : "/failsafe"}>
+          try a basic version
+        </a> instead.
       </wa-callout>
     {/if}
     {#if authenticating}

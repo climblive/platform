@@ -1,6 +1,6 @@
 # Competition UUID cutover
 
-Migration 46 is an offline, forward-only migration. Stop every API instance and
+Migration 48 is an offline, forward-only migration. Stop every API instance and
 take a database backup before starting the new API binary. The API runs Goose
 before accepting requests; starting it applies the migration automatically.
 

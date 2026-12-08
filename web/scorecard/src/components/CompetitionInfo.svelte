@@ -57,8 +57,8 @@
     {categories.map((cc) => cc.name).join(", ")}
   </LabeledText>
   <LabeledText label="Number of problems">
-    {problems.length.toString()}</LabeledText
-  >
+    {problems.length.toString()}
+  </LabeledText>
   {#if ruleDescriptions.length > 0}
     <LabeledText label="Rules">
       <ul class="rules" role="list">

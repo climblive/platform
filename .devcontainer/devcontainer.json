@@ -15,13 +15,13 @@
   "runArgs": ["--add-host=host.docker.internal:host-gateway"],
   "features": {
     "ghcr.io/devcontainers/features/go:1": {
-      "version": "1.27.3",
+      "version": "1.27.4",
       "golangciLintVersion": "2.15.0"
     },
     "ghcr.io/devcontainers/features/docker-in-docker:": {},
     "ghcr.io/devcontainers/features/node:2": {
-      "version": "22",
-      "pnpmVersion": "11.1.1"
+      "version": "26",
+      "pnpmVersion": "12.26.0"
     }
   },
   "forwardPorts": [8080],

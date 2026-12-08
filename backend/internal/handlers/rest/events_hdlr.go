@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/climblive/platform/backend/internal/domain"
 	"github.com/climblive/platform/backend/internal/events"
@@ -152,11 +153,15 @@ func write(w http.ResponseWriter, data string) bool {
 }
 
 func sanitize(filters []domain.EventFilter) bool {
-	if len(filters) > 5 {
+	if len(filters) == 0 || len(filters) > 5 {
 		return false
 	}
 
 	for _, filter := range filters {
+		if filter.CompetitionID == uuid.Nil() {
+			return false
+		}
+
 		if len(filter.EventTypes) > 20 {
 			return false
 		}

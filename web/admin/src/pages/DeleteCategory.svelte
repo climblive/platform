@@ -43,8 +43,8 @@
   Are you sure you want to delete this category? This action is permanent and
   cannot be undone.
   <wa-button slot="footer" appearance="plain" onclick={handleCancel}>
-    Cancel</wa-button
-  >
+    Cancel
+  </wa-button>
   <wa-button
     slot="footer"
     variant="danger"

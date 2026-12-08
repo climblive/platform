@@ -123,14 +123,6 @@
     );
   });
 
-  const maxExistingProblemNumber = $derived.by(() => {
-    if (problems === undefined || problems.length === 0) {
-      return 0;
-    }
-
-    return Math.max(...problems.map(({ number }) => number));
-  });
-
   let totalSteps = $state(0);
   let completedSteps = $state(0);
   let progress = $derived(
@@ -198,7 +190,7 @@
     const problemNumber = startNumberOffset + index;
 
     return {
-      number: problemNumber,
+      label: "Ω" + problemNumber,
       holdColorPrimary,
       zone1Enabled,
       zone2Enabled,
@@ -238,7 +230,7 @@
 
     try {
       const categories = getCategories(formData);
-      const firstProblemNumber = maxExistingProblemNumber + 1;
+      const firstProblemNumber = 1;
 
       for (const category of categories.values()) {
         await createCategory.mutateAsync(category).then(incrementProgress);
@@ -396,9 +388,9 @@
         ></wa-number-input>
 
         <div class="footer-actions">
-          <wa-button appearance="plain" type="button" onclick={closeDialog}
-            >Cancel</wa-button
-          >
+          <wa-button appearance="plain" type="button" onclick={closeDialog}>
+            Cancel
+          </wa-button>
           <wa-button variant="neutral" type="submit">Proceed</wa-button>
         </div>
       </div>
