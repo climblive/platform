@@ -281,8 +281,8 @@ CREATE TABLE IF NOT EXISTS `raffle` (
   CONSTRAINT `fk_raffle_1`
     FOREIGN KEY (`contest_id` , `organizer_id`)
     REFERENCES `contest` (`id` , `organizer_id`)
-    ON DELETE NO ACTION
-    ON UPDATE NO ACTION)
+    ON DELETE RESTRICT
+    ON UPDATE RESTRICT)
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb4
 COLLATE = utf8mb4_unicode_ci;
@@ -305,13 +305,13 @@ CREATE TABLE IF NOT EXISTS `raffle_winner` (
   CONSTRAINT `fk_raffle_winner_1`
     FOREIGN KEY (`raffle_id` , `organizer_id`)
     REFERENCES `raffle` (`id` , `organizer_id`)
-    ON DELETE NO ACTION
-    ON UPDATE NO ACTION,
+    ON DELETE RESTRICT
+    ON UPDATE RESTRICT,
   CONSTRAINT `fk_raffle_winner_2`
     FOREIGN KEY (`contender_id` , `organizer_id`)
     REFERENCES `contender` (`id` , `organizer_id`)
-    ON DELETE NO ACTION
-    ON UPDATE NO ACTION)
+    ON DELETE RESTRICT
+    ON UPDATE RESTRICT)
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb4
 COLLATE = utf8mb4_unicode_ci;
