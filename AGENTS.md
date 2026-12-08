@@ -2,6 +2,8 @@
 
 ## Git Worktrees
 
+- Implement every new task in a new branch and worktree unless explicitly instructed otherwise.
+- Fetch `origin` and base every new task branch on `origin/master`, unless explicitly instructed otherwise.
 - Always create worktrees inside the main repository at `.local/worktrees/<name>`, never in `/tmp` or outside the repository.
 - Use relative Git worktree links (`--relative-paths`) so worktrees remain accessible from both the host and the devcontainer.
 
@@ -24,6 +26,7 @@
 - **API Calls**: Use TanStack Query through queries in the shared library.
 - **Conditionals**: Always use braces for one-line conditionals; do not use shorthand `if (...) return ...` style.
 - **Styling**: Component-scoped styles in plain CSS (prefer nesting).
+- **Simplicity**: Question every extra wrapper element (including `<div>`) and CSS rule: is it really necessary, or can it be simplified? Prefer existing elements and default styles; add wrappers or styling only when needed.
 - **Web Awesome**: Use the `webawesome` skill for Web Awesome components and styling.
 - **Design Tokens**: Use Web Awesome design tokens whenever possible.
 - **Theme**: Shared theme in `packages/lib/src/theme.css`.
@@ -31,8 +34,11 @@
 
 ## Testing Guidelines
 
+- Always ask the user for confirmation before adding a test.
+
 ### Backend
 
+- The simulator (`backend/cmd/simulator`) must never have tests.
 - Keep unit tests for use cases, domain logic, and utilities alongside implementation files (`*_test.go`).
 - Table-driven tests preferred for multiple test cases.
 - Use PascalCase names for Go subtests and table-driven test cases (for example, `AdultSpan`, not `adult span`).
@@ -49,6 +55,7 @@
 2. Create a new Goose migration in `backend/cmd/api/migrations/`.
 3. Update `backend/database/queries.sql` with new queries.
 4. Run `sqlc generate` after any database model or query changes.
+5. Always bump `seq_1_to_<version>` in `web/e2e/samples.sql` to the latest migration number when adding a migration, and keep sample inserts compatible with the updated schema.
 
 ### Modify domain models
 
@@ -61,6 +68,7 @@
 2. Make sure that `golangci-lint run` and `go test ./...` pass.
 3. Make sure that `pnpm check` and `pnpm lint` pass.
 4. Make sure to format front-end code using `pnpm format`.
+5. Always commit and push completed work unless the prompt explicitly instructs otherwise or prohibits it.
 
 For questions about specific subsystems, examine existing tests and implementation files in the relevant package.
 

@@ -1,7 +1,7 @@
 <script lang="ts">
   import { add, isBefore } from "date-fns";
   import { onMount, type Snippet } from "svelte";
-  import { getCategoryQuery, getCompetitionQuery } from "../queries";
+  import { getCategoriesQuery, getCompetitionQuery } from "../queries";
   import type { CompetitionState } from "../types";
   import { SyncedTime } from "../utils";
 
@@ -16,12 +16,14 @@
   const { competitionId, categoryId, children }: Props = $props();
 
   const competitionQuery = $derived(getCompetitionQuery(competitionId));
-  const categoryQuery = $derived(
-    categoryId ? getCategoryQuery(categoryId) : undefined,
+  const categoriesQuery = $derived(
+    categoryId ? getCategoriesQuery(competitionId) : undefined,
   );
 
   const competition = $derived(competitionQuery.data);
-  const category = $derived(categoryQuery?.data);
+  const category = $derived(
+    categoriesQuery?.data?.find(({ id }) => id === categoryId),
+  );
 
   const startTime = $derived(
     category?.timeBegin ?? competition?.timeBegin ?? new Date(8640000000000000),

@@ -8,9 +8,15 @@
   } from "@climblive/lib/components";
   import type { Problem, Tick } from "@climblive/lib/models";
   import {
+    getPointValuesByCompetitorQuery,
     getProblemsQuery,
     getTicksByCompetitorQuery,
   } from "@climblive/lib/queries";
+  import {
+    compareLabels,
+    localizedPointsValue,
+    renderLabel,
+  } from "@climblive/lib/utils";
   import { format } from "date-fns";
 
   interface Props {
@@ -22,6 +28,18 @@
 
   const problemsQuery = $derived(getProblemsQuery(competitionId));
   const ticksQuery = $derived(getTicksByCompetitorQuery(competitorId));
+  const pointValuesQuery = $derived(
+    getPointValuesByCompetitorQuery(competitorId),
+  );
+
+  const pointValues = $derived(
+    new Map(
+      pointValuesQuery.data?.map(({ problemId, current }) => [
+        problemId,
+        current,
+      ]) ?? [],
+    ),
+  );
 
   const problems = $derived(
     new Map(problemsQuery.data?.map((problem) => [problem.id, problem]) ?? []),
@@ -32,7 +50,8 @@
 
   const tableData = $derived<TickAndProblem[]>(
     ticks
-      ?.map((tick) => {
+      ?.filter((tick) => tick.zone1 || tick.zone2 || tick.top)
+      .map((tick) => {
         const problem = problems.get(tick.problemId);
         if (problem === undefined) {
           return undefined;
@@ -44,9 +63,8 @@
         };
       })
       .filter((entry) => entry !== undefined)
-      .sort(
-        (t1: TickAndProblem, t2: TickAndProblem) =>
-          t1.problem.number - t2.problem.number,
+      .sort((t1: TickAndProblem, t2: TickAndProblem) =>
+        compareLabels(t1.problem.label, t2.problem.label),
       ) ?? [],
   );
 
@@ -72,6 +90,12 @@
       align: "left",
     },
     {
+      label: "Points",
+      mobile: true,
+      render: renderPoints,
+      width: "max-content",
+    },
+    {
       label: "Timestamp",
       mobile: false,
       render: renderTimestamp,
@@ -88,7 +112,7 @@
       primary={problem.holdColorPrimary}
       secondary={problem.holdColorSecondary}
     />
-    #{problem.number}
+    {renderLabel(problem.label)}
   </div>
 {/snippet}
 
@@ -113,6 +137,15 @@
   {format(tick.timestamp, "yyyy-MM-dd HH:mm")}
 {/snippet}
 
+{#snippet renderPoints({ tick }: TickAndProblem)}
+  {@const points = pointValues.get(tick.problemId)}
+  {#if points !== undefined}
+    {localizedPointsValue(points)}
+  {:else}
+    —
+  {/if}
+{/snippet}
+
 {#if tableData && tableData.length > 0}
   <Table {columns} data={tableData} getId={({ tick }) => tick.id}></Table>
 {:else if tableData}
@@ -123,6 +156,10 @@
 {/if}
 
 <style>
+  wa-icon[name="bolt"] {
+    color: var(--wa-color-yellow-50);
+  }
+
   .number {
     display: flex;
     align-items: center;

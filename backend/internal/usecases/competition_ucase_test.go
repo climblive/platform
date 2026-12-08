@@ -671,6 +671,8 @@ func TestDuplicateCompetition(t *testing.T) {
 		Location:           "The garage",
 		SeriesID:           testutils.RandomResourceID[domain.SeriesID](),
 		Name:               "Original Competition",
+		Created:            timeBegin.Add(-24 * time.Hour),
+		Country:            "SE",
 		Description:        "Who is the best climber in Sweden?",
 		QualifyingProblems: 10,
 		Finalists:          7,
@@ -680,6 +682,7 @@ func TestDuplicateCompetition(t *testing.T) {
 		PointDeduction:     2,
 		Info:               "No rules!",
 		GracePeriod:        time.Hour,
+		NameRetentionTime:  14 * 24 * time.Hour,
 		TimeBegin:          timeBegin,
 		TimeEnd:            timeEnd,
 	}
@@ -698,7 +701,7 @@ func TestDuplicateCompetition(t *testing.T) {
 		ID:                 fakedProblemID,
 		Ownership:          fakedOwnership,
 		CompetitionID:      fakedCompetitionID,
-		Number:             42,
+		Label:              "42",
 		HoldColorPrimary:   "#FF0000",
 		HoldColorSecondary: "#00FF00",
 		Description:        "Test Problem",
@@ -720,94 +723,107 @@ func TestDuplicateCompetition(t *testing.T) {
 	}
 
 	t.Run("HappyCase", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks()
+		synctest.Test(t, func(t *testing.T) {
+			mockedRepo, mockedAuthorizer := makeMocks()
 
-		fakedDuplicatedCompetition := fakedCompetition
-		fakedDuplicatedCompetition.ID = fakedDuplicatedCompetitionID
-		fakedDuplicatedCompetition.Name = "Original Competition (Copy)"
+			fakedDuplicatedCompetition := fakedCompetition
+			fakedDuplicatedCompetition.ID = fakedDuplicatedCompetitionID
+			fakedDuplicatedCompetition.Name = "Original Competition (Copy)"
+			fakedDuplicatedCompetition.Created = time.Now()
+			fakedDuplicatedCompetition.DuplicatedFrom = fakedCompetitionID
+			fakedDuplicatedCompetition.NameRetentionTime = 30 * 24 * time.Hour
 
-		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, fakedOwnership).
-			Return(domain.OrganizerRole, nil)
+			mockedAuthorizer.
+				On("HasOwnership", mock.Anything, fakedOwnership).
+				Return(domain.OrganizerRole, nil)
 
-		mockedRepo.
-			On("GetCompetition", mock.Anything, nil, fakedCompetitionID).
-			Return(fakedCompetition, nil)
+			mockedRepo.
+				On("GetCompetition", mock.Anything, nil, fakedCompetitionID).
+				Return(fakedCompetition, nil)
 
-		mockedRepo.
-			On("GetCategoriesByCompetition", mock.Anything, nil, fakedCompetitionID).
-			Return([]domain.Category{fakedCategory}, nil)
+			mockedRepo.
+				On("GetCategoriesByCompetition", mock.Anything, nil, fakedCompetitionID).
+				Return([]domain.Category{fakedCategory}, nil)
 
-		mockedRepo.
-			On("GetProblemsByCompetition", mock.Anything, nil, fakedCompetitionID).
-			Return([]domain.Problem{fakedProblem}, nil)
+			mockedRepo.
+				On("GetProblemsByCompetition", mock.Anything, nil, fakedCompetitionID).
+				Return([]domain.Problem{fakedProblem}, nil)
 
-		mockedTx := new(transactionMock)
+			mockedTx := new(transactionMock)
 
-		mockedRepo.
-			On("Begin").
-			Return(mockedTx, nil)
+			mockedRepo.
+				On("Begin").
+				Return(mockedTx, nil)
 
-		mockedRepo.
-			On("StoreCompetition", mock.Anything, mockedTx, mock.MatchedBy(func(competition domain.Competition) bool {
-				expected := fakedDuplicatedCompetition
-				expected.ID = 0
+			mockedRepo.
+				On("StoreCompetition", mock.Anything, mockedTx, mock.MatchedBy(func(competition domain.Competition) bool {
+					expected := fakedDuplicatedCompetition
+					expected.ID = 0
 
-				return competition == expected
-			})).
-			Return(fakedDuplicatedCompetition, nil)
+					return competition == expected
+				})).
+				Return(fakedDuplicatedCompetition, nil)
 
-		mockedRepo.
-			On("StoreCategory", mock.Anything, mockedTx, mock.MatchedBy(func(category domain.Category) bool {
-				expected := fakedCategory
-				expected.ID = 0
-				expected.CompetitionID = fakedDuplicatedCompetitionID
+			mockedRepo.
+				On("StoreCategory", mock.Anything, mockedTx, mock.MatchedBy(func(category domain.Category) bool {
+					expected := fakedCategory
+					expected.ID = 0
+					expected.CompetitionID = fakedDuplicatedCompetitionID
 
-				return category == expected
-			})).
-			Return(domain.Category{}, nil)
+					return category == expected
+				})).
+				Return(domain.Category{}, nil)
 
-		mockedRepo.
-			On("StoreProblem", mock.Anything, mockedTx, mock.MatchedBy(func(problem domain.Problem) bool {
-				expected := fakedProblem
-				expected.ID = 0
-				expected.CompetitionID = fakedDuplicatedCompetitionID
+			mockedRepo.
+				On("StoreProblem", mock.Anything, mockedTx, mock.MatchedBy(func(problem domain.Problem) bool {
+					expected := fakedProblem
+					expected.ID = 0
+					expected.CompetitionID = fakedDuplicatedCompetitionID
 
-				return problem == expected
-			})).
-			Return(domain.Problem{}, nil)
+					return problem == expected
+				})).
+				Return(domain.Problem{}, nil)
 
-		mockedTx.
-			On("Commit").
-			Return(nil)
+			mockedTx.
+				On("Commit").
+				Return(nil)
 
-		ucase := usecases.CompetitionUseCase{
-			Repo:       mockedRepo,
-			Authorizer: mockedAuthorizer,
-		}
+			ucase := usecases.CompetitionUseCase{
+				Repo:       mockedRepo,
+				Authorizer: mockedAuthorizer,
+			}
 
-		duplicatedCompetition, err := ucase.DuplicateCompetition(context.Background(), fakedCompetitionID)
+			duplicatedCompetition, err := ucase.DuplicateCompetition(context.Background(), fakedCompetitionID, domain.CompetitionDuplicationRequest{
+				IncludeProblems:   true,
+				IncludeCategories: true,
+				NameRetentionTime: 30 * 24 * time.Hour,
+			})
 
-		require.NoError(t, err)
-		assert.Equal(t, fakedDuplicatedCompetitionID, duplicatedCompetition.ID)
-		assert.Equal(t, "Original Competition (Copy)", duplicatedCompetition.Name)
-		assert.Equal(t, fakedOwnership, duplicatedCompetition.Ownership)
-		assert.Equal(t, "The garage", duplicatedCompetition.Location)
-		assert.Equal(t, fakedCompetition.SeriesID, duplicatedCompetition.SeriesID)
-		assert.Equal(t, "Who is the best climber in Sweden?", duplicatedCompetition.Description)
-		assert.Equal(t, 10, duplicatedCompetition.QualifyingProblems)
-		assert.Equal(t, 7, duplicatedCompetition.Finalists)
-		assert.True(t, duplicatedCompetition.UsePoints)
-		assert.True(t, duplicatedCompetition.PooledPoints)
-		assert.Equal(t, 5, duplicatedCompetition.MaxAttempts)
-		assert.Equal(t, domain.Tenths(2), duplicatedCompetition.PointDeduction)
-		assert.Equal(t, "No rules!", duplicatedCompetition.Info)
-		assert.Equal(t, time.Hour, duplicatedCompetition.GracePeriod)
-		assert.Equal(t, timeBegin, duplicatedCompetition.TimeBegin)
-		assert.NotZero(t, timeEnd, duplicatedCompetition.TimeEnd)
+			require.NoError(t, err)
+			assert.Equal(t, fakedDuplicatedCompetitionID, duplicatedCompetition.ID)
+			assert.Equal(t, "Original Competition (Copy)", duplicatedCompetition.Name)
+			assert.Equal(t, fakedOwnership, duplicatedCompetition.Ownership)
+			assert.Equal(t, "The garage", duplicatedCompetition.Location)
+			assert.Equal(t, fakedCompetition.SeriesID, duplicatedCompetition.SeriesID)
+			assert.Equal(t, "Who is the best climber in Sweden?", duplicatedCompetition.Description)
+			assert.Equal(t, 10, duplicatedCompetition.QualifyingProblems)
+			assert.Equal(t, 7, duplicatedCompetition.Finalists)
+			assert.True(t, duplicatedCompetition.UsePoints)
+			assert.True(t, duplicatedCompetition.PooledPoints)
+			assert.Equal(t, 5, duplicatedCompetition.MaxAttempts)
+			assert.Equal(t, domain.Tenths(2), duplicatedCompetition.PointDeduction)
+			assert.Equal(t, "No rules!", duplicatedCompetition.Info)
+			assert.Equal(t, time.Hour, duplicatedCompetition.GracePeriod)
+			assert.Equal(t, 30*24*time.Hour, duplicatedCompetition.NameRetentionTime)
+			assert.Equal(t, timeBegin, duplicatedCompetition.TimeBegin)
+			assert.NotZero(t, timeEnd, duplicatedCompetition.TimeEnd)
+			assert.Equal(t, time.Now(), duplicatedCompetition.Created)
+			assert.NotEqual(t, fakedCompetition.Created, duplicatedCompetition.Created)
+			assert.Equal(t, fakedCompetitionID, duplicatedCompetition.DuplicatedFrom)
 
-		mockedRepo.AssertExpectations(t)
-		mockedAuthorizer.AssertExpectations(t)
+			mockedRepo.AssertExpectations(t)
+			mockedAuthorizer.AssertExpectations(t)
+		})
 	})
 
 	t.Run("BadCredentials", func(t *testing.T) {
@@ -826,7 +842,7 @@ func TestDuplicateCompetition(t *testing.T) {
 			Authorizer: mockedAuthorizer,
 		}
 
-		_, err := ucase.DuplicateCompetition(context.Background(), fakedCompetitionID)
+		_, err := ucase.DuplicateCompetition(context.Background(), fakedCompetitionID, domain.CompetitionDuplicationRequest{})
 
 		require.ErrorIs(t, err, domain.ErrNoOwnership)
 
@@ -854,7 +870,7 @@ func TestDuplicateCompetition(t *testing.T) {
 			Authorizer: mockedAuthorizer,
 		}
 
-		_, err := ucase.DuplicateCompetition(context.Background(), fakedCompetitionID)
+		_, err := ucase.DuplicateCompetition(context.Background(), fakedCompetitionID, domain.CompetitionDuplicationRequest{})
 
 		require.ErrorIs(t, err, domain.ErrArchived)
 
@@ -917,7 +933,7 @@ func TestTransferCompetition(t *testing.T) {
 		ID:                 fakedProblemID,
 		Ownership:          fakedOldOwnership,
 		CompetitionID:      fakedCompetitionID,
-		Number:             15,
+		Label:              "15",
 		HoldColorPrimary:   "#0000FF",
 		HoldColorSecondary: "#FFFFFF",
 		Description:        "Technical slab problem",
@@ -1076,7 +1092,7 @@ func TestTransferCompetition(t *testing.T) {
 				ID:                 fakedProblemID,
 				Ownership:          fakedNewOwnership,
 				CompetitionID:      fakedCompetitionID,
-				Number:             15,
+				Label:              "15",
 				HoldColorPrimary:   "#0000FF",
 				HoldColorSecondary: "#FFFFFF",
 				Description:        "Technical slab problem",

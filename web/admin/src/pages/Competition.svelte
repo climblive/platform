@@ -13,7 +13,7 @@
     getSelfQuery,
   } from "@climblive/lib/queries";
   import { format } from "date-fns";
-  import { navigate } from "svelte-routing";
+  import { Link, navigate } from "svelte-routing";
   import ArchiveCompetition from "./ArchiveCompetition.svelte";
   import CategoryList from "./CategoryList.svelte";
   import DuplicateCompetition from "./DuplicateCompetition.svelte";
@@ -38,6 +38,11 @@
   const selfQuery = $derived(getSelfQuery());
 
   const competition = $derived(competitionQuery.data);
+  const sourceCompetitionQuery = $derived(
+    competition?.duplicatedFrom != null
+      ? getCompetitionQuery(competition.duplicatedFrom)
+      : undefined,
+  );
   const organizerId = $derived(competition?.ownership.organizerId);
   const self = $derived(selfQuery.data);
 
@@ -112,8 +117,10 @@
         onclick={() =>
           navigate(
             `/admin/organizers/${competition.ownership.organizerId}/competitions`,
-          )}><wa-icon name="home"></wa-icon></wa-breadcrumb-item
+          )}
       >
+        <wa-icon name="home"></wa-icon>
+      </wa-breadcrumb-item>
       <wa-breadcrumb-item>{competition.name}</wa-breadcrumb-item>
     </wa-breadcrumb>
 
@@ -122,7 +129,7 @@
     {:else}
       <CompetitionDashboard {competitionId} />
 
-      <div class="results">
+      <div class="shortcuts">
         <wa-button
           size="s"
           appearance="outlined"
@@ -131,6 +138,16 @@
             navigate(`/admin/competitions/${competition.id}/results`)}
         >
           View results
+          <wa-icon slot="end" name="arrow-right"></wa-icon>
+        </wa-button>
+        <wa-button
+          size="s"
+          appearance="outlined"
+          variant="neutral"
+          onclick={() =>
+            navigate(`/admin/competitions/${competition.id}/tickets`)}
+        >
+          View tickets
           <wa-icon slot="end" name="arrow-right"></wa-icon>
         </wa-button>
       </div>
@@ -216,7 +233,8 @@
             appearance="outlined"
             disabled={!competitors || competitors.length === 0}
             onclick={handleDownloadSimulatorConfig}
-            >Download simulator config
+          >
+            Download simulator config
             <wa-icon name="download" slot="start"></wa-icon>
           </wa-button>
 
@@ -233,9 +251,16 @@
     {/if}
 
     <p class="created">
-      Competition created on <time datetime={competition.created.toISOString()}
-        >{format(competition.created, "PPp")}</time
-      >
+      Competition created on <time datetime={competition.created.toISOString()}>
+        {format(competition.created, "PPp")}
+      </time>.
+      {#if competition.duplicatedFrom !== undefined}
+        Duplicated from competition
+        <Link to={`/admin/competitions/${competition.duplicatedFrom}`}>
+          {sourceCompetitionQuery?.data?.name ??
+            `#${competition.duplicatedFrom}`}
+        </Link>.
+      {/if}
     </p>
   {/if}
 </main>
@@ -266,7 +291,10 @@
     flex-wrap: wrap;
   }
 
-  .results {
+  .shortcuts {
+    display: flex;
+    gap: var(--wa-space-xs);
+    flex-wrap: wrap;
     margin-block-start: var(--wa-space-m);
   }
 

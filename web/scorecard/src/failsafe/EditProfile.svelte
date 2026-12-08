@@ -140,24 +140,27 @@
       disabled={competitor.scrubbedAt !== undefined}
     >
       {#each categories as category (category.id)}
-        <option value={category.id}
-          >{category.name} ({formatCategoryEligibility(category)})</option
-        >
+        <option value={category.id}>
+          {category.name} ({formatCategoryEligibility(category)})
+        </option>
       {/each}
     </select>
     <div class="actions">
       {#if competitor.name}<button
           type="button"
           disabled={scrubCompetitor.isPending}
-          onclick={handleScrub}>Remove my name</button
-        >{/if}
+          onclick={handleScrub}
+        >
+          Remove my name
+        </button>{/if}
       <button
         type="submit"
         disabled={competitor.scrubbedAt !== undefined ||
           patchCompetitor.isPending ||
           scrubCompetitor.isPending}
-        >{competitor.entered ? "Update" : "Register"}</button
       >
+        {competitor.entered ? "Update" : "Register"}
+      </button>
     </div>
   </form>
 {/if}

@@ -57,9 +57,9 @@
     </wa-callout>
   {:else}
     <p>
-      You have been invited to be a co-organizer of <strong
-        >{invite.organizerName}</strong
-      >.
+      You have been invited to be a co-organizer of <strong>
+        {invite.organizerName}
+      </strong>.
     </p>
 
     <section>
@@ -68,14 +68,16 @@
         appearance="outlined"
         onclick={handleDecline}
         loading={deleteInvite.isPending}
-        >Decline
+      >
+        Decline
         <wa-icon slot="start" name="trash"></wa-icon>
       </wa-button>
       <wa-button
         variant="success"
         appearance="filled-outlined"
         onclick={handleAccept}
-        >Accept
+      >
+        Accept
         <wa-icon slot="start" name="check"></wa-icon>
       </wa-button>
     </section>

@@ -124,6 +124,7 @@ export interface Competition {
   timeBegin?: Date;
   timeEnd?: Date;
   created: Date;
+  duplicatedFrom?: CompetitionID;
   registeredCompetitors: number /* int */;
 }
 export interface CompetitionTemplate {
@@ -156,6 +157,11 @@ export interface CompetitionPatch {
   pointDeduction?: number;
   info?: string;
   gracePeriod?: number;
+}
+export interface CompetitionDuplicationRequest {
+  includeProblems: boolean;
+  includeCategories: boolean;
+  nameRetentionTime: number;
 }
 export interface CompetitionTransferRequest {
   newOrganizerId: OrganizerID;
@@ -194,7 +200,7 @@ export interface PointValue {
 export interface Problem extends ProblemValue {
   id: ProblemID;
   competitionId: CompetitionID;
-  number: number /* int */;
+  label: string;
   holdColorPrimary: string;
   holdColorSecondary?: string;
   description?: string;
@@ -202,7 +208,7 @@ export interface Problem extends ProblemValue {
   zone2Enabled: boolean;
 }
 export interface ProblemTemplate extends ProblemValue {
-  number: number /* int */;
+  label: string;
   holdColorPrimary: string;
   holdColorSecondary?: string;
   description?: string;
@@ -210,7 +216,7 @@ export interface ProblemTemplate extends ProblemValue {
   zone2Enabled: boolean;
 }
 export interface ProblemPatch {
-  number?: number;
+  label?: string;
   holdColorPrimary?: string;
   holdColorSecondary?: string;
   description?: string;
@@ -321,7 +327,7 @@ export interface AscentDeregisteredEvent {
 }
 export interface ProblemAddedEvent extends ProblemValue {
   problemId: ProblemID;
-  number: number /* int */;
+  label: string;
   holdColorPrimary: string;
   holdColorSecondary?: string;
   description?: string;

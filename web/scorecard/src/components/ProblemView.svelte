@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { getProblemPoints } from "@/utils/problemPoints";
   import {
     HoldColorIndicator,
     ProblemDescription,
     Score,
   } from "@climblive/lib/components";
   import type { PointValue, Problem, Tick } from "@climblive/lib/models";
-  import { roundPoints } from "@climblive/lib/utils";
+  import { renderLabel } from "@climblive/lib/utils";
   import TickDialog from "./TickDialog.svelte";
 
   type ScorecardProblem = Problem & {
@@ -30,25 +31,13 @@
     enableAttempts,
   }: Props = $props();
 
-  const valueRange = $derived.by<{ min: number; max: number } | undefined>(
-    () => {
-      if (problem.pointValue === undefined) {
-        return undefined;
-      }
-
-      const { zone1, zone2, top, flashBonus } = problem.pointValue;
-
-      const values = [zone1, zone2, roundPoints(top + flashBonus)];
-
-      return { min: Math.min(...values), max: Math.max(...values) };
-    },
-  );
+  const points = $derived(getProblemPoints(problem, problem.pointValue));
 </script>
 
 <section
   data-ticked={!!tick}
   data-flashed={tick?.attemptsTop === 1}
-  aria-label={`Problem ${problem.number}`}
+  aria-label={`Problem ${problem.label}`}
 >
   <HoldColorIndicator
     primary={problem.holdColorPrimary}
@@ -56,17 +45,24 @@
     --height="1.25rem"
     --width="1.25rem"
   />
-  <span class="number">#{problem.number}</span>
+  <span class="number">{renderLabel(problem.label)}</span>
   <span class="points">
-    {#if enablePoints && valueRange}
+    {#if enablePoints}
       <span class="top">
-        {#if valueRange.min === valueRange.max}
-          <Score value={valueRange.max + "p"} compactThreshold={9_999_999}
-          ></Score>
-        {:else}
-          <span class="lte">≤</span>
-          <Score value={valueRange.max + "p"} compactThreshold={9_999_999}
-          ></Score>
+        <Score
+          value={points.top + "p"}
+          compactThreshold={points.flashBonus > 0 ? 999 : 9_999_999}
+          animate
+        />
+        {#if points.flashBonus > 0}
+          <span class="flash">
+            +
+            <Score
+              value={points.flashBonus + "p"}
+              compactThreshold={999}
+              animate
+            />
+          </span>
         {/if}
       </span>
     {/if}
@@ -74,7 +70,7 @@
     {#if problem.description}
       <ProblemDescription
         description={problem.description}
-        number={problem.number}
+        label={problem.label}
       />
     {/if}
   </span>
@@ -84,12 +80,13 @@
         value={problem.pointValue.current + "p"}
         prefix={counted ? "+" : undefined}
         compactThreshold={9_999}
+        animate={counted}
       />
-    {:else if tick?.top}
+    {:else if !enablePoints && tick?.top}
       +1t
-    {:else if tick?.zone2 && problem.zone2Enabled}
+    {:else if !enablePoints && tick?.zone2 && problem.zone2Enabled}
       +1z₂
-    {:else if tick?.zone1 && problem.zone1Enabled}
+    {:else if !enablePoints && tick?.zone1 && problem.zone1Enabled}
       +1z₁
     {/if}
   </div>
@@ -146,13 +143,14 @@
       white-space: nowrap;
     }
 
-    & .lte {
-      color: var(--wa-color-text-quiet);
+    & .flash {
+      font-size: var(--wa-font-size-s);
     }
   }
 
   .score {
     text-align: right;
+    white-space: nowrap;
     font-weight: var(--wa-font-weight-semibold);
 
     &.uncounted {

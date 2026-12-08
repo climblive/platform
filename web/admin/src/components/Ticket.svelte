@@ -16,8 +16,8 @@
     <h1>{competitionName}</h1>
     <span class="link">
       Scan the QR code or register at {location.protocol}//{location.host}
-      using your <em>secret code:</em></span
-    >
+      using your <em>secret code:</em>
+    </span>
     <span class="code"><RegistrationCode code={registrationCode} /></span>
   </div>
   <QrCode {registrationCode} width={80}></QrCode>

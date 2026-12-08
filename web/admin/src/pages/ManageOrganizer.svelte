@@ -121,8 +121,10 @@
     variant="neutral"
     appearance="accent"
     onclick={handleCreateInvite}
-    loading={createInvite.isPending}>Create invite</wa-button
+    loading={createInvite.isPending}
   >
+    Create invite
+  </wa-button>
 {/snippet}
 
 <section>
@@ -131,12 +133,13 @@
   {:else}
     <div class="header">
       <wa-breadcrumb>
-        <wa-breadcrumb-item onclick={() => navigate("./")}
-          ><wa-icon name="home"></wa-icon></wa-breadcrumb-item
-        >
+        <wa-breadcrumb-item onclick={() => navigate("./")}>
+          <wa-icon name="home"></wa-icon>
+        </wa-breadcrumb-item>
         <wa-breadcrumb-item
           onclick={() => navigate(`./organizers/${organizerId}`)}
-          >{organizer.name}
+        >
+          {organizer.name}
         </wa-breadcrumb-item>
       </wa-breadcrumb>
 

@@ -58,7 +58,6 @@
     name: "",
     country: "AQ",
     gracePeriod: 15 * nanosecondsInMinute,
-    nameRetentionTime: 43200 * nanosecondsInMinute,
   }}
   schema={formSchema}
 >
@@ -67,15 +66,17 @@
       size="s"
       appearance="plain"
       onclick={() => navigate(`./organizers/${organizerId}/competitions`)}
-      >Cancel</wa-button
     >
+      Cancel
+    </wa-button>
     <wa-button
       size="s"
       type="submit"
       loading={createCompetition.isPending}
       variant="neutral"
       appearance="accent"
-      >Create
+    >
+      Create
     </wa-button>
   </div>
 </CompetitionForm>

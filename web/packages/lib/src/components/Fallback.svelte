@@ -68,9 +68,9 @@
     <p>
       <small>
         <sup>*</sup>If you are using an iPhone or iPad, please ensure you
-        <a href="https://support.apple.com/en-us/118575"
-          >update to the latest version of iOS</a
-        >. Please note that devices older than the iPhone XR may not be
+        <a href="https://support.apple.com/en-us/118575">
+          update to the latest version of iOS
+        </a>. Please note that devices older than the iPhone XR may not be
         upgradable.
       </small>
     </p>

@@ -88,6 +88,7 @@ type Competition struct {
 	GracePeriod        int32
 	NameRetentionTime  int32
 	Created            time.Time
+	DuplicatedFrom     sql.NullInt32
 }
 
 type Competitor struct {
@@ -119,7 +120,7 @@ type Problem struct {
 	ID                 int32
 	OrganizerID        int32
 	CompetitionID      int32
-	Number             int32
+	Label              string
 	HoldColorPrimary   string
 	HoldColorSecondary sql.NullString
 	Zone1Enabled       bool

@@ -4,6 +4,7 @@
   import ProblemView from "@/components/ProblemView.svelte";
   import Summary from "@/components/Summary.svelte";
   import type { ScorecardSession } from "@/types";
+  import { getProblemPoints } from "@/utils/problemPoints";
   import type { WaTabShowEvent } from "@awesome.me/webawesome";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
@@ -46,11 +47,12 @@
     refetchProblems,
     removeTickFromQueryCache,
     updateCompetitorPublicInfoInQueryCache,
+    updateCompetitorResultInQueryCache,
     updatePointValueInQueryCache,
     updateRulesInQueryCache,
     updateTickInQueryCache,
   } from "@climblive/lib/queries";
-  import { roundPoints } from "@climblive/lib/utils";
+  import { compareLabels, roundPoints } from "@climblive/lib/utils";
   import { useQueryClient } from "@tanstack/svelte-query";
   import { getContext, onDestroy, onMount } from "svelte";
   import { type Readable } from "svelte/store";
@@ -74,11 +76,11 @@
   let tabGroup: WaTabGroup | undefined = $state();
   let raffleWinnerDialog: WaDialog | undefined = $state();
   let subscriptionId: symbol | undefined;
-  let score: string = $state(NO_SCORE);
-  let placement: number | undefined = $state();
-  let finalist: boolean = $state(false);
 
   let competitor = $derived(competitorQuery.data);
+  const score = $derived(competitor?.result?.score ?? NO_SCORE);
+  const placement = $derived(competitor?.result?.placement);
+  const finalist = $derived(competitor?.result?.finalist ?? false);
   let competition = $derived(competitionQuery.data);
   let categories = $derived(categoriesQuery.data);
   let ticks = $derived(ticksQuery.data);
@@ -121,38 +123,29 @@
 
     switch (orderProblemsBy) {
       case "number":
-        clonedProblems.sort(
-          (p1: ScorecardProblem, p2: ScorecardProblem) => p1.number - p2.number,
+        clonedProblems.sort((p1: ScorecardProblem, p2: ScorecardProblem) =>
+          compareLabels(p1.label, p2.label),
         );
 
         break;
       case "points":
         clonedProblems.sort((p1: ScorecardProblem, p2: ScorecardProblem) => {
-          if (p1.pointValue === undefined && p2.pointValue === undefined) {
-            return p1.number - p2.number;
-          }
-
-          if (p1.pointValue === undefined) {
-            return 1;
-          }
-
-          if (p2.pointValue === undefined) {
-            return -1;
-          }
+          const p1Points = getProblemPoints(p1, p1.pointValue);
+          const p2Points = getProblemPoints(p2, p2.pointValue);
 
           const p1Max = Math.max(
-            p1.pointValue.zone1,
-            p1.pointValue.zone2,
-            roundPoints(p1.pointValue.top + p1.pointValue.flashBonus),
+            p1Points.zone1,
+            p1Points.zone2,
+            roundPoints(p1Points.top + p1Points.flashBonus),
           );
           const p2Max = Math.max(
-            p2.pointValue.zone1,
-            p2.pointValue.zone2,
-            roundPoints(p2.pointValue.top + p2.pointValue.flashBonus),
+            p2Points.zone1,
+            p2Points.zone2,
+            roundPoints(p2Points.top + p2Points.flashBonus),
           );
 
           if (p1Max === p2Max) {
-            return p1.number - p2.number;
+            return compareLabels(p1.label, p2.label);
           }
 
           return p1Max - p2Max;
@@ -217,14 +210,6 @@
     return new Set<TickID>(
       ticksWithScore.slice(0, limit).map(({ tick }) => tick.id),
     );
-  });
-
-  $effect(() => {
-    if (competitor) {
-      score = competitor.result?.score ?? NO_SCORE;
-      placement = competitor.result?.placement;
-      finalist = competitor.result?.finalist ?? false;
-    }
   });
 
   const handleShowTab = ({ detail }: WaTabShowEvent) => {
@@ -307,9 +292,18 @@
             );
 
             if (event.competitorId === competitor?.id) {
-              score = event.score;
-              placement = event.placement;
-              finalist = event.finalist;
+              updateCompetitorResultInQueryCache(
+                queryClient,
+                event.competitorId,
+                {
+                  competitorId: event.competitorId,
+                  timestamp: event.timestamp,
+                  score: event.score,
+                  placement: event.placement,
+                  rankOrder: event.rankOrder,
+                  finalist: event.finalist,
+                },
+              );
             }
           }
           break;
@@ -421,7 +415,7 @@
 
 <svelte:window onvisibilitychange={handleVisibilityChange} />
 
-{#if showSplash || !competitor || !competition || !categories || !sortedProblems || !ticks || !selectedCategory}
+{#if showSplash || !competitor || !competition || !categories || !problems || !ticks || !selectedCategory}
   <SplashScreen onComplete={() => (showSplash = false)} />
 {:else}
   <CompetitionStateProvider
@@ -584,7 +578,7 @@
   }
 
   main {
-    --header-height: 7rem;
+    --header-height: 7.5rem;
 
     height: 100%;
     display: flex;

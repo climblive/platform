@@ -56,9 +56,9 @@
   <Loader />
 {:else}
   <wa-breadcrumb>
-    <wa-breadcrumb-item onclick={() => navigate("./")}
-      ><wa-icon name="home"></wa-icon></wa-breadcrumb-item
-    >
+    <wa-breadcrumb-item onclick={() => navigate("./")}>
+      <wa-icon name="home"></wa-icon>
+    </wa-breadcrumb-item>
     <wa-breadcrumb-item>Profile</wa-breadcrumb-item>
   </wa-breadcrumb>
 

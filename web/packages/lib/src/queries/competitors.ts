@@ -6,7 +6,12 @@ import {
   type QueryKey,
 } from "@tanstack/svelte-query";
 import { ApiClient } from "../Api";
-import type { Competitor, CompetitorPatch, PointValue } from "../models";
+import type {
+  Competitor,
+  CompetitorPatch,
+  PointValue,
+  Result,
+} from "../models";
 import type { CreateCompetitorsArguments } from "../models/rest";
 
 export const getCompetitorQuery = (competitorId: number) =>
@@ -39,7 +44,19 @@ export const patchCompetitorMutation = (competitorId: number) => {
       ApiClient.getInstance().patchCompetitor(competitorId, patch),
     onSuccess: (updatedCompetitor) => {
       const queryKey: QueryKey = ["competitor", { id: competitorId }];
-      client.setQueryData<Competitor>(queryKey, updatedCompetitor);
+      client.setQueryData<Competitor>(queryKey, (competitor) => {
+        const currentResult = competitor?.result;
+
+        if (
+          currentResult &&
+          (!updatedCompetitor.result ||
+            currentResult.timestamp > updatedCompetitor.result.timestamp)
+        ) {
+          return { ...updatedCompetitor, result: currentResult };
+        }
+
+        return updatedCompetitor;
+      });
     },
   }));
 };
@@ -93,6 +110,20 @@ export const updateCompetitorPublicInfoInQueryCache = (
   });
 };
 
+export const updateCompetitorResultInQueryCache = (
+  queryClient: QueryClient,
+  competitorId: number,
+  updatedResult: Result,
+) => {
+  const queryKey: QueryKey = ["competitor", { id: competitorId }];
+
+  queryClient.setQueryData<Competitor>(queryKey, (competitor) => {
+    if (competitor) {
+      return { ...competitor, result: updatedResult };
+    }
+  });
+};
+
 export const updatePointValueInQueryCache = (
   queryClient: QueryClient,
   competitorId: number,
@@ -101,16 +132,19 @@ export const updatePointValueInQueryCache = (
   const queryKey: QueryKey = ["point-values", { competitorId }];
 
   queryClient.setQueryData<PointValue[]>(queryKey, (pointValues) => {
-    const values = pointValues ?? [];
-    const index = values.findIndex(
+    if (pointValues === undefined) {
+      return undefined;
+    }
+
+    const index = pointValues.findIndex(
       ({ problemId }) => problemId === updatedPointValue.problemId,
     );
 
     if (index === -1) {
-      return [...values, updatedPointValue];
+      return [...pointValues, updatedPointValue];
     }
 
-    return values.map((pointValue, currentIndex) => {
+    return pointValues.map((pointValue, currentIndex) => {
       if (currentIndex === index) {
         return updatedPointValue;
       }

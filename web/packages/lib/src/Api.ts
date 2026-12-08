@@ -9,6 +9,7 @@ import {
   type CategoryTemplate,
   type CompetitorPatch,
   type CompetitionID,
+  type CompetitionDuplicationRequest,
   type CompetitionPatch,
   type CompetitionTemplate,
   type OrganizerInviteID,
@@ -216,10 +217,13 @@ export class ApiClient {
     return competitionSchema.parse(result.data);
   };
 
-  duplicateCompetition = async (competitionId: number) => {
+  duplicateCompetition = async (
+    competitionId: number,
+    request: CompetitionDuplicationRequest,
+  ) => {
     const endpoint = `/competitions/${competitionId}/duplicate`;
 
-    const result = await this.axiosInstance.post(endpoint, undefined, {
+    const result = await this.axiosInstance.post(endpoint, request, {
       headers: this.credentialsProvider?.getAuthHeaders(),
     });
 
@@ -276,7 +280,9 @@ export class ApiClient {
   getProblem = async (problemId: number) => {
     const endpoint = `/problems/${problemId}`;
 
-    const result = await this.axiosInstance.get(endpoint);
+    const result = await this.axiosInstance.get(endpoint, {
+      headers: this.credentialsProvider?.getAuthHeaders(),
+    });
 
     return problemSchema.parse(result.data);
   };
@@ -320,7 +326,9 @@ export class ApiClient {
   getCategory = async (categoryId: number) => {
     const endpoint = `/categories/${categoryId}`;
 
-    const result = await this.axiosInstance.get(endpoint);
+    const result = await this.axiosInstance.get(endpoint, {
+      headers: this.credentialsProvider?.getAuthHeaders(),
+    });
 
     return categorySchema.parse(result.data);
   };

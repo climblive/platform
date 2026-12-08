@@ -108,6 +108,7 @@ func (d *Database) GetCompetitionsCurrentlyRunningOrByStartTime(ctx context.Cont
 			Description:        record.Description,
 			ArchivedAt:         record.ArchivedAt,
 			Created:            record.Created,
+			DuplicatedFrom:     record.DuplicatedFrom,
 			Location:           record.Location,
 			Country:            record.Country,
 			QualifyingProblems: record.QualifyingProblems,
@@ -155,6 +156,7 @@ func (d *Database) StoreCompetition(ctx context.Context, tx domain.Transaction, 
 		GracePeriod:        int32(competition.GracePeriod / time.Minute),
 		NameRetentionTime:  int32(competition.NameRetentionTime / time.Minute),
 		Created:            competition.Created,
+		DuplicatedFrom:     makeNullInt32(int32(competition.DuplicatedFrom)),
 	}
 
 	insertID, err := d.WithTx(tx).UpsertCompetition(ctx, params)

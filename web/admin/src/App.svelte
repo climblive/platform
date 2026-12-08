@@ -94,21 +94,23 @@
               <FullLogo />
             </div>
             <p>Sign in to manage your competition on ClimbLive.</p>
-            <wa-button variant="neutral" onclick={authenticator.redirectLogin}
-              >Sign in</wa-button
-            >
+            <wa-button variant="neutral" onclick={authenticator.redirectLogin}>
+              Sign in
+            </wa-button>
             <wa-button
               variant="neutral"
               appearance="outlined"
-              onclick={authenticator.redirectSignup}>Sign up</wa-button
+              onclick={authenticator.redirectSignup}
             >
+              Sign up
+            </wa-button>
           </section>
         </main>
       {:else}
         <EventsProvider><Main /></EventsProvider>
       {/if}
       {#if import.meta.env.DEV}
-        <SvelteQueryDevtools />
+        <SvelteQueryDevtools buttonPosition="bottom-right" />
       {/if}
     </QueryClientProvider>
   {/await}

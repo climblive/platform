@@ -316,12 +316,13 @@
       variant="neutral"
       disabled={limitReached}
       onclick={() => navigate(`organizers/${organizerId}/competitions/new`)}
-      >Create new competition</wa-button
     >
+      Create new competition
+    </wa-button>
     {#if limitReached}
-      <wa-tooltip for={createButtonId} placement="top-start"
-        >Limit of {maxCompetitionsPerWeek} competitions per week reached.</wa-tooltip
-      >
+      <wa-tooltip for={createButtonId} placement="top-start">
+        Limit of {maxCompetitionsPerWeek} competitions per week reached.
+      </wa-tooltip>
     {/if}
   {/if}
 {/snippet}
@@ -365,8 +366,10 @@
     <wa-button
       class="show-more"
       appearance="plain"
-      onclick={() => expandListing(heading)}>Show all</wa-button
+      onclick={() => expandListing(heading)}
     >
+      Show all
+    </wa-button>
   {/if}
 {/snippet}
 

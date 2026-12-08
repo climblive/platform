@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS `contest` (
   `grace_period` INT NOT NULL DEFAULT 300,
   `name_retention_time` INT NOT NULL DEFAULT 20160,
   `created` TIMESTAMP NOT NULL DEFAULT '1970-01-01 00:00:01',
+  `duplicated_from` INT NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   CONSTRAINT `fk_contest_2`
     FOREIGN KEY (`organizer_id`)
@@ -169,7 +170,7 @@ CREATE TABLE IF NOT EXISTS `problem` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `organizer_id` INT NOT NULL,
   `contest_id` INT NOT NULL,
-  `number` INT NOT NULL,
+  `label` VARCHAR(6) NOT NULL,
   `hold_color_primary` VARCHAR(7) NOT NULL,
   `hold_color_secondary` VARCHAR(7) NULL DEFAULT NULL,
   `zone_1_enabled` TINYINT(1) NOT NULL DEFAULT 0,
@@ -191,7 +192,7 @@ COLLATE = utf8mb4_unicode_ci;
 
 CREATE INDEX `fk_problem_1_idx` ON `problem` (`contest_id` ASC, `organizer_id` ASC);
 
-CREATE UNIQUE INDEX `index3` ON `problem` (`number` ASC, `contest_id` ASC);
+CREATE UNIQUE INDEX `label_contest_unique` ON `problem` (`label` ASC, `contest_id` ASC);
 
 CREATE INDEX `index5` ON `problem` (`id` ASC, `organizer_id` ASC, `contest_id` ASC);
 
@@ -285,8 +286,8 @@ CREATE TABLE IF NOT EXISTS `raffle` (
   CONSTRAINT `fk_raffle_1`
     FOREIGN KEY (`contest_id` , `organizer_id`)
     REFERENCES `contest` (`id` , `organizer_id`)
-    ON DELETE NO ACTION
-    ON UPDATE NO ACTION)
+    ON DELETE RESTRICT
+    ON UPDATE RESTRICT)
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb4
 COLLATE = utf8mb4_unicode_ci;
@@ -309,13 +310,13 @@ CREATE TABLE IF NOT EXISTS `raffle_winner` (
   CONSTRAINT `fk_raffle_winner_1`
     FOREIGN KEY (`raffle_id` , `organizer_id`)
     REFERENCES `raffle` (`id` , `organizer_id`)
-    ON DELETE NO ACTION
-    ON UPDATE NO ACTION,
+    ON DELETE RESTRICT
+    ON UPDATE RESTRICT,
   CONSTRAINT `fk_raffle_winner_2`
     FOREIGN KEY (`contender_id` , `organizer_id`)
     REFERENCES `contender` (`id` , `organizer_id`)
-    ON DELETE NO ACTION
-    ON UPDATE NO ACTION)
+    ON DELETE RESTRICT
+    ON UPDATE RESTRICT)
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb4
 COLLATE = utf8mb4_unicode_ci;

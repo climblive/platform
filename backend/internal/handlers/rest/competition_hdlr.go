@@ -21,7 +21,7 @@ type competitionUseCase interface {
 	ArchiveCompetition(ctx context.Context, competitionID domain.CompetitionID) (domain.Competition, error)
 	RestoreCompetition(ctx context.Context, competitionID domain.CompetitionID) (domain.Competition, error)
 	CreateCompetition(ctx context.Context, organizerID domain.OrganizerID, template domain.CompetitionTemplate) (domain.Competition, error)
-	DuplicateCompetition(ctx context.Context, competitionID domain.CompetitionID) (domain.Competition, error)
+	DuplicateCompetition(ctx context.Context, competitionID domain.CompetitionID, request domain.CompetitionDuplicationRequest) (domain.Competition, error)
 	TransferCompetition(ctx context.Context, competitionID domain.CompetitionID, newOrganizerID domain.OrganizerID) (domain.Competition, error)
 }
 
@@ -165,7 +165,12 @@ func (hdlr *competitionHandler) DuplicateCompetition(w http.ResponseWriter, r *h
 		return
 	}
 
-	duplicatedCompetition, err := hdlr.competitionUseCase.DuplicateCompetition(r.Context(), competitionID)
+	var request domain.CompetitionDuplicationRequest
+	if !readJSON(w, r, &request) {
+		return
+	}
+
+	duplicatedCompetition, err := hdlr.competitionUseCase.DuplicateCompetition(r.Context(), competitionID, request)
 	if err != nil {
 		handleError(w, err)
 		return
@@ -282,7 +287,7 @@ func (hdlr *competitionHandler) DownloadResults(w http.ResponseWriter, r *http.R
 		})
 
 		slices.SortFunc(problems, func(a, b domain.Problem) int {
-			return a.Number - b.Number
+			return strings.Compare(a.Label, b.Label)
 		})
 
 		for _, category := range categories {
@@ -351,7 +356,13 @@ func (hdlr *competitionHandler) DownloadResults(w http.ResponseWriter, r *http.R
 
 			problemNumbers := make([]string, 0)
 			for _, problem := range problems {
-				problemNumbers = append(problemNumbers, fmt.Sprintf("P%d", problem.Number))
+				label := problem.Label
+
+				if strings.Trim(label, "0123456789") == "" {
+					label = "#" + label
+				}
+
+				problemNumbers = append(problemNumbers, label)
 			}
 
 			err = book.SetSheetRow(sheetName, "D1", &problemNumbers)

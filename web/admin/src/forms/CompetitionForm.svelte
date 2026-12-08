@@ -18,21 +18,14 @@
   });
 
   export const nanosecondsInMinute = 60 * 1_000_000_000;
-
-  export const retentionOptions = [
-    { label: "14 days", value: 14 * 24 * 60 * nanosecondsInMinute },
-    { label: "30 days", value: 30 * 24 * 60 * nanosecondsInMinute },
-    { label: "90 days", value: 90 * 24 * 60 * nanosecondsInMinute },
-  ];
 </script>
 
 <script lang="ts">
   import InfoInput from "@/components/InfoInput.svelte";
+  import NameRetentionInput from "@/components/NameRetentionInput.svelte";
   import "@awesome.me/webawesome/dist/components/input/input.js";
   import "@awesome.me/webawesome/dist/components/number-input/number-input.js";
   import "@awesome.me/webawesome/dist/components/option/option.js";
-  import "@awesome.me/webawesome/dist/components/radio-group/radio-group.js";
-  import "@awesome.me/webawesome/dist/components/radio/radio.js";
   import "@awesome.me/webawesome/dist/components/select/select.js";
   import type WaSelect from "@awesome.me/webawesome/dist/components/select/select.js";
   import { GenericForm, name, value } from "@climblive/lib/forms";
@@ -128,25 +121,10 @@
     >
       <span slot="end">minutes</span>
     </wa-number-input>
-    <wa-radio-group
-      size="s"
-      {@attach name("nameRetentionTime")}
-      {@attach value(data.nameRetentionTime)}
-      orientation="horizontal"
-      label="Retention time"
-      hint="How long competitor names are retained after the competition ends before results are anonymized."
+    <NameRetentionInput
+      nameRetentionTime={data.nameRetentionTime}
       disabled={disableNameRetentionTime}
-    >
-      {#each retentionOptions as option (option.value)}
-        <wa-radio value={String(option.value)}>{option.label}</wa-radio>
-      {/each}
-
-      {#if data.nameRetentionTime && !retentionOptions.some(({ value }) => value === data.nameRetentionTime)}
-        <wa-radio value={String(data.nameRetentionTime)}>
-          {Math.floor(data.nameRetentionTime / (24 * 60 * nanosecondsInMinute))} days
-        </wa-radio>
-      {/if}
-    </wa-radio-group>
+    />
     {#if showGeneralInfo}
       <InfoInput info={data.info} />
     {:else}

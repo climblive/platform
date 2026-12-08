@@ -4,9 +4,10 @@ import (
 	"database/sql"
 	"time"
 
+	"uuid"
+
 	"github.com/climblive/platform/backend/internal/database"
 	"github.com/climblive/platform/backend/internal/domain"
-	"uuid"
 )
 
 func competitorToDomain(record database.GetCompetitorRow) domain.Competitor {
@@ -90,6 +91,7 @@ func competitionToDomain(record database.Competition) domain.Competition {
 		GracePeriod:           time.Duration(record.GracePeriod) * time.Minute,
 		NameRetentionTime:     time.Duration(record.NameRetentionTime) * time.Minute,
 		Created:               record.Created,
+		DuplicatedFrom:        domain.CompetitionID(record.DuplicatedFrom.Int32),
 	}
 
 	return competition
@@ -103,7 +105,7 @@ func problemToDomain(record database.Problem) domain.Problem {
 			CompetitorID: nil,
 		},
 		CompetitionID:      domain.CompetitionID(record.CompetitionID),
-		Number:             int(record.Number),
+		Label:              record.Label,
 		HoldColorPrimary:   record.HoldColorPrimary,
 		HoldColorSecondary: record.HoldColorSecondary.String,
 		Description:        record.Description.String,

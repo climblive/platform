@@ -1,8 +1,9 @@
 <script lang="ts" module>
+  import { problemLabelSchema } from "@climblive/lib/models";
   import { z } from "@climblive/lib/utils";
 
   export const formSchema = z.object({
-    number: z.coerce.number().min(0),
+    label: problemLabelSchema,
     holdColorPrimary: z.string().regex(/^#([0-9a-fA-F]{3}){1,2}$/),
     holdColorSecondary: z.string().optional(),
     description: z.string().optional(),
@@ -141,14 +142,15 @@
 
 <GenericForm {schema} submit={handleSubmit}>
   <fieldset>
-    <wa-number-input
+    <wa-input
       size="s"
-      {@attach name("number")}
-      label="Number"
+      {@attach name("label")}
+      label="Label"
       required
-      value={data.number}
-      min={0}
-    ></wa-number-input>
+      value={data.label}
+      maxlength={6}
+      hint="Any characters, up to 6 in total."
+    ></wa-input>
     <div class="colors">
       <HoldColorPicker
         name="holdColorPrimary"
@@ -208,8 +210,10 @@
         {@attach name("zone2Enabled")}
         hint="Add a second zone."
         onchange={handleZone2Toggle}
-        {@attach checked(zone2Enabled)}>Enable zone Z2</wa-switch
+        {@attach checked(zone2Enabled)}
       >
+        Enable zone Z2
+      </wa-switch>
     {/if}
     <wa-number-input
       bind:this={pointsZone2Input}
@@ -232,8 +236,10 @@
       {@attach name("zone1Enabled")}
       hint="Add a zone."
       onchange={handleZone1Toggle}
-      {@attach checked(zone1Enabled)}>Enable zone Z1</wa-switch
+      {@attach checked(zone1Enabled)}
     >
+      Enable zone Z1
+    </wa-switch>
     <wa-number-input
       bind:this={pointsZone1Input}
       size="s"
@@ -256,9 +262,9 @@
 
 <wa-dialog bind:this={dialog} label="Inconsistent zone points">
   Points for the second zone are lower than points for the first zone.
-  <wa-button slot="footer" appearance="plain" onclick={handleCancelDialog}
-    >Cancel</wa-button
-  >
+  <wa-button slot="footer" appearance="plain" onclick={handleCancelDialog}>
+    Cancel
+  </wa-button>
   <wa-button slot="footer" variant="warning" onclick={handleConfirmDialog}>
     Save anyway
   </wa-button>

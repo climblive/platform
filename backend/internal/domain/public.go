@@ -114,6 +114,7 @@ type Competition struct {
 	TimeBegin             time.Time     `json:"timeBegin,omitzero"`
 	TimeEnd               time.Time     `json:"timeEnd,omitzero"`
 	Created               time.Time     `json:"created"`
+	DuplicatedFrom        CompetitionID `json:"duplicatedFrom,omitzero"`
 	RegisteredCompetitors int           `json:"registeredCompetitors"`
 }
 
@@ -148,6 +149,12 @@ type CompetitionPatch struct {
 	PointDeduction     Patch[Tenths]        `json:"pointDeduction,omitzero" tstype:"number"`
 	Info               Patch[string]        `json:"info,omitzero" tstype:"string"`
 	GracePeriod        Patch[time.Duration] `json:"gracePeriod,omitzero" tstype:"number"`
+}
+
+type CompetitionDuplicationRequest struct {
+	IncludeProblems   bool          `json:"includeProblems"`
+	IncludeCategories bool          `json:"includeCategories"`
+	NameRetentionTime time.Duration `json:"nameRetentionTime"`
 }
 
 type CompetitionTransferRequest struct {
@@ -196,7 +203,7 @@ type Problem struct {
 	ID                 ProblemID     `json:"id"`
 	Ownership          OwnershipData `json:"-"`
 	CompetitionID      CompetitionID `json:"competitionId"`
-	Number             int           `json:"number"`
+	Label              string        `json:"label"`
 	HoldColorPrimary   string        `json:"holdColorPrimary"`
 	HoldColorSecondary string        `json:"holdColorSecondary,omitzero"`
 	Description        string        `json:"description,omitzero"`
@@ -207,7 +214,7 @@ type Problem struct {
 }
 
 type ProblemTemplate struct {
-	Number             int    `json:"number"`
+	Label              string `json:"label"`
 	HoldColorPrimary   string `json:"holdColorPrimary"`
 	HoldColorSecondary string `json:"holdColorSecondary,omitzero"`
 	Description        string `json:"description,omitzero"`
@@ -218,7 +225,7 @@ type ProblemTemplate struct {
 }
 
 type ProblemPatch struct {
-	Number             Patch[int]    `json:"number,omitzero" tstype:"number"`
+	Label              Patch[string] `json:"label,omitzero" tstype:"string"`
 	HoldColorPrimary   Patch[string] `json:"holdColorPrimary,omitzero" tstype:"string"`
 	HoldColorSecondary Patch[string] `json:"holdColorSecondary,omitzero" tstype:"string"`
 	Description        Patch[string] `json:"description,omitzero" tstype:"string"`
@@ -352,7 +359,7 @@ type AscentDeregisteredEvent struct {
 
 type ProblemAddedEvent struct {
 	ProblemID          ProblemID `json:"problemId"`
-	Number             int       `json:"number"`
+	Label              string    `json:"label"`
 	HoldColorPrimary   string    `json:"holdColorPrimary"`
 	HoldColorSecondary string    `json:"holdColorSecondary,omitzero"`
 	Description        string    `json:"description,omitzero"`
