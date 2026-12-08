@@ -3,6 +3,7 @@
 ## Git Worktrees
 
 - Implement every new task in a new branch and worktree unless explicitly instructed otherwise.
+- Fetch `origin` and base every new task branch on `origin/master`, unless explicitly instructed otherwise.
 - Always create worktrees inside the main repository at `.local/worktrees/<name>`, never in `/tmp` or outside the repository.
 - Use relative Git worktree links (`--relative-paths`) so worktrees remain accessible from both the host and the devcontainer.
 
@@ -66,6 +67,7 @@
 2. Make sure that `golangci-lint run` and `go test ./...` pass.
 3. Make sure that `pnpm check` and `pnpm lint` pass.
 4. Make sure to format front-end code using `pnpm format`.
+5. Always commit and push completed work unless the prompt explicitly instructs otherwise or prohibits it.
 
 For questions about specific subsystems, examine existing tests and implementation files in the relevant package.
 

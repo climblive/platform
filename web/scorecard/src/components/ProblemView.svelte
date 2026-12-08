@@ -1,10 +1,12 @@
 <script lang="ts">
+  import { getProblemPoints } from "@/utils/problemPoints";
   import {
     HoldColorIndicator,
     ProblemDescription,
     Score,
   } from "@climblive/lib/components";
   import type { PointValue, Problem, Tick } from "@climblive/lib/models";
+  import { renderLabel } from "@climblive/lib/utils";
   import TickDialog from "./TickDialog.svelte";
 
   type ScorecardProblem = Problem & {
@@ -28,12 +30,14 @@
     enablePoints,
     enableAttempts,
   }: Props = $props();
+
+  const points = $derived(getProblemPoints(problem, problem.pointValue));
 </script>
 
 <section
   data-ticked={!!tick}
   data-flashed={tick?.attemptsTop === 1}
-  aria-label={`Problem ${problem.number}`}
+  aria-label={`Problem ${problem.label}`}
 >
   <HoldColorIndicator
     primary={problem.holdColorPrimary}
@@ -41,20 +45,20 @@
     --height="1.25rem"
     --width="1.25rem"
   />
-  <span class="number">#{problem.number}</span>
+  <span class="number">{renderLabel(problem.label)}</span>
   <span class="points">
-    {#if enablePoints && problem.pointValue}
+    {#if enablePoints}
       <span class="top">
         <Score
-          value={problem.pointValue.top + "p"}
-          compactThreshold={problem.pointValue.flashBonus > 0 ? 999 : 9_999_999}
+          value={points.top + "p"}
+          compactThreshold={points.flashBonus > 0 ? 999 : 9_999_999}
           animate
         />
-        {#if problem.pointValue.flashBonus > 0}
+        {#if points.flashBonus > 0}
           <span class="flash">
             +
             <Score
-              value={problem.pointValue.flashBonus + "p"}
+              value={points.flashBonus + "p"}
               compactThreshold={999}
               animate
             />
@@ -66,7 +70,7 @@
     {#if problem.description}
       <ProblemDescription
         description={problem.description}
-        number={problem.number}
+        label={problem.label}
       />
     {/if}
   </span>

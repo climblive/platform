@@ -58,15 +58,17 @@
         appearance="plain"
         onclick={() =>
           navigate(`/admin/competitions/${competitionId}#categories`)}
-        >Cancel</wa-button
       >
+        Cancel
+      </wa-button>
       <wa-button
         size="s"
         type="submit"
         loading={createCategory.isPending}
         variant="neutral"
         appearance="accent"
-        >Create
+      >
+        Create
       </wa-button>
     </div>
   </CategoryForm>

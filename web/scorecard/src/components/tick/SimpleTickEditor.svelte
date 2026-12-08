@@ -1,6 +1,7 @@
 <script lang="ts">
   import "@awesome.me/webawesome/dist/components/button-group/button-group.js";
-  import type { PointValue, Problem, Tick } from "@climblive/lib/models";
+  import type { ProblemPoints } from "@/utils/problemPoints";
+  import type { Problem, Tick } from "@climblive/lib/models";
   import { toastUnexpectedError } from "@climblive/lib/utils";
   import type { CreateMutationResult } from "@tanstack/svelte-query";
   import TickButton from "./TickButton.svelte";
@@ -8,7 +9,7 @@
   interface Props {
     problem: Problem;
     tick: Tick | undefined;
-    pointValue?: PointValue;
+    pointValue?: ProblemPoints;
     putTick: CreateMutationResult<
       Tick,
       Error,

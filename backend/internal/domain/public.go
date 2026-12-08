@@ -181,7 +181,7 @@ type Problem struct {
 	ID                 ProblemID     `json:"id"`
 	Ownership          OwnershipData `json:"-"`
 	CompetitionID      CompetitionID `json:"competitionId"`
-	Number             int           `json:"number"`
+	Label              string        `json:"label"`
 	HoldColorPrimary   string        `json:"holdColorPrimary"`
 	HoldColorSecondary string        `json:"holdColorSecondary,omitzero"`
 	Description        string        `json:"description,omitzero"`
@@ -192,7 +192,7 @@ type Problem struct {
 }
 
 type ProblemTemplate struct {
-	Number             int    `json:"number"`
+	Label              string `json:"label"`
 	HoldColorPrimary   string `json:"holdColorPrimary"`
 	HoldColorSecondary string `json:"holdColorSecondary,omitzero"`
 	Description        string `json:"description,omitzero"`
@@ -203,7 +203,7 @@ type ProblemTemplate struct {
 }
 
 type ProblemPatch struct {
-	Number             Patch[int]    `json:"number,omitzero" tstype:"number"`
+	Label              Patch[string] `json:"label,omitzero" tstype:"string"`
 	HoldColorPrimary   Patch[string] `json:"holdColorPrimary,omitzero" tstype:"string"`
 	HoldColorSecondary Patch[string] `json:"holdColorSecondary,omitzero" tstype:"string"`
 	Description        Patch[string] `json:"description,omitzero" tstype:"string"`
@@ -337,7 +337,7 @@ type AscentDeregisteredEvent struct {
 
 type ProblemAddedEvent struct {
 	ProblemID          ProblemID `json:"problemId"`
-	Number             int       `json:"number"`
+	Label              string    `json:"label"`
 	HoldColorPrimary   string    `json:"holdColorPrimary"`
 	HoldColorSecondary string    `json:"holdColorSecondary,omitzero"`
 	Description        string    `json:"description,omitzero"`

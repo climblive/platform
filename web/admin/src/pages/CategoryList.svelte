@@ -119,12 +119,13 @@
     appearance="accent"
     disabled={limitReached}
     onclick={() => navigate(`competitions/${competitionId}/new-category`)}
-    >Create category</wa-button
   >
+    Create category
+  </wa-button>
   {#if limitReached}
-    <wa-tooltip for={createButtonId} placement="top-start"
-      >Limit of {maxCategories} categories per competition reached.</wa-tooltip
-    >
+    <wa-tooltip for={createButtonId} placement="top-start">
+      Limit of {maxCategories} categories per competition reached.
+    </wa-tooltip>
   {/if}
 {/snippet}
 

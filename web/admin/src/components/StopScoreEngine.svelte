@@ -62,9 +62,9 @@
 
 <wa-dialog bind:this={dialog} label="Stop score engine">
   Stopping the score engine may interrupt live scoring.
-  <wa-button slot="footer" appearance="plain" onclick={handleCancel}
-    >Cancel</wa-button
-  >
+  <wa-button slot="footer" appearance="plain" onclick={handleCancel}>
+    Cancel
+  </wa-button>
   <wa-button
     slot="footer"
     variant="danger"

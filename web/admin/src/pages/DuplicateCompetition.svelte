@@ -87,9 +87,9 @@
       {#if open}
         <div class="content">
           <p>
-            You are about to create a copy of the competition <strong
-              >{competitionName}</strong
-            >. Tickets, results and raffles will not be copied.
+            You are about to create a copy of the competition <strong>
+              {competitionName}
+            </strong>. Tickets, results and raffles will not be copied.
           </p>
           <wa-checkbox {@attach name("includeProblems")} checked>
             {#if problemsQuery.data?.length === 1}
@@ -113,8 +113,8 @@
         </div>
       {/if}
       <wa-button slot="footer" appearance="plain" onclick={handleCancel}>
-        Cancel</wa-button
-      >
+        Cancel
+      </wa-button>
       <wa-button
         slot="footer"
         variant="warning"

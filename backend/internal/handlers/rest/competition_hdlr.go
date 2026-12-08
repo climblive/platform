@@ -287,7 +287,7 @@ func (hdlr *competitionHandler) DownloadResults(w http.ResponseWriter, r *http.R
 		})
 
 		slices.SortFunc(problems, func(a, b domain.Problem) int {
-			return a.Number - b.Number
+			return strings.Compare(a.Label, b.Label)
 		})
 
 		for _, category := range categories {
@@ -356,7 +356,13 @@ func (hdlr *competitionHandler) DownloadResults(w http.ResponseWriter, r *http.R
 
 			problemNumbers := make([]string, 0)
 			for _, problem := range problems {
-				problemNumbers = append(problemNumbers, fmt.Sprintf("P%d", problem.Number))
+				label := problem.Label
+
+				if strings.Trim(label, "0123456789") == "" {
+					label = "#" + label
+				}
+
+				problemNumbers = append(problemNumbers, label)
 			}
 
 			err = book.SetSheetRow(sheetName, "D1", &problemNumbers)

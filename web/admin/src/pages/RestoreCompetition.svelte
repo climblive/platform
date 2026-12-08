@@ -47,8 +47,10 @@
       onclick={handleRestore}
       loading={restoreCompetition.isPending}
       appearance="filled-outlined"
-      variant="success">Restore</wa-button
+      variant="success"
     >
+      Restore
+    </wa-button>
   </section>
 {/if}
 
