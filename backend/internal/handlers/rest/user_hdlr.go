@@ -21,8 +21,8 @@ func InstallUserHandler(mux *Mux, userUseCase userUseCase) {
 		userUseCase: userUseCase,
 	}
 
-	mux.HandleFunc("GET /users/self", handler.GetSelf)
-	mux.HandleFunc("GET /organizers/{organizerID}/users", handler.GetUsersByOrganizer)
+	mux.HandleFunc("GET", "/users/self", handler.GetSelf)
+	mux.HandleFunc("GET", "/organizers/{organizerID}/users", handler.GetUsersByOrganizer)
 }
 
 func (hdlr *userHandler) GetSelf(w http.ResponseWriter, r *http.Request) {

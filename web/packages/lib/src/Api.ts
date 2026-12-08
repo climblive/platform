@@ -231,7 +231,7 @@ export class ApiClient {
   };
 
   archiveCompetition = async (competitionId: number) => {
-    const endpoint = `/competitions/${competitionId}/archive`;
+    const endpoint = `/competitions/${competitionId}:archive`;
 
     const result = await this.axiosInstance.post(endpoint, undefined, {
       headers: this.credentialsProvider?.getAuthHeaders(),
@@ -241,7 +241,7 @@ export class ApiClient {
   };
 
   restoreCompetition = async (competitionId: number) => {
-    const endpoint = `/competitions/${competitionId}/restore`;
+    const endpoint = `/competitions/${competitionId}:restore`;
 
     const result = await this.axiosInstance.post(endpoint, undefined, {
       headers: this.credentialsProvider?.getAuthHeaders(),

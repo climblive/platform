@@ -25,12 +25,12 @@ func InstallRaffleHandler(mux *Mux, raffleUseCase raffleUseCase) {
 		raffleUseCase: raffleUseCase,
 	}
 
-	mux.HandleFunc("GET /raffles/{raffleID}", handler.GetRaffle)
-	mux.HandleFunc("GET /competitions/{competitionID}/raffles", handler.GetRaffles)
-	mux.HandleFunc("POST /competitions/{competitionID}/raffles", handler.CreateRaffle)
-	mux.HandleFunc("DELETE /raffles/{raffleID}", handler.DeleteRaffle)
-	mux.HandleFunc("POST /raffles/{raffleID}/winners", handler.DrawRaffleWinner)
-	mux.HandleFunc("GET /raffles/{raffleID}/winners", handler.GetRaffleWinners)
+	mux.HandleFunc("GET", "/raffles/{raffleID}", handler.GetRaffle)
+	mux.HandleFunc("GET", "/competitions/{competitionID}/raffles", handler.GetRaffles)
+	mux.HandleFunc("POST", "/competitions/{competitionID}/raffles", handler.CreateRaffle)
+	mux.HandleFunc("DELETE", "/raffles/{raffleID}", handler.DeleteRaffle)
+	mux.HandleFunc("POST", "/raffles/{raffleID}/winners", handler.DrawRaffleWinner)
+	mux.HandleFunc("GET", "/raffles/{raffleID}/winners", handler.GetRaffleWinners)
 }
 
 func (hdlr *raffleHandler) GetRaffle(w http.ResponseWriter, r *http.Request) {

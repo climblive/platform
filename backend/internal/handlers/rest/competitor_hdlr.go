@@ -28,15 +28,15 @@ func InstallCompetitorHandler(mux *Mux, competitorUseCase competitorUseCase) {
 		competitorUseCase: competitorUseCase,
 	}
 
-	mux.HandleFunc("GET /competitors/{competitorID}", handler.GetCompetitor)
-	mux.HandleFunc("GET /competitors/{competitorID}/points", handler.GetPointValues)
-	mux.HandleFunc("GET /codes/{registrationCode}/competitor", handler.GetCompetitorByCode)
-	mux.HandleFunc("GET /categories/{categoryID}/competitors", handler.GetCompetitorsByCategory)
-	mux.HandleFunc("GET /competitions/{competitionID}/competitors", handler.GetCompetitorsByCompetition)
-	mux.HandleFunc("PATCH /competitors/{competitorID}", handler.PatchCompetitor)
-	mux.HandleFunc("POST /competitors/{competitorID}/scrub", handler.ScrubCompetitor)
-	mux.HandleFunc("DELETE /competitors/{competitorID}", handler.DeleteCompetitor)
-	mux.HandleFunc("POST /competitions/{competitionID}/competitors", handler.CreateCompetitors)
+	mux.HandleFunc("GET", "/competitors/{competitorID}", handler.GetCompetitor)
+	mux.HandleFunc("GET", "/competitors/{competitorID}/points", handler.GetPointValues)
+	mux.HandleFunc("GET", "/codes/{registrationCode}/competitor", handler.GetCompetitorByCode)
+	mux.HandleFunc("GET", "/categories/{categoryID}/competitors", handler.GetCompetitorsByCategory)
+	mux.HandleFunc("GET", "/competitions/{competitionID}/competitors", handler.GetCompetitorsByCompetition)
+	mux.HandleFunc("PATCH", "/competitors/{competitorID}", handler.PatchCompetitor)
+	mux.HandleFunc("POST", "/competitors/{competitorID}/scrub", handler.ScrubCompetitor)
+	mux.HandleFunc("DELETE", "/competitors/{competitorID}", handler.DeleteCompetitor)
+	mux.HandleFunc("POST", "/competitions/{competitionID}/competitors", handler.CreateCompetitors)
 }
 
 func (hdlr *competitorHandler) GetPointValues(w http.ResponseWriter, r *http.Request) {

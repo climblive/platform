@@ -28,14 +28,14 @@ func InstallOrganizerHandler(mux *Mux, organizerUseCase organizerUseCase) {
 		organizerUseCase: organizerUseCase,
 	}
 
-	mux.HandleFunc("POST /organizers", handler.CreateOrganizer)
-	mux.HandleFunc("GET /organizers/{organizerID}", handler.GetOrganizer)
-	mux.HandleFunc("PATCH /organizers/{organizerID}", handler.PatchOrganizer)
-	mux.HandleFunc("GET /organizers/{organizerID}/invites", handler.GetOrganizerInvites)
-	mux.HandleFunc("POST /organizers/{organizerID}/invites", handler.CreateOrganizerInvite)
-	mux.HandleFunc("GET /invites/{inviteID}", handler.GetOrganizerInvite)
-	mux.HandleFunc("DELETE /invites/{inviteID}", handler.DeleteOrganizerInvite)
-	mux.HandleFunc("POST /invites/{inviteID}/accept", handler.AcceptOrganizerInvite)
+	mux.HandleFunc("POST", "/organizers", handler.CreateOrganizer)
+	mux.HandleFunc("GET", "/organizers/{organizerID}", handler.GetOrganizer)
+	mux.HandleFunc("PATCH", "/organizers/{organizerID}", handler.PatchOrganizer)
+	mux.HandleFunc("GET", "/organizers/{organizerID}/invites", handler.GetOrganizerInvites)
+	mux.HandleFunc("POST", "/organizers/{organizerID}/invites", handler.CreateOrganizerInvite)
+	mux.HandleFunc("GET", "/invites/{inviteID}", handler.GetOrganizerInvite)
+	mux.HandleFunc("DELETE", "/invites/{inviteID}", handler.DeleteOrganizerInvite)
+	mux.HandleFunc("POST", "/invites/{inviteID}/accept", handler.AcceptOrganizerInvite)
 }
 
 func (hdlr *organizerHandler) CreateOrganizer(w http.ResponseWriter, r *http.Request) {

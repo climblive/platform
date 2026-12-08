@@ -351,7 +351,7 @@ func setupMux(
 	mux.RegisterMiddleware(rest.CORS)
 	mux.RegisterMiddleware(authorizer.Middleware)
 
-	mux.HandleFunc("OPTIONS /", HandleCORSPreFlight)
+	mux.HandleFunc("OPTIONS", "/*", HandleCORSPreFlight)
 
 	rest.InstallCompetitorHandler(mux, &competitorUseCase)
 	rest.InstallCompetitionHandler(mux, &competitionUseCase, &categoryUseCase, &tickUseCase, &problemUseCase)
