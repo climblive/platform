@@ -3,10 +3,10 @@
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import type WaDialog from "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/input/input.js";
-  import type WaInput from "@awesome.me/webawesome/dist/components/input/input.js";
-  import type { Organizer } from "@climblive/lib/models";
+  import { GenericForm, name } from "@climblive/lib/forms";
+  import { type Organizer, shortTextSchema } from "@climblive/lib/models";
   import { createOrganizerMutation } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastUnexpectedError, z } from "@climblive/lib/utils";
   import type { Snippet } from "svelte";
   import { navigate } from "svelte-routing";
 
@@ -15,7 +15,7 @@
   };
 
   let dialog: WaDialog | undefined = $state();
-  let nameInput: WaInput | undefined = $state();
+  const formSchema = z.object({ name: shortTextSchema(32).min(1) });
 
   const { children }: Props = $props();
 
@@ -33,15 +33,7 @@
     }
   };
 
-  const handleSubmit = (e: SubmitEvent) => {
-    e.preventDefault();
-
-    const name = nameInput?.value?.trim();
-
-    if (!name) {
-      return;
-    }
-
+  const handleSubmit = ({ name }: { name: string }) => {
     createOrganizer.mutate(
       { name },
       {
@@ -59,8 +51,8 @@
   {@render children({ createOrganizer: handleOpen })}
 
   <wa-dialog bind:this={dialog} label="Create new organizer">
-    <form onsubmit={handleSubmit}>
-      <wa-input bind:this={nameInput} label="Organizer name" required
+    <GenericForm schema={formSchema} submit={handleSubmit}>
+      <wa-input {@attach name("name")} label="Organizer name" required
       ></wa-input>
 
       <div class="controls">
@@ -76,7 +68,7 @@
           Create
         </wa-button>
       </div>
-    </form>
+    </GenericForm>
   </wa-dialog>
 </div>
 

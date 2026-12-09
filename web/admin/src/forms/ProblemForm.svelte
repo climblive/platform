@@ -1,12 +1,12 @@
 <script lang="ts" module>
-  import { problemLabelSchema } from "@climblive/lib/models";
+  import { problemLabelSchema, shortTextSchema } from "@climblive/lib/models";
   import { z } from "@climblive/lib/utils";
 
   export const formSchema = z.object({
     label: problemLabelSchema,
     holdColorPrimary: z.string().regex(/^#([0-9a-fA-F]{3}){1,2}$/),
     holdColorSecondary: z.string().optional(),
-    description: z.string().optional(),
+    description: shortTextSchema(1024).optional(),
     zone1Enabled: z.coerce.boolean().default(false),
     zone2Enabled: z.coerce.boolean().default(false),
     pointsZone1: z.coerce
@@ -148,7 +148,6 @@
       label="Label"
       required
       value={data.label}
-      maxlength={6}
       hint="Any characters, up to 6 in total."
     ></wa-input>
     <div class="colors">

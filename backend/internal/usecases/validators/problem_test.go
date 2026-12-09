@@ -1,6 +1,7 @@
 package validators_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/climblive/platform/backend/internal/domain"
@@ -28,6 +29,24 @@ func TestProblemValidator(t *testing.T) {
 	t.Run("ValidData", func(t *testing.T) {
 		err := validator.Validate(validProblem())
 		assert.NoError(t, err)
+	})
+
+	t.Run("DescriptionAtMaximumLength", func(t *testing.T) {
+		problem := validProblem()
+		problem.Description = strings.Repeat("🧗", 1024)
+
+		err := validator.Validate(problem)
+		assert.NoError(t, err)
+	})
+
+	t.Run("DescriptionTooLong", func(t *testing.T) {
+		problem := validProblem()
+		problem.Description = strings.Repeat("🧗", 1025)
+
+		err := validator.Validate(problem)
+
+		assert.ErrorIs(t, err, domain.ErrInvalidData)
+		assert.True(t, validator.IsValidationError(err))
 	})
 
 	t.Run("LabelEmpty", func(t *testing.T) {

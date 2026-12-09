@@ -58,7 +58,7 @@
   };
 
   const handleCreate = () => {
-    if (numberInput) {
+    if (numberInput && numberInput.reportValidity()) {
       const args: CreateCompetitorsArguments = {
         number: Number(numberInput.value),
       };
@@ -100,6 +100,8 @@
       {@attach value(Math.min(100, remainingCodes ?? 0))}
       min="1"
       max={remainingCodes}
+      step={1}
+      required
       label="Number of tickets to create"
     ></wa-number-input>
   </div>

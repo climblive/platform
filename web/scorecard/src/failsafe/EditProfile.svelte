@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { shortTextSchema } from "@climblive/lib/models";
   import {
     getCategoriesQuery,
     getCompetitorQuery,
@@ -65,9 +66,15 @@
     const categoryId = formData.get("categoryId")?.toString().trim();
 
     if (name && categoryId) {
+      const result = shortTextSchema(64).min(1).safeParse(name);
+      if (!result.success) {
+        window.alert(result.error.issues[0].message);
+        return;
+      }
+
       patchCompetitor.mutate(
         {
-          name,
+          name: result.data,
           categoryId: Number(categoryId),
         },
         {

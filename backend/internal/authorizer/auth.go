@@ -6,8 +6,10 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/climblive/platform/backend/internal/domain"
+	"github.com/climblive/platform/backend/internal/utils"
 	"github.com/go-errors/errors"
 )
 
@@ -128,16 +130,22 @@ func (a *Authorizer) authorizeByUsername(ctx context.Context, username string, r
 }
 
 func (a *Authorizer) createUser(ctx context.Context, username string) error {
+	if utf8.RuneCountInString(username) > domain.MaxUsernameLength {
+		return errors.Wrap(domain.ErrInvalidData, 0)
+	}
+
 	tx, err := a.repo.Begin()
 	if err != nil {
 		return errors.Wrap(err, 0)
 	}
 
 	runTransaction := func() error {
+		const suffix = "'s organizer"
+		name := utils.TruncateString(username, domain.MaxOrganizerNameLength-len(suffix)) + suffix
 		organizer, err := a.repo.StoreOrganizer(ctx, tx, domain.Organizer{
 			ID:        0,
 			Ownership: domain.OwnershipData{},
-			Name:      fmt.Sprintf("%s's organizer", username),
+			Name:      name,
 		})
 		if err != nil {
 			return errors.Wrap(err, 0)

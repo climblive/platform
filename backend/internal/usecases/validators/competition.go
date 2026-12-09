@@ -5,6 +5,7 @@ import (
 	"encoding/json/v2"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/climblive/platform/backend/internal/domain"
 	"github.com/go-errors/errors"
@@ -41,6 +42,14 @@ func (v CompetitionValidator) Validate(competition domain.Competition) error {
 	switch {
 	case len(strings.TrimSpace(competition.Name)) < 1:
 		fallthrough
+	case utf8.RuneCountInString(competition.Name) > domain.MaxCompetitionNameLength:
+		fallthrough
+	case utf8.RuneCountInString(competition.Location) > domain.MaxCompetitionLocationLength:
+		fallthrough
+	case len(competition.Description) > domain.MaxTextBytes:
+		fallthrough
+	case len(competition.Info) > domain.MaxTextBytes:
+		fallthrough
 	case len(competition.Country) != 2 || !validCountryCodes[competition.Country]:
 		fallthrough
 	case competition.Finalists < 0 || competition.Finalists > 65536:
@@ -61,6 +70,8 @@ func (v CompetitionValidator) Validate(competition domain.Competition) error {
 		fallthrough
 	case competition.GracePeriod < 0 || competition.GracePeriod > time.Hour:
 		fallthrough
+	case competition.GracePeriod%time.Minute != 0:
+		fallthrough
 	case !isValidNameRetentionTime(competition.NameRetentionTime):
 		return errors.Errorf("%w: %w", domain.ErrInvalidData, errCompetitionConstraintViolation)
 	}
@@ -73,7 +84,7 @@ func (v CompetitionValidator) IsValidationError(err error) bool {
 }
 
 func isValidNameRetentionTime(d time.Duration) bool {
-	if d >= 14*24*time.Hour && d <= 90*24*time.Hour {
+	if d >= domain.MinNameRetentionTime && d <= domain.MaxNameRetentionTime && d%time.Minute == 0 {
 		return true
 	}
 

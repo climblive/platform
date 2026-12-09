@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/climblive/platform/backend/internal/domain"
+	"github.com/climblive/platform/backend/internal/usecases/validators"
 	"github.com/go-errors/errors"
 )
 
@@ -29,9 +30,13 @@ type OrganizerUseCase struct {
 }
 
 func (uc *OrganizerUseCase) CreateOrganizer(ctx context.Context, template domain.OrganizerTemplate) (domain.Organizer, error) {
-	name := strings.TrimSpace(template.Name)
-	if name == "" {
-		return domain.Organizer{}, errors.Wrap(domain.ErrInvalidData, 0)
+	organizer := domain.Organizer{
+		ID:        0,
+		Ownership: domain.OwnershipData{},
+		Name:      strings.TrimSpace(template.Name),
+	}
+	if err := (validators.OrganizerValidator{}).Validate(organizer); err != nil {
+		return domain.Organizer{}, errors.Wrap(err, 0)
 	}
 
 	authentication, err := uc.Authorizer.GetAuthentication(ctx)
@@ -46,12 +51,6 @@ func (uc *OrganizerUseCase) CreateOrganizer(ctx context.Context, template domain
 	user, err := uc.Repo.GetUserByUsername(ctx, nil, authentication.Username)
 	if err != nil {
 		return domain.Organizer{}, errors.Wrap(err, 0)
-	}
-
-	organizer := domain.Organizer{
-		ID:        0,
-		Ownership: domain.OwnershipData{},
-		Name:      name,
 	}
 
 	tx, err := uc.Repo.Begin()
@@ -103,12 +102,10 @@ func (uc *OrganizerUseCase) PatchOrganizer(ctx context.Context, organizerID doma
 	}
 
 	if patch.Name.Present {
-		name := strings.TrimSpace(patch.Name.Value)
-		if name == "" {
-			return domain.Organizer{}, errors.Wrap(domain.ErrInvalidData, 0)
+		organizer.Name = strings.TrimSpace(patch.Name.Value)
+		if err := (validators.OrganizerValidator{}).Validate(organizer); err != nil {
+			return domain.Organizer{}, errors.Wrap(err, 0)
 		}
-
-		organizer.Name = name
 	}
 
 	organizer, err = uc.Repo.StoreOrganizer(ctx, nil, organizer)

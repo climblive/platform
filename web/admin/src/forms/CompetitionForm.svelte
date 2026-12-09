@@ -1,20 +1,25 @@
 <script lang="ts" module>
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
+  import {
+    longTextSchema,
+    nameRetentionTimeSchema,
+    shortTextSchema,
+  } from "@climblive/lib/models";
   import { z } from "@climblive/lib/utils";
 
   export const editFormSchema = z.object({
-    location: z.string().optional(),
+    location: shortTextSchema(1024).optional(),
     country: z.string(),
     seriesId: z.coerce.number().optional(),
-    name: z.string().min(1),
-    description: z.string().optional(),
-    info: z.string().optional(),
-    gracePeriod: z.coerce.number().min(0).max(60),
+    name: shortTextSchema(64).min(1),
+    description: longTextSchema.optional(),
+    info: longTextSchema.optional(),
+    gracePeriod: z.coerce.number().int().min(0).max(60),
   });
 
   export const formSchema = editFormSchema.extend({
-    nameRetentionTime: z.coerce.number(),
+    nameRetentionTime: nameRetentionTimeSchema,
   });
 
   export const nanosecondsInMinute = 60 * 1_000_000_000;
@@ -117,6 +122,7 @@
       required
       min={0}
       max={60}
+      step={1}
       value={Math.floor((data.gracePeriod ?? 0) / nanosecondsInMinute)}
     >
       <span slot="end">minutes</span>
