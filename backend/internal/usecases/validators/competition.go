@@ -42,13 +42,13 @@ func (v CompetitionValidator) Validate(competition domain.Competition) error {
 	switch {
 	case len(strings.TrimSpace(competition.Name)) < 1:
 		fallthrough
-	case utf8.RuneCountInString(competition.Name) > domain.MaxCompetitionNameLength:
+	case utf8.RuneCountInString(competition.Name) > 64:
 		fallthrough
-	case utf8.RuneCountInString(competition.Location) > domain.MaxCompetitionLocationLength:
+	case utf8.RuneCountInString(competition.Location) > 1024:
 		fallthrough
-	case len(competition.Description) > domain.MaxTextBytes:
+	case len(competition.Description) > 65_535:
 		fallthrough
-	case len(competition.Info) > domain.MaxTextBytes:
+	case len(competition.Info) > 65_535:
 		fallthrough
 	case len(competition.Country) != 2 || !validCountryCodes[competition.Country]:
 		fallthrough
@@ -84,7 +84,7 @@ func (v CompetitionValidator) IsValidationError(err error) bool {
 }
 
 func isValidNameRetentionTime(d time.Duration) bool {
-	if d >= domain.MinNameRetentionTime && d <= domain.MaxNameRetentionTime && d%time.Minute == 0 {
+	if d >= 14*24*time.Hour && d <= 90*24*time.Hour && d%time.Minute == 0 {
 		return true
 	}
 

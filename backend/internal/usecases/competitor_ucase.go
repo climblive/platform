@@ -198,9 +198,6 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 		if competitor.Entered.IsZero() {
 			competitor.Entered = time.Now()
 			competitor.ScrubBefore = category.TimeEnd.Add(competition.NameRetentionTime)
-			if competitor.ScrubBefore.IsZero() {
-				return mty, errors.Wrap(domain.ErrInvalidData, 0)
-			}
 		}
 	}
 
@@ -338,8 +335,8 @@ func (uc *CompetitorUseCase) DeleteCompetitor(ctx context.Context, competitorID 
 const registrationCodeLength = 8
 
 func (uc *CompetitorUseCase) CreateCompetitors(ctx context.Context, competitionID domain.CompetitionID, number int) ([]domain.Competitor, error) {
-	if err := (validators.CompetitorCountValidator{}).Validate(number); err != nil {
-		return nil, errors.Wrap(err, 0)
+	if number < 1 || number > 500 {
+		return nil, errors.Wrap(domain.ErrInvalidData, 0)
 	}
 
 	competition, err := uc.Repo.GetCompetition(ctx, nil, competitionID)
@@ -356,7 +353,7 @@ func (uc *CompetitorUseCase) CreateCompetitors(ctx context.Context, competitionI
 		return nil, errors.Wrap(err, 0)
 	}
 
-	if number > domain.MaxCompetitorsPerCompetition-numberOfCompetitors {
+	if number > 500-numberOfCompetitors {
 		return nil, errors.New(domain.ErrLimitExceeded)
 	}
 

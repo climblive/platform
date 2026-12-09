@@ -1,18 +1,14 @@
 <script lang="ts" module>
-  import {
-    categoryTimestampSchema,
-    shortTextSchema,
-  } from "@climblive/lib/models";
   import { z } from "@climblive/lib/utils";
 
   const oneMonth = 31 * 24 * 60 * 60 * 1_000;
 
   export const formSchema = z
     .object({
-      name: shortTextSchema(45).min(1),
-      description: shortTextSchema(255).optional(),
-      timeBegin: categoryTimestampSchema,
-      timeEnd: categoryTimestampSchema,
+      name: z.string().trim().min(1).max(45),
+      description: z.string().trim().max(255).optional(),
+      timeBegin: z.coerce.date(),
+      timeEnd: z.coerce.date(),
     })
     .check((ctx) => {
       const data = ctx.value;

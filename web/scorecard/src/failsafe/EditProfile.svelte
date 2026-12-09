@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { shortTextSchema } from "@climblive/lib/models";
   import {
     getCategoriesQuery,
     getCompetitorQuery,
@@ -7,7 +6,7 @@
     patchCompetitorMutation,
     scrubCompetitorMutation,
   } from "@climblive/lib/queries";
-  import { maskScrubbedName, SyncedTime } from "@climblive/lib/utils";
+  import { maskScrubbedName, SyncedTime, z } from "@climblive/lib/utils";
   import { add, formatDistance, isBefore } from "date-fns";
   import { onMount } from "svelte";
 
@@ -66,7 +65,7 @@
     const categoryId = formData.get("categoryId")?.toString().trim();
 
     if (name && categoryId) {
-      const result = shortTextSchema(64).min(1).safeParse(name);
+      const result = z.string().trim().min(1).max(64).safeParse(name);
       if (!result.success) {
         window.alert(result.error.issues[0].message);
         return;

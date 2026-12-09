@@ -17,7 +17,7 @@ func (v OrganizerValidator) Validate(organizer domain.Organizer) error {
 	switch {
 	case len(strings.TrimSpace(organizer.Name)) < 1:
 		fallthrough
-	case utf8.RuneCountInString(organizer.Name) > domain.MaxOrganizerNameLength:
+	case utf8.RuneCountInString(organizer.Name) > 32:
 		return errors.Errorf("%w: %w", domain.ErrInvalidData, errOrganizerConstraintViolation)
 	}
 

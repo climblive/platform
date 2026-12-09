@@ -130,7 +130,7 @@ func (a *Authorizer) authorizeByUsername(ctx context.Context, username string, r
 }
 
 func (a *Authorizer) createUser(ctx context.Context, username string) error {
-	if utf8.RuneCountInString(username) > domain.MaxUsernameLength {
+	if utf8.RuneCountInString(username) > 64 {
 		return errors.Wrap(domain.ErrInvalidData, 0)
 	}
 
@@ -141,7 +141,7 @@ func (a *Authorizer) createUser(ctx context.Context, username string) error {
 
 	runTransaction := func() error {
 		const suffix = "'s organizer"
-		name := utils.TruncateString(username, domain.MaxOrganizerNameLength-len(suffix)) + suffix
+		name := utils.TruncateString(username, 32-len(suffix)) + suffix
 		organizer, err := a.repo.StoreOrganizer(ctx, tx, domain.Organizer{
 			ID:        0,
 			Ownership: domain.OwnershipData{},

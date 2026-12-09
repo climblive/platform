@@ -3,7 +3,6 @@
   import "@awesome.me/webawesome/dist/components/button-group/button-group.js";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import { name } from "@climblive/lib/forms";
-  import { maxTextBytes } from "@climblive/lib/models";
   import { type ChainedCommands, Editor } from "@tiptap/core";
   import { StarterKit } from "@tiptap/starter-kit";
   import { onDestroy, onMount } from "svelte";
@@ -16,10 +15,6 @@
 
   let infoElement: HTMLElement | undefined = $state();
   let hiddenElement: HTMLInputElement | undefined = $state();
-  let currentInfo = $derived(info ?? "");
-  const tooLong = $derived(
-    new TextEncoder().encode(currentInfo).length > maxTextBytes,
-  );
   let editorState = $state<{ editor: Editor | null }>({ editor: null });
 
   const id = $props.id();
@@ -36,10 +31,8 @@
         },
       },
       onUpdate: ({ editor }) => {
-        currentInfo = editor.getHTML();
         if (hiddenElement) {
-          hiddenElement.value = currentInfo;
-          hiddenElement.dispatchEvent(new Event("input", { bubbles: true }));
+          hiddenElement.value = editor.getHTML();
         }
       },
       onTransaction: ({ editor }) => {
@@ -82,7 +75,7 @@
     type="hidden"
     {@attach name("info")}
     bind:this={hiddenElement}
-    value={currentInfo}
+    value={info}
   />
   {#if editorState.editor}
     <wa-button-group>
@@ -144,11 +137,6 @@
   {/if}
 
   <div bind:this={infoElement} class="info"></div>
-  {#if tooLong}
-    <small role="alert">
-      General info must not exceed {maxTextBytes} UTF-8 bytes.
-    </small>
-  {/if}
 </div>
 
 <style>

@@ -103,9 +103,10 @@ func (uc *OrganizerUseCase) PatchOrganizer(ctx context.Context, organizerID doma
 
 	if patch.Name.Present {
 		organizer.Name = strings.TrimSpace(patch.Name.Value)
-		if err := (validators.OrganizerValidator{}).Validate(organizer); err != nil {
-			return domain.Organizer{}, errors.Wrap(err, 0)
-		}
+	}
+
+	if err := (validators.OrganizerValidator{}).Validate(organizer); err != nil {
+		return domain.Organizer{}, errors.Wrap(err, 0)
 	}
 
 	organizer, err = uc.Repo.StoreOrganizer(ctx, nil, organizer)

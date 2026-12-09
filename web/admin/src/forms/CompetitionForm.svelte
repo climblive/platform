@@ -1,25 +1,26 @@
 <script lang="ts" module>
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
-  import {
-    longTextSchema,
-    nameRetentionTimeSchema,
-    shortTextSchema,
-  } from "@climblive/lib/models";
   import { z } from "@climblive/lib/utils";
 
   export const editFormSchema = z.object({
-    location: shortTextSchema(1024).optional(),
+    location: z.string().trim().max(1024).optional(),
     country: z.string(),
     seriesId: z.coerce.number().optional(),
-    name: shortTextSchema(64).min(1),
-    description: longTextSchema.optional(),
-    info: longTextSchema.optional(),
+    name: z.string().trim().min(1).max(64),
+    description: z
+      .string()
+      .trim()
+      .refine((value) => new TextEncoder().encode(value).length <= 65_535, {
+        message: "Description is too long",
+      })
+      .optional(),
+    info: z.string().optional(),
     gracePeriod: z.coerce.number().int().min(0).max(60),
   });
 
   export const formSchema = editFormSchema.extend({
-    nameRetentionTime: nameRetentionTimeSchema,
+    nameRetentionTime: z.coerce.number(),
   });
 
   export const nanosecondsInMinute = 60 * 1_000_000_000;

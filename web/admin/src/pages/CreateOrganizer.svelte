@@ -4,7 +4,7 @@
   import type WaDialog from "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/input/input.js";
   import { GenericForm, name } from "@climblive/lib/forms";
-  import { type Organizer, shortTextSchema } from "@climblive/lib/models";
+  import type { Organizer } from "@climblive/lib/models";
   import { createOrganizerMutation } from "@climblive/lib/queries";
   import { toastUnexpectedError, z } from "@climblive/lib/utils";
   import type { Snippet } from "svelte";
@@ -15,7 +15,7 @@
   };
 
   let dialog: WaDialog | undefined = $state();
-  const formSchema = z.object({ name: shortTextSchema(32).min(1) });
+  const formSchema = z.object({ name: z.string().trim().min(1).max(32) });
 
   const { children }: Props = $props();
 

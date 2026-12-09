@@ -5,10 +5,7 @@
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { GenericForm, name } from "@climblive/lib/forms";
-  import {
-    type CompetitionDuplicationRequest,
-    nameRetentionTimeSchema,
-  } from "@climblive/lib/models";
+  import type { CompetitionDuplicationRequest } from "@climblive/lib/models";
   import {
     duplicateCompetitionMutation,
     getCategoriesQuery,
@@ -34,7 +31,7 @@
   const formSchema = z.object({
     includeProblems: z.coerce.boolean().default(false),
     includeCategories: z.coerce.boolean().default(false),
-    nameRetentionTime: nameRetentionTimeSchema,
+    nameRetentionTime: z.coerce.number(),
   });
 
   const duplicateCompetition = $derived(

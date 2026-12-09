@@ -366,7 +366,7 @@ func (uc *CompetitionUseCase) DuplicateCompetition(ctx context.Context, competit
 	duplicatedCompetition := competition
 	duplicatedCompetition.ID = 0
 	const suffix = " (Copy)"
-	duplicatedCompetition.Name = utils.TruncateString(competition.Name, domain.MaxCompetitionNameLength-len(suffix)) + suffix
+	duplicatedCompetition.Name = utils.TruncateString(competition.Name, 64-len(suffix)) + suffix
 	duplicatedCompetition.Created = time.Now()
 	duplicatedCompetition.DuplicatedFrom = competitionID
 	duplicatedCompetition.NameRetentionTime = request.NameRetentionTime

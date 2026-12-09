@@ -18,13 +18,13 @@ func (v CategoryValidator) Validate(category domain.Category) error {
 	switch {
 	case len(strings.TrimSpace(category.Name)) < 1:
 		fallthrough
-	case utf8.RuneCountInString(category.Name) > domain.MaxCategoryNameLength:
+	case utf8.RuneCountInString(category.Name) > 45:
 		fallthrough
-	case utf8.RuneCountInString(category.Description) > domain.MaxCategoryDescriptionLength:
+	case utf8.RuneCountInString(category.Description) > 255:
 		fallthrough
-	case category.TimeBegin.Before(time.Unix(domain.MinTimestampUnix, 0)):
+	case category.TimeBegin.Before(time.Unix(1, 0)):
 		fallthrough
-	case category.TimeEnd.Add(domain.MaxNameRetentionTime).After(time.Unix(domain.MaxTimestampUnix, 0)):
+	case category.TimeEnd.Add(90 * 24 * time.Hour).After(time.Unix(2_147_483_647, 0)):
 		fallthrough
 	case !category.TimeEnd.After(category.TimeBegin):
 		fallthrough

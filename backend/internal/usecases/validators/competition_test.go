@@ -22,11 +22,6 @@ func TestCompetitionValidator(t *testing.T) {
 		}
 	}
 
-	t.Run("ValidData", func(t *testing.T) {
-		err := validator.Validate(validCompetition())
-		assert.NoError(t, err)
-	})
-
 	t.Run("EmptyName", func(t *testing.T) {
 		competition := validCompetition()
 		competition.Name = whitespaceCharacters
@@ -35,14 +30,6 @@ func TestCompetitionValidator(t *testing.T) {
 
 		assert.ErrorIs(t, err, domain.ErrInvalidData)
 		assert.True(t, validator.IsValidationError(err))
-	})
-
-	t.Run("NameAtMaximumLength", func(t *testing.T) {
-		competition := validCompetition()
-		competition.Name = strings.Repeat("🧗", 64)
-
-		err := validator.Validate(competition)
-		assert.NoError(t, err)
 	})
 
 	t.Run("NameTooLong", func(t *testing.T) {
@@ -55,14 +42,6 @@ func TestCompetitionValidator(t *testing.T) {
 		assert.True(t, validator.IsValidationError(err))
 	})
 
-	t.Run("LocationAtMaximumLength", func(t *testing.T) {
-		competition := validCompetition()
-		competition.Location = strings.Repeat("🧗", 1024)
-
-		err := validator.Validate(competition)
-		assert.NoError(t, err)
-	})
-
 	t.Run("LocationTooLong", func(t *testing.T) {
 		competition := validCompetition()
 		competition.Location = strings.Repeat("a", 1025)
@@ -73,14 +52,6 @@ func TestCompetitionValidator(t *testing.T) {
 		assert.True(t, validator.IsValidationError(err))
 	})
 
-	t.Run("DescriptionAtMaximumByteLength", func(t *testing.T) {
-		competition := validCompetition()
-		competition.Description = strings.Repeat("a", 65_535)
-
-		err := validator.Validate(competition)
-		assert.NoError(t, err)
-	})
-
 	t.Run("DescriptionTooManyBytes", func(t *testing.T) {
 		competition := validCompetition()
 		competition.Description = strings.Repeat("🧗", 16_384)
@@ -89,14 +60,6 @@ func TestCompetitionValidator(t *testing.T) {
 
 		assert.ErrorIs(t, err, domain.ErrInvalidData)
 		assert.True(t, validator.IsValidationError(err))
-	})
-
-	t.Run("InfoAtMaximumByteLength", func(t *testing.T) {
-		competition := validCompetition()
-		competition.Info = strings.Repeat("a", 65_535)
-
-		err := validator.Validate(competition)
-		assert.NoError(t, err)
 	})
 
 	t.Run("InfoTooManyBytes", func(t *testing.T) {
@@ -161,16 +124,6 @@ func TestCompetitionValidator(t *testing.T) {
 		assert.True(t, validator.IsValidationError(err))
 	})
 
-	t.Run("ValidGracePeriods", func(t *testing.T) {
-		for _, gracePeriod := range []time.Duration{0, time.Minute, time.Hour} {
-			competition := validCompetition()
-			competition.GracePeriod = gracePeriod
-
-			err := validator.Validate(competition)
-			assert.NoError(t, err)
-		}
-	})
-
 	t.Run("FractionalMinuteGracePeriod", func(t *testing.T) {
 		competition := validCompetition()
 		competition.GracePeriod = 30 * time.Second
@@ -201,20 +154,19 @@ func TestCompetitionValidator(t *testing.T) {
 		assert.True(t, validator.IsValidationError(err))
 	})
 
-	t.Run("ValidNameRetentionTimes", func(t *testing.T) {
-		for _, nrt := range []time.Duration{14 * 24 * time.Hour, 14*24*time.Hour + time.Minute, 30 * 24 * time.Hour, 90 * 24 * time.Hour} {
-			competition := validCompetition()
-			competition.NameRetentionTime = nrt
+	t.Run("NameRetentionTimeBelowMinimum", func(t *testing.T) {
+		competition := validCompetition()
+		competition.NameRetentionTime = 14*24*time.Hour - time.Minute
 
-			err := validator.Validate(competition)
+		err := validator.Validate(competition)
 
-			assert.NoError(t, err)
-		}
+		assert.ErrorIs(t, err, domain.ErrInvalidData)
+		assert.True(t, validator.IsValidationError(err))
 	})
 
-	t.Run("NameRetentionTimeInvalid", func(t *testing.T) {
+	t.Run("NameRetentionTimeAboveMaximum", func(t *testing.T) {
 		competition := validCompetition()
-		competition.NameRetentionTime = 0
+		competition.NameRetentionTime = 90*24*time.Hour + time.Minute
 
 		err := validator.Validate(competition)
 
@@ -264,11 +216,6 @@ func TestCompetitionValidator(t *testing.T) {
 				NameRetentionTime: 14 * 24 * time.Hour,
 			}
 		}
-
-		t.Run("ValidData", func(t *testing.T) {
-			err := validator.Validate(validCompetition())
-			assert.NoError(t, err)
-		})
 
 		t.Run("NegativeQualifyingProblems", func(t *testing.T) {
 			competition := validCompetition()

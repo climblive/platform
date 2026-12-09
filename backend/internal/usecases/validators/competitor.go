@@ -15,11 +15,11 @@ type CompetitorValidator struct {
 
 func (v CompetitorValidator) Validate(competitor domain.Competitor) error {
 	switch {
-	case utf8.RuneCountInString(competitor.Name) > domain.MaxCompetitorNameLength:
+	case utf8.RuneCountInString(competitor.Name) > 64:
 		fallthrough
-	case !competitor.ScrubBefore.IsZero() && competitor.ScrubBefore.Before(time.Unix(domain.MinTimestampUnix, 0)):
+	case !competitor.ScrubBefore.IsZero() && competitor.ScrubBefore.Before(time.Unix(1, 0)):
 		fallthrough
-	case competitor.ScrubBefore.After(time.Unix(domain.MaxTimestampUnix, 0)):
+	case competitor.ScrubBefore.After(time.Unix(2_147_483_647, 0)):
 		return errors.Errorf("%w: %w", domain.ErrInvalidData, errCompetitorConstraintViolation)
 	}
 
