@@ -27,8 +27,8 @@ func InstallScoreEngineHandler(mux *Mux, scoreEngineUseCase scoreEngineUseCase) 
 
 	mux.HandleFunc("GET", "/score-engines", handler.ListScoreEngines)
 	mux.HandleFunc("GET", "/competitions/{competitionID}/score-engines", handler.ListScoreEnginesByCompetition)
-	mux.HandleFunc("DELETE", "/score-engines/{instanceID}", handler.StopScoreEngine)
-	mux.HandleFunc("POST", "/competitions/{competitionID}/score-engines", handler.StartScoreEngine)
+	mux.HandleFunc("POST", "/score-engines/{instanceID}:stop", handler.StopScoreEngine)
+	mux.HandleFunc("POST", "/competitions/{competitionID}:start-score-engine", handler.StartScoreEngine)
 }
 
 func (hdlr *scoreEngineHandler) ListScoreEngines(w http.ResponseWriter, r *http.Request) {
