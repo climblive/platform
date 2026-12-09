@@ -14,6 +14,8 @@ type competitorUseCase interface {
 	GetCompetitorsByCategory(ctx context.Context, categoryID domain.CategoryID) ([]domain.Competitor, error)
 	GetCompetitorsByCompetition(ctx context.Context, competitionID domain.CompetitionID) ([]domain.Competitor, error)
 	PatchCompetitor(ctx context.Context, competitorID domain.CompetitorID, patch domain.CompetitorPatch) (domain.Competitor, error)
+	DisqualifyCompetitor(ctx context.Context, competitorID domain.CompetitorID) (domain.Competitor, error)
+	RequalifyCompetitor(ctx context.Context, competitorID domain.CompetitorID) (domain.Competitor, error)
 	ScrubCompetitor(ctx context.Context, competitorID domain.CompetitorID) (domain.Competitor, error)
 	DeleteCompetitor(ctx context.Context, competitorID domain.CompetitorID) error
 	CreateCompetitors(ctx context.Context, competitionID domain.CompetitionID, number int) ([]domain.Competitor, error)
@@ -34,6 +36,8 @@ func InstallCompetitorHandler(mux *Mux, competitorUseCase competitorUseCase) {
 	mux.HandleFunc("GET", "/categories/{categoryID}/competitors", handler.GetCompetitorsByCategory)
 	mux.HandleFunc("GET", "/competitions/{competitionID}/competitors", handler.GetCompetitorsByCompetition)
 	mux.HandleFunc("PATCH", "/competitors/{competitorID}", handler.PatchCompetitor)
+	mux.HandleFunc("POST", "/competitors/{competitorID}:disqualify", handler.DisqualifyCompetitor)
+	mux.HandleFunc("POST", "/competitors/{competitorID}:requalify", handler.RequalifyCompetitor)
 	mux.HandleFunc("POST", "/competitors/{competitorID}/scrub", handler.ScrubCompetitor)
 	mux.HandleFunc("DELETE", "/competitors/{competitorID}", handler.DeleteCompetitor)
 	mux.HandleFunc("POST", "/competitions/{competitionID}/competitors", handler.CreateCompetitors)
@@ -134,6 +138,38 @@ func (hdlr *competitorHandler) PatchCompetitor(w http.ResponseWriter, r *http.Re
 	}
 
 	writeResponse(w, http.StatusOK, updatedCompetitor)
+}
+
+func (hdlr *competitorHandler) DisqualifyCompetitor(w http.ResponseWriter, r *http.Request) {
+	competitorID, err := parseResourceID[domain.CompetitorID](r.PathValue("competitorID"))
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	competitor, err := hdlr.competitorUseCase.DisqualifyCompetitor(r.Context(), competitorID)
+	if err != nil {
+		handleError(w, err)
+		return
+	}
+
+	writeResponse(w, http.StatusOK, competitor)
+}
+
+func (hdlr *competitorHandler) RequalifyCompetitor(w http.ResponseWriter, r *http.Request) {
+	competitorID, err := parseResourceID[domain.CompetitorID](r.PathValue("competitorID"))
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	competitor, err := hdlr.competitorUseCase.RequalifyCompetitor(r.Context(), competitorID)
+	if err != nil {
+		handleError(w, err)
+		return
+	}
+
+	writeResponse(w, http.StatusOK, competitor)
 }
 
 func (hdlr *competitorHandler) DeleteCompetitor(w http.ResponseWriter, r *http.Request) {

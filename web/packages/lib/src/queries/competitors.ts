@@ -36,6 +36,27 @@ export const getPointValuesByCompetitorQuery = (competitorId: number) =>
     refetchOnWindowFocus: "always",
   }));
 
+const updateCompetitorInQueryCache = (
+  queryClient: QueryClient,
+  competitorId: number,
+  updatedCompetitor: Competitor,
+) => {
+  const queryKey: QueryKey = ["competitor", { id: competitorId }];
+  queryClient.setQueryData<Competitor>(queryKey, (competitor) => {
+    const currentResult = competitor?.result;
+
+    if (
+      currentResult &&
+      (!updatedCompetitor.result ||
+        currentResult.timestamp > updatedCompetitor.result.timestamp)
+    ) {
+      return { ...updatedCompetitor, result: currentResult };
+    }
+
+    return updatedCompetitor;
+  });
+};
+
 export const patchCompetitorMutation = (competitorId: number) => {
   const client = useQueryClient();
 
@@ -43,20 +64,31 @@ export const patchCompetitorMutation = (competitorId: number) => {
     mutationFn: async (patch: CompetitorPatch) =>
       ApiClient.getInstance().patchCompetitor(competitorId, patch),
     onSuccess: (updatedCompetitor) => {
-      const queryKey: QueryKey = ["competitor", { id: competitorId }];
-      client.setQueryData<Competitor>(queryKey, (competitor) => {
-        const currentResult = competitor?.result;
+      updateCompetitorInQueryCache(client, competitorId, updatedCompetitor);
+    },
+  }));
+};
 
-        if (
-          currentResult &&
-          (!updatedCompetitor.result ||
-            currentResult.timestamp > updatedCompetitor.result.timestamp)
-        ) {
-          return { ...updatedCompetitor, result: currentResult };
-        }
+export const disqualifyCompetitorMutation = (competitorId: number) => {
+  const client = useQueryClient();
 
-        return updatedCompetitor;
-      });
+  return createMutation(() => ({
+    mutationFn: async () =>
+      ApiClient.getInstance().disqualifyCompetitor(competitorId),
+    onSuccess: (updatedCompetitor) => {
+      updateCompetitorInQueryCache(client, competitorId, updatedCompetitor);
+    },
+  }));
+};
+
+export const requalifyCompetitorMutation = (competitorId: number) => {
+  const client = useQueryClient();
+
+  return createMutation(() => ({
+    mutationFn: async () =>
+      ApiClient.getInstance().requalifyCompetitor(competitorId),
+    onSuccess: (updatedCompetitor) => {
+      updateCompetitorInQueryCache(client, competitorId, updatedCompetitor);
     },
   }));
 };

@@ -35,11 +35,13 @@
     type Tick,
   } from "@climblive/lib/models";
   import {
+    disqualifyCompetitorMutation,
     getCategoriesQuery,
     getCompetitorQuery,
     getCompetitionQuery,
     patchCompetitorMutation,
     removeTickFromQueryCache,
+    requalifyCompetitorMutation,
     scrubCompetitorMutation,
     updateCompetitorPublicInfoInQueryCache,
     updateCompetitorResultInQueryCache,
@@ -67,15 +69,22 @@
   const competitorQuery = $derived(getCompetitorQuery(competitorId));
   const changeCategory = $derived(patchCompetitorMutation(competitorId));
   const withdrawFromFinals = $derived(patchCompetitorMutation(competitorId));
-  const changeDisqualification = $derived(
-    patchCompetitorMutation(competitorId),
+  const disqualifyCompetitor = $derived(
+    disqualifyCompetitorMutation(competitorId),
+  );
+  const requalifyCompetitor = $derived(
+    requalifyCompetitorMutation(competitorId),
+  );
+  const qualificationPending = $derived(
+    disqualifyCompetitor.isPending || requalifyCompetitor.isPending,
   );
   const scrubCompetitor = $derived(scrubCompetitorMutation(competitorId));
   const settingsSaved = $derived(
     [
       changeCategory.isSuccess,
       withdrawFromFinals.isSuccess,
-      changeDisqualification.isSuccess,
+      disqualifyCompetitor.isSuccess,
+      requalifyCompetitor.isSuccess,
     ].some(Boolean),
   );
   const competitor = $derived(competitorQuery.data);
@@ -216,7 +225,8 @@
     settingsPending = true;
     changeCategory.reset();
     withdrawFromFinals.reset();
-    changeDisqualification.reset();
+    disqualifyCompetitor.reset();
+    requalifyCompetitor.reset();
 
     try {
       await change();
@@ -240,14 +250,10 @@
   };
 
   const handleDisqualify = () =>
-    runSettingsChange(() =>
-      changeDisqualification.mutateAsync({ disqualified: true }),
-    );
+    runSettingsChange(() => disqualifyCompetitor.mutateAsync(undefined));
 
   const handleRequalify = () =>
-    runSettingsChange(() =>
-      changeDisqualification.mutateAsync({ disqualified: false }),
-    );
+    runSettingsChange(() => requalifyCompetitor.mutateAsync(undefined));
 
   const handleScrub = () => {
     if (!competitor?.name) {
@@ -473,7 +479,7 @@
         {#if competitor.disqualified}
           <wa-button
             onclick={handleRequalify}
-            loading={changeDisqualification.isPending}
+            loading={qualificationPending}
             disabled={settingsPending}
             appearance="outlined"
           >
@@ -485,7 +491,7 @@
             size="s"
             variant="danger"
             onclick={handleDisqualify}
-            loading={changeDisqualification.isPending}
+            loading={qualificationPending}
             disabled={settingsPending}
           >
             Disqualify competitor<wa-icon slot="start" name="user-slash"

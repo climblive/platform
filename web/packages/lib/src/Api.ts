@@ -153,6 +153,26 @@ export class ApiClient {
     return competitorSchema.parse(result.data);
   };
 
+  disqualifyCompetitor = async (id: number) => {
+    const endpoint = `/competitors/${id}:disqualify`;
+
+    const result = await this.axiosInstance.post(endpoint, undefined, {
+      headers: this.credentialsProvider?.getAuthHeaders(),
+    });
+
+    return competitorSchema.parse(result.data);
+  };
+
+  requalifyCompetitor = async (id: number) => {
+    const endpoint = `/competitors/${id}:requalify`;
+
+    const result = await this.axiosInstance.post(endpoint, undefined, {
+      headers: this.credentialsProvider?.getAuthHeaders(),
+    });
+
+    return competitorSchema.parse(result.data);
+  };
+
   scrubCompetitor = async (id: number) => {
     const endpoint = `/competitors/${id}/scrub`;
 

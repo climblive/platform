@@ -68,7 +68,6 @@ type CompetitorPatch struct {
 	CategoryID          Patch[CategoryID] `json:"categoryId,omitzero" tstype:"CategoryID"`
 	Name                Patch[string]     `json:"name,omitzero" tstype:"string"`
 	WithdrawnFromFinals Patch[bool]       `json:"withdrawnFromFinals,omitzero" tstype:"boolean"`
-	Disqualified        Patch[bool]       `json:"disqualified,omitzero" tstype:"boolean"`
 }
 
 type Competition struct {

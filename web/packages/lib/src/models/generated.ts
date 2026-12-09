@@ -83,7 +83,6 @@ export interface CompetitorPatch {
   categoryId?: CategoryID;
   name?: string;
   withdrawnFromFinals?: boolean;
-  disqualified?: boolean;
 }
 export interface Competition {
   id: CompetitionID;

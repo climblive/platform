@@ -230,28 +230,9 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 		competitor.WithdrawnFromFinals = patch.WithdrawnFromFinals.Value
 	}
 
-	if patch.Disqualified.Present && competitor.Disqualified != patch.Disqualified.Value {
-		if !role.OneOf(domain.AdminRole, domain.OrganizerRole) {
-			return mty, errors.Wrap(domain.ErrInsufficientRole, 0)
-		}
-
-		if patch.Disqualified.Value {
-			events = append(events, domain.CompetitorDisqualifiedEvent{
-				CompetitorID: competitorID,
-			})
-		} else {
-			events = append(events, domain.CompetitorRequalifiedEvent{
-				CompetitorID: competitorID,
-			})
-		}
-
-		competitor.Disqualified = patch.Disqualified.Value
-	}
-
 	publicInfoEvent.CategoryID = competitor.CategoryID
 	publicInfoEvent.Name = competitor.Name
 	publicInfoEvent.WithdrawnFromFinals = competitor.WithdrawnFromFinals
-	publicInfoEvent.Disqualified = competitor.Disqualified
 
 	if publicInfoEvent != publicInfoEventBaseline {
 		events = append(events, publicInfoEvent)
@@ -264,6 +245,94 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 	for _, event := range events {
 		uc.EventBroker.Dispatch(competition.ID, event)
 	}
+
+	return withResult(competitor, uc.ResultKeeper), nil
+}
+
+func (uc *CompetitorUseCase) DisqualifyCompetitor(ctx context.Context, competitorID domain.CompetitorID) (domain.Competitor, error) {
+	competitor, err := uc.Repo.GetCompetitor(ctx, nil, competitorID)
+	if err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+
+	role, err := uc.Authorizer.HasOwnership(ctx, competitor.Ownership)
+	if err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+
+	if !role.OneOf(domain.AdminRole, domain.OrganizerRole) {
+		return domain.Competitor{}, errors.Wrap(domain.ErrInsufficientRole, 0)
+	}
+
+	if competitor.CategoryID == 0 {
+		return domain.Competitor{}, errors.Wrap(domain.ErrNotRegistered, 0)
+	}
+
+	if competitor.Disqualified {
+		return withResult(competitor, uc.ResultKeeper), nil
+	}
+
+	competitor.Disqualified = true
+	competitor, err = uc.Repo.StoreCompetitor(ctx, nil, competitor)
+	if err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+
+	uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorDisqualifiedEvent{
+		CompetitorID: competitorID,
+	})
+	uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorPublicInfoUpdatedEvent{
+		CompetitorID:        competitor.ID,
+		CategoryID:          competitor.CategoryID,
+		Name:                competitor.Name,
+		WithdrawnFromFinals: competitor.WithdrawnFromFinals,
+		Disqualified:        competitor.Disqualified,
+		ScrubbedAt:          competitor.ScrubbedAt,
+	})
+
+	return withResult(competitor, uc.ResultKeeper), nil
+}
+
+func (uc *CompetitorUseCase) RequalifyCompetitor(ctx context.Context, competitorID domain.CompetitorID) (domain.Competitor, error) {
+	competitor, err := uc.Repo.GetCompetitor(ctx, nil, competitorID)
+	if err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+
+	role, err := uc.Authorizer.HasOwnership(ctx, competitor.Ownership)
+	if err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+
+	if !role.OneOf(domain.AdminRole, domain.OrganizerRole) {
+		return domain.Competitor{}, errors.Wrap(domain.ErrInsufficientRole, 0)
+	}
+
+	if competitor.CategoryID == 0 {
+		return domain.Competitor{}, errors.Wrap(domain.ErrNotRegistered, 0)
+	}
+
+	if !competitor.Disqualified {
+		return withResult(competitor, uc.ResultKeeper), nil
+	}
+
+	competitor.Disqualified = false
+	competitor, err = uc.Repo.StoreCompetitor(ctx, nil, competitor)
+	if err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+
+	uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorRequalifiedEvent{
+		CompetitorID: competitorID,
+	})
+	uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorPublicInfoUpdatedEvent{
+		CompetitorID:        competitor.ID,
+		CategoryID:          competitor.CategoryID,
+		Name:                competitor.Name,
+		WithdrawnFromFinals: competitor.WithdrawnFromFinals,
+		Disqualified:        competitor.Disqualified,
+		ScrubbedAt:          competitor.ScrubbedAt,
+	})
 
 	return withResult(competitor, uc.ResultKeeper), nil
 }
