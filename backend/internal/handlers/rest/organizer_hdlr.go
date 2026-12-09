@@ -35,7 +35,7 @@ func InstallOrganizerHandler(mux *Mux, organizerUseCase organizerUseCase) {
 	mux.HandleFunc("POST", "/organizers/{organizerID}/invites", handler.CreateOrganizerInvite)
 	mux.HandleFunc("GET", "/invites/{inviteID}", handler.GetOrganizerInvite)
 	mux.HandleFunc("DELETE", "/invites/{inviteID}", handler.DeleteOrganizerInvite)
-	mux.HandleFunc("POST", "/invites/{inviteID}/accept", handler.AcceptOrganizerInvite)
+	mux.HandleFunc("POST", "/invites/{inviteID}:accept", handler.AcceptOrganizerInvite)
 }
 
 func (hdlr *organizerHandler) CreateOrganizer(w http.ResponseWriter, r *http.Request) {

@@ -29,7 +29,7 @@ func InstallRaffleHandler(mux *Mux, raffleUseCase raffleUseCase) {
 	mux.HandleFunc("GET", "/competitions/{competitionID}/raffles", handler.GetRaffles)
 	mux.HandleFunc("POST", "/competitions/{competitionID}/raffles", handler.CreateRaffle)
 	mux.HandleFunc("DELETE", "/raffles/{raffleID}", handler.DeleteRaffle)
-	mux.HandleFunc("POST", "/raffles/{raffleID}/winners", handler.DrawRaffleWinner)
+	mux.HandleFunc("POST", "/raffles/{raffleID}:draw-winner", handler.DrawRaffleWinner)
 	mux.HandleFunc("GET", "/raffles/{raffleID}/winners", handler.GetRaffleWinners)
 }
 

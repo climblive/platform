@@ -167,7 +167,7 @@ export class ApiClient {
     competitionId: number,
     args: CreateCompetitorsArguments,
   ) => {
-    const endpoint = `/competitions/${competitionId}/competitors`;
+    const endpoint = `/competitions/${competitionId}:create-competitors`;
 
     const result = await this.axiosInstance.post(endpoint, args, {
       headers: this.credentialsProvider?.getAuthHeaders(),
@@ -445,7 +445,7 @@ export class ApiClient {
     competitionId: CompetitionID,
     args: StartScoreEngineArguments,
   ) => {
-    const endpoint = `/competitions/${competitionId}/score-engines`;
+    const endpoint = `/competitions/${competitionId}:start-score-engine`;
 
     const result = await this.axiosInstance.post(endpoint, args, {
       headers: this.credentialsProvider?.getAuthHeaders(),
@@ -455,9 +455,9 @@ export class ApiClient {
   };
 
   stopScoreEngine = async (instanceId: ScoreEngineInstanceID) => {
-    const endpoint = `/score-engines/${instanceId}`;
+    const endpoint = `/score-engines/${instanceId}:stop`;
 
-    await this.axiosInstance.delete(endpoint, {
+    await this.axiosInstance.post(endpoint, undefined, {
       headers: this.credentialsProvider?.getAuthHeaders(),
     });
   };
@@ -501,7 +501,7 @@ export class ApiClient {
   };
 
   drawRaffleWinner = async (raffleId: number) => {
-    const endpoint = `/raffles/${raffleId}/winners`;
+    const endpoint = `/raffles/${raffleId}:draw-winner`;
 
     const result = await this.axiosInstance.post(endpoint, undefined, {
       headers: this.credentialsProvider?.getAuthHeaders(),
@@ -577,7 +577,7 @@ export class ApiClient {
   };
 
   acceptOrganizerInvite = async (inviteId: OrganizerInviteID) => {
-    const endpoint = `/invites/${inviteId}/accept`;
+    const endpoint = `/invites/${inviteId}:accept`;
 
     await this.axiosInstance.post(endpoint, undefined, {
       headers: this.credentialsProvider?.getAuthHeaders(),

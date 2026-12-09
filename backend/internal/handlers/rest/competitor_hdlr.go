@@ -36,7 +36,7 @@ func InstallCompetitorHandler(mux *Mux, competitorUseCase competitorUseCase) {
 	mux.HandleFunc("PATCH", "/competitors/{competitorID}", handler.PatchCompetitor)
 	mux.HandleFunc("POST", "/competitors/{competitorID}/scrub", handler.ScrubCompetitor)
 	mux.HandleFunc("DELETE", "/competitors/{competitorID}", handler.DeleteCompetitor)
-	mux.HandleFunc("POST", "/competitions/{competitionID}/competitors", handler.CreateCompetitors)
+	mux.HandleFunc("POST", "/competitions/{competitionID}:create-competitors", handler.CreateCompetitors)
 }
 
 func (hdlr *competitorHandler) GetPointValues(w http.ResponseWriter, r *http.Request) {
