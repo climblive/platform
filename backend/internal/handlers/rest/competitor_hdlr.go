@@ -13,6 +13,7 @@ type competitorUseCase interface {
 	GetPointValues(ctx context.Context, competitorID domain.CompetitorID) ([]domain.PointValue, error)
 	GetCompetitorsByCategory(ctx context.Context, categoryID domain.CategoryID) ([]domain.Competitor, error)
 	GetCompetitorsByCompetition(ctx context.Context, competitionID domain.CompetitionID) ([]domain.Competitor, error)
+	RegisterCompetitor(ctx context.Context, competitorID domain.CompetitorID, request domain.CompetitorRegistrationRequest) (domain.Competitor, error)
 	PatchCompetitor(ctx context.Context, competitorID domain.CompetitorID, patch domain.CompetitorPatch) (domain.Competitor, error)
 	ScrubCompetitor(ctx context.Context, competitorID domain.CompetitorID) (domain.Competitor, error)
 	DeleteCompetitor(ctx context.Context, competitorID domain.CompetitorID) error
@@ -34,6 +35,7 @@ func InstallCompetitorHandler(mux *Mux, competitorUseCase competitorUseCase) {
 	mux.HandleFunc("GET", "/categories/{categoryID}/competitors", handler.GetCompetitorsByCategory)
 	mux.HandleFunc("GET", "/competitions/{competitionID}/competitors", handler.GetCompetitorsByCompetition)
 	mux.HandleFunc("PATCH", "/competitors/{competitorID}", handler.PatchCompetitor)
+	mux.HandleFunc("POST", "/competitors/{competitorID}:register", handler.RegisterCompetitor)
 	mux.HandleFunc("POST", "/competitors/{competitorID}/scrub", handler.ScrubCompetitor)
 	mux.HandleFunc("DELETE", "/competitors/{competitorID}", handler.DeleteCompetitor)
 	mux.HandleFunc("POST", "/competitions/{competitionID}:create-competitors", handler.CreateCompetitors)
@@ -113,6 +115,27 @@ func (hdlr *competitorHandler) GetCompetitorsByCompetition(w http.ResponseWriter
 	}
 
 	writeResponse(w, http.StatusOK, competitors)
+}
+
+func (hdlr *competitorHandler) RegisterCompetitor(w http.ResponseWriter, r *http.Request) {
+	competitorID, err := parseResourceID[domain.CompetitorID](r.PathValue("competitorID"))
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	var request domain.CompetitorRegistrationRequest
+	if !readJSON(w, r, &request) {
+		return
+	}
+
+	competitor, err := hdlr.competitorUseCase.RegisterCompetitor(r.Context(), competitorID, request)
+	if err != nil {
+		handleError(w, err)
+		return
+	}
+
+	writeResponse(w, http.StatusOK, competitor)
 }
 
 func (hdlr *competitorHandler) PatchCompetitor(w http.ResponseWriter, r *http.Request) {

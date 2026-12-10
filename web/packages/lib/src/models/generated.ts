@@ -79,6 +79,11 @@ export interface Competitor {
   scrubBefore?: Date;
   result?: Result;
 }
+export interface CompetitorRegistrationRequest {
+  categoryId: CategoryID;
+  name: string;
+  withdrawnFromFinals: boolean;
+}
 export interface CompetitorPatch {
   categoryId?: CategoryID;
   name?: string;

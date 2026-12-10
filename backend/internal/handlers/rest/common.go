@@ -82,6 +82,8 @@ func handleError(w http.ResponseWriter, err error) {
 		w.WriteHeader(http.StatusConflict)
 	case errors.Is(err, domain.ErrDuplicate):
 		w.WriteHeader(http.StatusConflict)
+	case errors.Is(err, domain.ErrNotRegistered):
+		w.WriteHeader(http.StatusConflict)
 	case errors.Is(err, domain.ErrNotAuthenticated):
 		fallthrough
 	case errors.Is(err, domain.ErrNotAuthorized):
