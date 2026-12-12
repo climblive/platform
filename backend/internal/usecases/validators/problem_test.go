@@ -26,6 +26,11 @@ func TestProblemValidator(t *testing.T) {
 		}
 	}
 
+	t.Run("ValidData", func(t *testing.T) {
+		err := validator.Validate(validProblem())
+		assert.NoError(t, err)
+	})
+
 	t.Run("DescriptionTooLong", func(t *testing.T) {
 		problem := validProblem()
 		problem.Description = strings.Repeat("🧗", 1025)

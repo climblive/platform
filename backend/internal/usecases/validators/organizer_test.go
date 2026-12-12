@@ -16,6 +16,11 @@ func TestOrganizerValidator(t *testing.T) {
 		return domain.Organizer{Name: "Test Organizer"}
 	}
 
+	t.Run("ValidData", func(t *testing.T) {
+		err := validator.Validate(validOrganizer())
+		assert.NoError(t, err)
+	})
+
 	t.Run("EmptyName", func(t *testing.T) {
 		organizer := validOrganizer()
 		organizer.Name = whitespaceCharacters

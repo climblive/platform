@@ -29,6 +29,11 @@ func TestCategoryValidator(t *testing.T) {
 		return category
 	}
 
+	t.Run("ValidData", func(t *testing.T) {
+		err := validator.Validate(validCategory())
+		assert.NoError(t, err)
+	})
+
 	t.Run("EmptyName", func(t *testing.T) {
 		category := validCategory()
 		category.Name = whitespaceCharacters

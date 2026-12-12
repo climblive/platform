@@ -22,6 +22,11 @@ func TestCompetitionValidator(t *testing.T) {
 		}
 	}
 
+	t.Run("ValidData", func(t *testing.T) {
+		err := validator.Validate(validCompetition())
+		assert.NoError(t, err)
+	})
+
 	t.Run("EmptyName", func(t *testing.T) {
 		competition := validCompetition()
 		competition.Name = whitespaceCharacters
@@ -216,6 +221,11 @@ func TestCompetitionValidator(t *testing.T) {
 				NameRetentionTime: 14 * 24 * time.Hour,
 			}
 		}
+
+		t.Run("ValidData", func(t *testing.T) {
+			err := validator.Validate(validCompetition())
+			assert.NoError(t, err)
+		})
 
 		t.Run("NegativeQualifyingProblems", func(t *testing.T) {
 			competition := validCompetition()

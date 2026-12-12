@@ -17,6 +17,11 @@ func TestCompetitorValidator(t *testing.T) {
 		return domain.Competitor{Name: "Test Competitor"}
 	}
 
+	t.Run("ValidData", func(t *testing.T) {
+		err := validator.Validate(validCompetitor())
+		assert.NoError(t, err)
+	})
+
 	t.Run("NameTooLong", func(t *testing.T) {
 		competitor := validCompetitor()
 		competitor.Name = strings.Repeat("🧗", 65)
