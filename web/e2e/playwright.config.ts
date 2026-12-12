@@ -17,10 +17,7 @@ export default defineConfig({
   /* Shared settings for all the projects below. See https://playwright.dev/docs/api/class-testoptions. */
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
-    baseURL: process.env.BASE_URL || "https://localhost:8443",
-
-    /* Accept self-signed certificates */
-    ignoreHTTPSErrors: true,
+    baseURL: process.env.BASE_URL || "http://localhost:8090",
 
     /* Retain traces for failed tests. See https://playwright.dev/docs/trace-viewer */
     trace: "retain-on-failure",

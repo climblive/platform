@@ -3,7 +3,6 @@ import {
   MariaDbContainer,
   StartedMariaDbContainer,
 } from "@testcontainers/mariadb";
-import path from "path";
 import {
   GenericContainer,
   Network,
@@ -42,22 +41,11 @@ test.beforeAll(async ({ baseURL }) => {
       DB_PORT: "3306",
       DB_DATABASE: "climblive",
       RUN_AS_USER: "climblive",
-      TLS_APP_CERT_FILE: "/certs/cert.pem",
-      TLS_APP_KEY_FILE: "/certs/key.pem",
-      TLS_WWW_CERT_FILE: "/certs/cert.pem",
-      TLS_WWW_KEY_FILE: "/certs/key.pem",
+      NO_TLS: "true",
     })
     .withNetwork(network)
-    .withCopyDirectoriesToContainer([
-      {
-        source: path.resolve(__dirname, "../.local/certs"),
-        target: "/certs",
-      },
-    ])
-    .withExposedPorts({ container: 443, host: 8443 })
-    .withWaitStrategy(
-      Wait.forHttp("/api/health/ok", 443).usingTls().allowInsecure(),
-    );
+    .withExposedPorts({ container: 8090, host: 8090 })
+    .withWaitStrategy(Wait.forHttp("/api/health/ok", 8090));
 
   startedAppContainer = await appContainer.start();
   samples = await createSamples(baseURL);

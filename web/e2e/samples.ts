@@ -1,4 +1,3 @@
-import { Agent } from "node:https";
 import axios from "axios";
 import type {
   Category,
@@ -11,7 +10,6 @@ import type {
 export async function createSamples(baseURL: string) {
   const api = axios.create({
     baseURL: new URL("/api", baseURL).href,
-    httpsAgent: new Agent({ rejectUnauthorized: false }),
     timeout: 30_000,
     headers: { Authorization: `Bearer ${process.env.E2E_ADMIN_ACCESS_TOKEN}` },
   });

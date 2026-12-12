@@ -26,16 +26,13 @@ export default async function globalSetup() {
   const api = await request.newContext();
   try {
     const page = await browser.newPage();
-    await page.route(`${redirectURI}?*`, (route) =>
-      route.fulfill({ body: "" }),
-    );
     await page.goto(`${cognitoURL}/login?${params}`);
     await page.locator('input[name="username"]:visible').fill(username);
     await page.locator('input[name="password"]:visible').fill(password);
+    const callbackRequest = page.waitForRequest(`${redirectURI}?*`);
     await page.locator('input[name="signInSubmitButton"]:visible').click();
-    await page.waitForURL(`${redirectURI}?*`);
 
-    const callback = new URL(page.url()).searchParams;
+    const callback = new URL((await callbackRequest).url()).searchParams;
     expect(callback.get("state")).toBe(state);
     const code = callback.get("code");
     if (!code) {
