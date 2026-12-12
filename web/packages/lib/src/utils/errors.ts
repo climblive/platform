@@ -13,12 +13,10 @@ export const toastError = (error: unknown, message: string) => {
       error.response?.status === 504
     ) {
       title = "Request timed out";
-      message +=
-        " The connection may be slow or unstable. Check your internet connection and try again.";
+      message = "Check your internet connection and try again.";
     } else if (error.code === "ERR_NETWORK") {
       title = "Connection problem";
-      message +=
-        " Unable to reach the server. Check your internet connection and try again.";
+      message = "Check your internet connection and try again.";
     }
   }
 
