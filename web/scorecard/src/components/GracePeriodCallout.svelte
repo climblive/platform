@@ -24,7 +24,7 @@
   <wa-icon slot="icon" name="circle-info"></wa-icon>
   <strong>Climbing has ended</strong><br />
   You can still register or correct your results for
-  <span role="timer" aria-label="Time left to register results" aria-live="off"
-    >{timeRemaining}</span
-  >.
+  <span role="timer" aria-label="Time left to register results" aria-live="off">
+    {timeRemaining}
+  </span>.
 </wa-callout>
