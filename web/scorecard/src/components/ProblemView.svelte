@@ -56,10 +56,7 @@
         {#if points.flashBonus > 0}
           <span class="flash">
             +
-            <Score
-              value={points.flashBonus + "p"}
-              compactThreshold={999}
-            />
+            <Score value={points.flashBonus + "p"} compactThreshold={999} />
           </span>
         {/if}
       </span>
