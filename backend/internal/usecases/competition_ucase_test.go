@@ -162,166 +162,117 @@ func TestGetScoreboard_Empty(t *testing.T) {
 	mockedRepo.AssertExpectations(t)
 }
 
-func TestGetCompetitionsByOrganizer(t *testing.T) {
-	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
-	fakedCompetitionID := testutils.RandomResourceID[domain.CompetitionID]()
-	fakedOwnership := domain.OwnershipData{
-		OrganizerID: fakedOrganizerID,
+func TestGetCompetitionsByUser(t *testing.T) {
+	userID := testutils.RandomResourceID[domain.UserID]()
+	competitions := []domain.Competition{
+		{ID: 1, Ownership: domain.OwnershipData{OrganizerID: 1}},
+		{ID: 2, Ownership: domain.OwnershipData{OrganizerID: 2}},
 	}
 
-	makeMocks := func() (*repositoryMock, *authorizerMock) {
-		mockedRepo := new(repositoryMock)
-
-		mockedRepo.
-			On("GetOrganizer", mock.Anything, nil, fakedOrganizerID).
-			Return(domain.Organizer{
-				ID:        fakedOrganizerID,
-				Ownership: fakedOwnership,
-			}, nil)
-
-		mockedAuthorizer := new(authorizerMock)
-
-		return mockedRepo, mockedAuthorizer
+	tests := []struct {
+		name           string
+		authentication domain.Authentication
+		authErr        error
+		user           domain.User
+		userErr        error
+		competitions   []domain.Competition
+		repoErr        error
+		expectedErr    error
+	}{
+		{
+			name:           "OrganizerMemberships",
+			authentication: domain.Authentication{Username: "organizer"},
+			user:           domain.User{ID: userID},
+			competitions:   competitions,
+		},
+		{
+			name:           "Admin",
+			authentication: domain.Authentication{Username: "admin"},
+			user:           domain.User{ID: userID, Admin: true},
+			competitions:   competitions,
+		},
+		{
+			name:           "EmptyList",
+			authentication: domain.Authentication{Username: "organizer"},
+			user:           domain.User{ID: userID},
+			competitions:   []domain.Competition{},
+		},
+		{
+			name:        "Unauthenticated",
+			authErr:     domain.ErrNotAuthenticated,
+			expectedErr: domain.ErrNotAuthenticated,
+		},
+		{
+			name:           "RegistrationCode",
+			authentication: domain.Authentication{Regcode: "ABCDEFGH"},
+			expectedErr:    domain.ErrNotAuthenticated,
+		},
+		{
+			name:           "AnotherUser",
+			authentication: domain.Authentication{Username: "organizer"},
+			user:           domain.User{ID: userID + 1},
+			expectedErr:    domain.ErrNotAuthorized,
+		},
+		{
+			name:           "AdminRequestingAnotherUser",
+			authentication: domain.Authentication{Username: "admin"},
+			user:           domain.User{ID: userID + 1, Admin: true},
+			expectedErr:    domain.ErrNotAuthorized,
+		},
+		{
+			name:           "UserLookupError",
+			authentication: domain.Authentication{Username: "organizer"},
+			userErr:        errMock,
+			expectedErr:    errMock,
+		},
+		{
+			name:           "CompetitionLookupError",
+			authentication: domain.Authentication{Username: "organizer"},
+			user:           domain.User{ID: userID},
+			repoErr:        errMock,
+			expectedErr:    errMock,
+		},
 	}
 
-	t.Run("HappyCase", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks()
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			mockedRepo := new(repositoryMock)
+			mockedAuthorizer := new(authorizerMock)
+			mockedAuthorizer.On("GetAuthentication", mock.Anything).
+				Return(tt.authentication, tt.authErr)
 
-		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, fakedOwnership).
-			Return(domain.OrganizerRole, nil)
+			if tt.authErr == nil && tt.authentication.Username != "" {
+				mockedRepo.On("GetUserByUsername", mock.Anything, nil, tt.authentication.Username).
+					Return(tt.user, tt.userErr)
 
-		mockedRepo.
-			On("GetCompetitionsByOrganizer", mock.Anything, nil, fakedOrganizerID).
-			Return([]domain.Competition{
-				{
-					ID:        fakedCompetitionID,
-					Ownership: fakedOwnership,
-				},
-			}, nil)
+				if tt.userErr == nil && tt.user.ID == userID {
+					if tt.user.Admin {
+						mockedRepo.On("GetAllCompetitions", mock.Anything, nil).
+							Return(tt.competitions, tt.repoErr)
+					} else {
+						mockedRepo.On("GetCompetitionsByUser", mock.Anything, nil, userID).
+							Return(tt.competitions, tt.repoErr)
+					}
+				}
+			}
 
-		ucase := usecases.CompetitionUseCase{
-			Repo:       mockedRepo,
-			Authorizer: mockedAuthorizer,
-		}
+			ucase := usecases.CompetitionUseCase{Repo: mockedRepo, Authorizer: mockedAuthorizer}
+			actual, err := ucase.GetCompetitionsByUser(context.Background(), userID)
 
-		competitions, err := ucase.GetCompetitionsByOrganizer(context.Background(), fakedOrganizerID)
+			if tt.expectedErr != nil {
+				require.ErrorIs(t, err, tt.expectedErr)
+				assert.Nil(t, actual)
+			} else {
+				require.NoError(t, err)
+				assert.Equal(t, tt.competitions, actual)
+			}
 
-		require.NoError(t, err)
-		require.Len(t, competitions, 1)
-		assert.Equal(t, fakedCompetitionID, competitions[0].ID)
-
-		mockedRepo.AssertExpectations(t)
-		mockedAuthorizer.AssertExpectations(t)
-	})
-
-	t.Run("BadCredentials", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks()
-
-		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, fakedOwnership).
-			Return(domain.NilRole, domain.ErrNoOwnership)
-
-		ucase := usecases.CompetitionUseCase{
-			Repo:       mockedRepo,
-			Authorizer: mockedAuthorizer,
-		}
-
-		_, err := ucase.GetCompetitionsByOrganizer(context.Background(), fakedOrganizerID)
-
-		require.ErrorIs(t, err, domain.ErrNoOwnership)
-
-		mockedRepo.AssertExpectations(t)
-		mockedAuthorizer.AssertExpectations(t)
-	})
+			mockedRepo.AssertExpectations(t)
+			mockedAuthorizer.AssertExpectations(t)
+		})
+	}
 }
 
-func TestGetAllCompetitions(t *testing.T) {
-	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
-	fakedCompetitionID := testutils.RandomResourceID[domain.CompetitionID]()
-	fakedOwnership := domain.OwnershipData{
-		OrganizerID: fakedOrganizerID,
-	}
-
-	makeMocks := func() (*repositoryMock, *authorizerMock) {
-		mockedRepo := new(repositoryMock)
-
-		mockedAuthorizer := new(authorizerMock)
-
-		return mockedRepo, mockedAuthorizer
-	}
-
-	t.Run("HappyCase", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks()
-
-		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, mock.AnythingOfType("domain.OwnershipData")).
-			Return(domain.AdminRole, nil)
-
-		mockedRepo.
-			On("GetAllCompetitions", mock.Anything, nil).
-			Return([]domain.Competition{
-				{
-					ID:        fakedCompetitionID,
-					Ownership: fakedOwnership,
-				},
-			}, nil)
-
-		ucase := usecases.CompetitionUseCase{
-			Repo:       mockedRepo,
-			Authorizer: mockedAuthorizer,
-		}
-
-		competitions, err := ucase.GetAllCompetitions(context.Background())
-
-		require.NoError(t, err)
-		require.Len(t, competitions, 1)
-		assert.Equal(t, fakedCompetitionID, competitions[0].ID)
-
-		mockedRepo.AssertExpectations(t)
-		mockedAuthorizer.AssertExpectations(t)
-	})
-
-	t.Run("BadCredentials", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks()
-
-		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, mock.AnythingOfType("domain.OwnershipData")).
-			Return(domain.NilRole, domain.ErrNoOwnership)
-
-		ucase := usecases.CompetitionUseCase{
-			Repo:       mockedRepo,
-			Authorizer: mockedAuthorizer,
-		}
-
-		_, err := ucase.GetAllCompetitions(context.Background())
-
-		require.ErrorIs(t, err, domain.ErrNoOwnership)
-
-		mockedRepo.AssertExpectations(t)
-		mockedAuthorizer.AssertExpectations(t)
-	})
-
-	t.Run("NotAdmin", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks()
-
-		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, mock.AnythingOfType("domain.OwnershipData")).
-			Return(domain.OrganizerRole, nil)
-
-		ucase := usecases.CompetitionUseCase{
-			Repo:       mockedRepo,
-			Authorizer: mockedAuthorizer,
-		}
-
-		_, err := ucase.GetAllCompetitions(context.Background())
-
-		require.ErrorIs(t, err, domain.ErrNotAuthorized)
-
-		mockedRepo.AssertExpectations(t)
-		mockedAuthorizer.AssertExpectations(t)
-	})
-}
 func TestCreateCompetition(t *testing.T) {
 	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
 	fakedOwnership := domain.OwnershipData{

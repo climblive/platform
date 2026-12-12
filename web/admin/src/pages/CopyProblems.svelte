@@ -13,8 +13,9 @@
   import { type ProblemTemplate } from "@climblive/lib/models";
   import {
     createProblemMutation,
-    getCompetitionsByOrganizerQuery,
+    getCompetitionsByUserQuery,
     getProblemsQuery,
+    getSelfQuery,
   } from "@climblive/lib/queries";
   import { toastUnexpectedError } from "@climblive/lib/utils";
   import { format } from "date-fns";
@@ -33,8 +34,9 @@
   let copyProgress = $state(0);
   let copyCompleted = $state(false);
 
+  const selfQuery = $derived(getSelfQuery());
   const competitionsQuery = $derived(
-    getCompetitionsByOrganizerQuery(organizerId),
+    getCompetitionsByUserQuery(selfQuery.data?.id),
   );
 
   const availableCompetitions = $derived.by(() => {
@@ -44,7 +46,10 @@
 
     return competitionsQuery.data
       .filter(
-        ({ id, archivedAt }) => id !== competitionId && archivedAt == null,
+        ({ id, archivedAt, ownership }) =>
+          ownership.organizerId === organizerId &&
+          id !== competitionId &&
+          archivedAt == null,
       )
       .sort((a, b) => {
         if (!a.timeBegin && !b.timeBegin) {
