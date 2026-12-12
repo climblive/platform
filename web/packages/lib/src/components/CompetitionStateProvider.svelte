@@ -9,7 +9,13 @@
     competitionId: number;
     categoryId?: number;
     children?: Snippet<
-      [{ competitionState: CompetitionState; progress: number }]
+      [
+        {
+          competitionState: CompetitionState;
+          progress: number;
+          gracePeriodEndTime: Date | undefined;
+        },
+      ]
     >;
   }
 
@@ -76,4 +82,4 @@
   });
 </script>
 
-{@render children?.({ competitionState, progress })}
+{@render children?.({ competitionState, progress, gracePeriodEndTime })}
