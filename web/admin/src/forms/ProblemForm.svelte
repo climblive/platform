@@ -6,7 +6,7 @@
     label: problemLabelSchema,
     holdColorPrimary: z.string().regex(/^#([0-9a-fA-F]{3}){1,2}$/),
     holdColorSecondary: z.string().optional(),
-    description: z.string().optional(),
+    description: z.string().trim().max(1024).optional(),
     zone1Enabled: z.coerce.boolean().default(false),
     zone2Enabled: z.coerce.boolean().default(false),
     pointsZone1: z.coerce

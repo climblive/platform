@@ -6,7 +6,7 @@
     patchCompetitorMutation,
     scrubCompetitorMutation,
   } from "@climblive/lib/queries";
-  import { maskScrubbedName, SyncedTime } from "@climblive/lib/utils";
+  import { maskScrubbedName, SyncedTime, z } from "@climblive/lib/utils";
   import { add, formatDistance, isBefore } from "date-fns";
   import { onMount } from "svelte";
 
@@ -65,9 +65,15 @@
     const categoryId = formData.get("categoryId")?.toString().trim();
 
     if (name && categoryId) {
+      const result = z.string().trim().min(1).max(64).safeParse(name);
+      if (!result.success) {
+        window.alert(result.error.issues[0].message);
+        return;
+      }
+
       patchCompetitor.mutate(
         {
-          name,
+          name: result.data,
           categoryId: Number(categoryId),
         },
         {
