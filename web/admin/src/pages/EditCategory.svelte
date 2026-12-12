@@ -7,7 +7,7 @@
     getCategoryQuery,
     patchCategoryMutation,
   } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import { navigate } from "svelte-routing";
 
   interface Props {
@@ -25,7 +25,7 @@
     patchCategory.mutate(patch, {
       onSuccess: (category) =>
         navigate(`/admin/competitions/${category.competitionId}#categories`),
-      onError: () => toastUnexpectedError("Failed to save category."),
+      onError: (error) => toastError(error, "Failed to save category."),
     });
   };
 </script>

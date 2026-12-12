@@ -5,7 +5,7 @@
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { ApiClient } from "@climblive/lib";
   import { ScoreboardProvider } from "@climblive/lib/components";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
 
   interface Props {
     competitionId: number;
@@ -27,8 +27,8 @@
       a.click();
 
       window.URL.revokeObjectURL(url);
-    } catch {
-      toastUnexpectedError("Failed to download results.");
+    } catch (error) {
+      toastError(error, "Failed to download results.");
     }
   };
 </script>

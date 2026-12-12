@@ -2,7 +2,7 @@
   import "@awesome.me/webawesome/dist/components/button-group/button-group.js";
   import type { ProblemPoints } from "@/utils/problemPoints";
   import type { Problem, Tick } from "@climblive/lib/models";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import type { CreateMutationResult } from "@tanstack/svelte-query";
   import TickButton from "./TickButton.svelte";
 
@@ -61,8 +61,8 @@
     }
 
     putTick.mutate(nextTick, {
-      onError: () => {
-        toastUnexpectedError("Failed to register ascent.");
+      onError: (error) => {
+        toastError(error, "Failed to register ascent.");
       },
     });
 

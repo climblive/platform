@@ -15,7 +15,7 @@
     getCompetitionQuery,
     registerCompetitorMutation,
   } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import { add, formatDistance, isAfter } from "date-fns";
   import { getContext } from "svelte";
   import { navigate } from "svelte-routing";
@@ -52,7 +52,7 @@
 
     registerCompetitor.mutate(form, {
       onSuccess: gotoScorecard,
-      onError: () => toastUnexpectedError("Registration was not successful."),
+      onError: (error) => toastError(error, "Registration was not successful."),
     });
   };
 

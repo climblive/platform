@@ -20,7 +20,7 @@
     getSelfQuery,
     getUsersByOrganizerQuery,
   } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import { isAfter } from "date-fns";
   import { navigate } from "svelte-routing";
   import DeleteInvite from "./DeleteInvite.svelte";
@@ -75,7 +75,7 @@
 
   const handleCreateInvite = () => {
     createInvite.mutate(undefined, {
-      onError: () => toastUnexpectedError("Failed to create invite."),
+      onError: (error) => toastError(error, "Failed to create invite."),
     });
   };
 </script>

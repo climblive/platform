@@ -3,7 +3,7 @@
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import type { ProblemPoints } from "@/utils/problemPoints";
   import type { Problem, Tick } from "@climblive/lib/models";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import type { CreateMutationResult } from "@tanstack/svelte-query";
   import { buildTick, TickMutator } from "../../utils/tickMutator.svelte";
   import TickBox from "./TickBox.svelte";
@@ -33,9 +33,9 @@
 
     try {
       await putTick.mutateAsync({ ...tick, revision });
-    } catch {
+    } catch (error) {
       tickMutator = TickMutator.from(problem, rest.tick);
-      toastUnexpectedError("Failed to update ascent. Changes reverted.");
+      toastError(error, "Failed to update ascent. Changes reverted.");
     }
   };
 

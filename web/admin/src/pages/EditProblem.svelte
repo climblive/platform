@@ -8,7 +8,7 @@
     getProblemQuery,
     patchProblemMutation,
   } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import { navigate } from "svelte-routing";
 
   interface Props {
@@ -33,7 +33,7 @@
     patchProblem.mutate(tmpl, {
       onSuccess: (problem: Problem) =>
         navigate(`/admin/competitions/${problem.competitionId}#problems`),
-      onError: () => toastUnexpectedError("Failed to save problem."),
+      onError: (error) => toastError(error, "Failed to save problem."),
     });
   };
 </script>

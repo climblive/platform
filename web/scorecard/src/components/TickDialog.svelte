@@ -8,7 +8,7 @@
   import { HoldColorIndicator, SaveIndicator } from "@climblive/lib/components";
   import type { PointValue, Problem, Tick } from "@climblive/lib/models";
   import { deleteTickMutation, putTickMutation } from "@climblive/lib/queries";
-  import { renderLabel, toastUnexpectedError } from "@climblive/lib/utils";
+  import { renderLabel, toastError } from "@climblive/lib/utils";
   import { AxiosError } from "axios";
   import { getContext } from "svelte";
   import type { Readable } from "svelte/store";
@@ -70,9 +70,9 @@
     deleteTick.mutate(tick.id, {
       onError: (error) => {
         if (error instanceof AxiosError && error.status === 404) {
-          toastUnexpectedError("Ascent is already removed.");
+          toastError(error, "Ascent is already removed.");
         } else {
-          toastUnexpectedError("Failed to remove ascent.");
+          toastError(error, "Failed to remove ascent.");
         }
       },
     });

@@ -6,7 +6,7 @@
   import { GenericForm, name } from "@climblive/lib/forms";
   import type { Organizer } from "@climblive/lib/models";
   import { createOrganizerMutation } from "@climblive/lib/queries";
-  import { toastUnexpectedError, z } from "@climblive/lib/utils";
+  import { toastError, z } from "@climblive/lib/utils";
   import type { Snippet } from "svelte";
   import { navigate } from "svelte-routing";
 
@@ -41,7 +41,7 @@
           handleCancel();
           navigate(`./organizers/${organizer.id}/competitions`);
         },
-        onError: () => toastUnexpectedError("Failed to create organizer."),
+        onError: (error) => toastError(error, "Failed to create organizer."),
       },
     );
   };
