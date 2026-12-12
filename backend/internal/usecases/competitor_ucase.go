@@ -217,10 +217,6 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 		}
 	}
 
-	if err := (validators.CompetitorValidator{}).Validate(competitor); err != nil {
-		return mty, errors.Wrap(err, 0)
-	}
-
 	if patch.WithdrawnFromFinals.Present && competitor.WithdrawnFromFinals != patch.WithdrawnFromFinals.Value {
 		if patch.WithdrawnFromFinals.Value {
 			events = append(events, domain.CompetitorWithdrewFromFinalsEvent{
@@ -251,6 +247,10 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 		}
 
 		competitor.Disqualified = patch.Disqualified.Value
+	}
+
+	if err := (validators.CompetitorValidator{}).Validate(competitor); err != nil {
+		return mty, errors.Wrap(err, 0)
 	}
 
 	publicInfoEvent.CategoryID = competitor.CategoryID
