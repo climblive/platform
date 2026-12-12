@@ -40,12 +40,14 @@
 
 - The simulator (`backend/cmd/simulator`) must never have tests.
 - Keep unit tests for use cases, domain logic, and utilities alongside implementation files (`*_test.go`).
+- Keep all tests for a use case in the corresponding `*_ucase_test.go` file; do not split individual operations into separate test files.
 - Table-driven tests preferred for multiple test cases.
 - Use `stretchr/testify` for assertions.
 - Mock interfaces using `stretchr/testify/mock`.
 - Validator tests must keep one valid base-case test per validator and distinct validation mode to verify that the base fixture is accepted. Otherwise, cover invalid inputs and validation errors only; do not add extra valid-input or boundary cases.
 - Always validate `domain.Tick` and `scores.Tick` test fixtures with `testutils.MustTick`, including after mutations. Only bypass validation for deliberately invalid inputs and zero-value "not found" placeholders.
 - Use `testing/synctest` (via `synctest.Test`) when assertions or synchronization depend on time, not merely because the code calls `time.Now()`.
+- Test as close to boundaries as possible, especially with `synctest`; use one nanosecond past a time boundary when testing rejection after it.
 
 ## Common Tasks
 

@@ -8,6 +8,7 @@ import {
   type CategoryPatch,
   type CategoryTemplate,
   type CompetitorPatch,
+  type CompetitorRegistrationRequest,
   type CompetitionID,
   type CompetitionDuplicationRequest,
   type CompetitionPatch,
@@ -141,6 +142,19 @@ export class ApiClient {
     });
 
     return z.array(competitorSchema).parse(result.data);
+  };
+
+  registerCompetitor = async (
+    id: number,
+    request: CompetitorRegistrationRequest,
+  ) => {
+    const endpoint = `/competitors/${id}:register`;
+
+    const result = await this.axiosInstance.post(endpoint, request, {
+      headers: this.credentialsProvider?.getAuthHeaders(),
+    });
+
+    return competitorSchema.parse(result.data);
   };
 
   patchCompetitor = async (id: number, patch: CompetitorPatch) => {

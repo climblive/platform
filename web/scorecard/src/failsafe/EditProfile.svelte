@@ -4,6 +4,7 @@
     getCompetitorQuery,
     getCompetitionQuery,
     patchCompetitorMutation,
+    registerCompetitorMutation,
     scrubCompetitorMutation,
   } from "@climblive/lib/queries";
   import { maskScrubbedName, SyncedTime, z } from "@climblive/lib/utils";
@@ -24,6 +25,7 @@
   const competitionQuery = $derived(getCompetitionQuery(competitionId));
   const categoriesQuery = $derived(getCategoriesQuery(competitionId));
   const patchCompetitor = $derived(patchCompetitorMutation(competitorId));
+  const registerCompetitor = $derived(registerCompetitorMutation(competitorId));
   const scrubCompetitor = $derived(scrubCompetitorMutation(competitorId));
   const time = new SyncedTime(60_000);
   onMount(() => {
@@ -71,15 +73,19 @@
         return;
       }
 
-      patchCompetitor.mutate(
-        {
-          name: result.data,
-          categoryId: Number(categoryId),
-        },
-        {
-          onError: () => window.alert("Failed to save registration data."),
-        },
-      );
+      const request = { name: result.data, categoryId: Number(categoryId) };
+      const options = {
+        onError: () => window.alert("Failed to save registration data."),
+      };
+
+      if (competitor.entered) {
+        patchCompetitor.mutate(request, options);
+      } else {
+        registerCompetitor.mutate(
+          { ...request, withdrawnFromFinals: false },
+          options,
+        );
+      }
     }
   };
 
@@ -157,6 +163,7 @@
         type="submit"
         disabled={competitor.scrubbedAt !== undefined ||
           patchCompetitor.isPending ||
+          registerCompetitor.isPending ||
           scrubCompetitor.isPending}
       >
         {competitor.entered ? "Update" : "Register"}

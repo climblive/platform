@@ -8,12 +8,12 @@
     CompetitionStateProvider,
     SplashScreen,
   } from "@climblive/lib/components";
-  import type { CompetitorPatch } from "@climblive/lib/models";
+  import type { CompetitorRegistrationRequest } from "@climblive/lib/models";
   import {
     getCategoriesQuery,
     getCompetitorQuery,
     getCompetitionQuery,
-    patchCompetitorMutation,
+    registerCompetitorMutation,
   } from "@climblive/lib/queries";
   import { toastUnexpectedError } from "@climblive/lib/utils";
   import { add, formatDistance, isAfter } from "date-fns";
@@ -30,8 +30,8 @@
     getCompetitionQuery($session.competitionId),
   );
   const categoriesQuery = $derived(getCategoriesQuery($session.competitionId));
-  const patchCompetitor = $derived(
-    patchCompetitorMutation($session.competitorId),
+  const registerCompetitor = $derived(
+    registerCompetitorMutation($session.competitorId),
   );
 
   const competitor = $derived(competitorQuery.data);
@@ -45,20 +45,15 @@
     navigate(`/${competitor?.registrationCode}`, { replace: true });
   };
 
-  const handleSubmit = (form: CompetitorPatch) => {
-    if (!competitor || patchCompetitor.isPending) {
+  const handleSubmit = (form: CompetitorRegistrationRequest) => {
+    if (!competitor || registerCompetitor.isPending) {
       return;
     }
 
-    patchCompetitor.mutate(
-      {
-        ...form,
-      },
-      {
-        onSuccess: gotoScorecard,
-        onError: () => toastUnexpectedError("Registration was not successful."),
-      },
-    );
+    registerCompetitor.mutate(form, {
+      onSuccess: gotoScorecard,
+      onError: () => toastUnexpectedError("Registration was not successful."),
+    });
   };
 
   const retentionDuration = $derived.by(() => {
@@ -100,7 +95,7 @@
         <wa-button
           size="s"
           type="submit"
-          loading={patchCompetitor.isPending}
+          loading={registerCompetitor.isPending}
           variant="neutral"
           appearance="accent"
           disabled={tooLate}

@@ -117,6 +117,92 @@ func (uc *CompetitorUseCase) GetCompetitorsByCompetition(ctx context.Context, co
 	return competitors, nil
 }
 
+func (uc *CompetitorUseCase) RegisterCompetitor(ctx context.Context, competitorID domain.CompetitorID, request domain.CompetitorRegistrationRequest) (domain.Competitor, error) {
+	competitor, err := uc.Repo.GetCompetitor(ctx, nil, competitorID)
+	if err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+
+	role, err := uc.Authorizer.HasOwnership(ctx, competitor.Ownership)
+	if err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+
+	if competitor.CategoryID != 0 || !competitor.Entered.IsZero() {
+		return domain.Competitor{}, errors.Wrap(domain.ErrAlreadyRegistered, 0)
+	}
+
+	if !competitor.ScrubbedAt.IsZero() {
+		return domain.Competitor{}, errors.Wrap(domain.ErrNotAllowed, 0)
+	}
+
+	name := strings.TrimSpace(request.Name)
+	if name == "" {
+		return domain.Competitor{}, errors.Errorf("%w: %w", domain.ErrInvalidData, domain.ErrEmptyName)
+	}
+
+	if request.CategoryID == 0 {
+		return domain.Competitor{}, errors.Wrap(domain.ErrInvalidData, 0)
+	}
+
+	competition, err := uc.Repo.GetCompetition(ctx, nil, competitor.CompetitionID)
+	if err != nil {
+		return domain.Competitor{}, errors.Errorf("%w: %w", domain.ErrRepositoryIntegrityViolation, err)
+	}
+
+	category, err := uc.Repo.GetCategory(ctx, nil, request.CategoryID)
+	if err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+
+	if category.CompetitionID != competitor.CompetitionID {
+		return domain.Competitor{}, errors.Wrap(domain.ErrInvalidData, 0)
+	}
+
+	now := time.Now()
+	if !role.OneOf(domain.AdminRole, domain.OrganizerRole) && now.After(category.TimeEnd.Add(competition.GracePeriod)) {
+		return domain.Competitor{}, errors.Wrap(domain.ErrCompetitionEnded, 0)
+	}
+
+	competitor.Name = name
+	competitor.CategoryID = category.ID
+	competitor.Entered = now
+	competitor.ScrubBefore = category.TimeEnd.Add(competition.NameRetentionTime)
+	competitor.WithdrawnFromFinals = request.WithdrawnFromFinals
+	if err := (validators.CompetitorValidator{}).Validate(competitor); err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+
+	competitor, err = uc.Repo.StoreCompetitor(ctx, nil, competitor)
+	if err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+
+	uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorEnteredEvent{
+		CompetitorID: competitorID,
+		CategoryID:   competitor.CategoryID,
+	})
+	if competitor.WithdrawnFromFinals {
+		uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorWithdrewFromFinalsEvent{
+			CompetitorID: competitorID,
+		})
+	} else {
+		uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorReenteredFinalsEvent{
+			CompetitorID: competitorID,
+		})
+	}
+	uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorPublicInfoUpdatedEvent{
+		CompetitorID:        competitor.ID,
+		CategoryID:          competitor.CategoryID,
+		Name:                competitor.Name,
+		WithdrawnFromFinals: competitor.WithdrawnFromFinals,
+		Disqualified:        competitor.Disqualified,
+		ScrubbedAt:          competitor.ScrubbedAt,
+	})
+
+	return withResult(competitor, uc.ResultKeeper), nil
+}
+
 func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID domain.CompetitorID, patch domain.CompetitorPatch) (domain.Competitor, error) {
 	var mty domain.Competitor
 	var events []any
@@ -147,19 +233,21 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 		return mty, errors.Errorf("%w: %w", domain.ErrRepositoryIntegrityViolation, err)
 	}
 
-	if competitor.CategoryID != 0 {
-		category, err := uc.Repo.GetCategory(ctx, nil, competitor.CategoryID)
-		if err != nil {
-			return mty, errors.Errorf("%w: %w", domain.ErrRepositoryIntegrityViolation, err)
-		}
+	if competitor.CategoryID == 0 || competitor.Entered.IsZero() {
+		return mty, errors.Wrap(domain.ErrNotRegistered, 0)
+	}
 
-		gracePeriodEnd := category.TimeEnd.Add(competition.GracePeriod)
-		switch {
-		case role.OneOf(domain.AdminRole, domain.OrganizerRole):
-			break
-		case time.Now().After(gracePeriodEnd):
-			return mty, errors.Wrap(domain.ErrCompetitionEnded, 0)
-		}
+	category, err := uc.Repo.GetCategory(ctx, nil, competitor.CategoryID)
+	if err != nil {
+		return mty, errors.Errorf("%w: %w", domain.ErrRepositoryIntegrityViolation, err)
+	}
+
+	gracePeriodEnd := category.TimeEnd.Add(competition.GracePeriod)
+	switch {
+	case role.OneOf(domain.AdminRole, domain.OrganizerRole):
+		break
+	case time.Now().After(gracePeriodEnd):
+		return mty, errors.Wrap(domain.ErrCompetitionEnded, 0)
 	}
 
 	if patch.CategoryID.Present && competitor.CategoryID != patch.CategoryID.Value {
@@ -172,17 +260,10 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 			return mty, errors.Wrap(err, 0)
 		}
 
-		if competitor.CategoryID == 0 {
-			events = append(events, domain.CompetitorEnteredEvent{
-				CompetitorID: competitorID,
-				CategoryID:   patch.CategoryID.Value,
-			})
-		} else {
-			events = append(events, domain.CompetitorSwitchedCategoryEvent{
-				CompetitorID: competitorID,
-				CategoryID:   patch.CategoryID.Value,
-			})
-		}
+		events = append(events, domain.CompetitorSwitchedCategoryEvent{
+			CompetitorID: competitorID,
+			CategoryID:   patch.CategoryID.Value,
+		})
 
 		gracePeriodEnd := category.TimeEnd.Add(competition.GracePeriod)
 
@@ -194,15 +275,6 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 		}
 
 		competitor.CategoryID = patch.CategoryID.Value
-
-		if competitor.Entered.IsZero() {
-			competitor.Entered = time.Now()
-			competitor.ScrubBefore = category.TimeEnd.Add(competition.NameRetentionTime)
-		}
-	}
-
-	if competitor.CategoryID == 0 {
-		return mty, errors.New(domain.ErrNotRegistered)
 	}
 
 	if patch.Name.Present {
