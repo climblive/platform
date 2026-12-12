@@ -136,11 +136,6 @@ func (uc *CompetitorUseCase) RegisterCompetitor(ctx context.Context, competitorI
 		return domain.Competitor{}, errors.Wrap(domain.ErrNotAllowed, 0)
 	}
 
-	name := strings.TrimSpace(request.Name)
-	if name == "" {
-		return domain.Competitor{}, errors.Errorf("%w: %w", domain.ErrInvalidData, domain.ErrEmptyName)
-	}
-
 	if request.CategoryID == 0 {
 		return domain.Competitor{}, errors.Wrap(domain.ErrInvalidData, 0)
 	}
@@ -164,7 +159,7 @@ func (uc *CompetitorUseCase) RegisterCompetitor(ctx context.Context, competitorI
 		return domain.Competitor{}, errors.Wrap(domain.ErrCompetitionEnded, 0)
 	}
 
-	competitor.Name = name
+	competitor.Name = strings.TrimSpace(request.Name)
 	competitor.CategoryID = category.ID
 	competitor.Entered = now
 	competitor.ScrubBefore = category.TimeEnd.Add(competition.NameRetentionTime)

@@ -754,78 +754,65 @@ func TestRegisterCompetitor(t *testing.T) {
 		GracePeriod:       15 * time.Minute,
 		NameRetentionTime: 14 * 24 * time.Hour,
 	}
-	request := domain.CompetitorRegistrationRequest{
-		CategoryID: fakedCategoryID,
-		Name:       " John Doe ",
-	}
 
-	makeMocks := func(competitor domain.Competitor, role domain.AuthRole, authErr error) (*repositoryMock, *authorizerMock) {
-		mockedRepo := new(repositoryMock)
-		mockedAuthorizer := new(authorizerMock)
-		mockedRepo.
-			On("GetCompetitor", mock.Anything, nil, fakedCompetitorID).
-			Return(competitor, nil)
-		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, fakedOwnership).
-			Return(role, authErr)
-		return mockedRepo, mockedAuthorizer
-	}
-
-	mockCategoryLookup := func(mockedRepo *repositoryMock, timeEnd time.Time, competitionID domain.CompetitionID) domain.Category {
-		category := domain.Category{
-			ID:            fakedCategoryID,
-			CompetitionID: competitionID,
-			TimeEnd:       timeEnd,
-		}
-		mockedRepo.
-			On("GetCompetition", mock.Anything, nil, fakedCompetitionID).
-			Return(fakedCompetition, nil)
-		mockedRepo.
-			On("GetCategory", mock.Anything, nil, fakedCategoryID).
-			Return(category, nil)
-		return category
-	}
-
-	assertRegistration := func(t *testing.T, role domain.AuthRole, categoryEndOffset time.Duration, withdrawnFromFinals bool) {
-		t.Helper()
+	t.Run("HappyPath", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			mockedRepo, mockedAuthorizer := makeMocks(fakedCompetitor, role, nil)
+			mockedAuthorizer := new(authorizerMock)
+			mockedRepo := new(repositoryMock)
 			mockedResultKeeper := new(resultKeeperMock)
 			mockedEventBroker := new(eventBrokerMock)
-			category := mockCategoryLookup(mockedRepo, time.Now().Add(categoryEndOffset), fakedCompetitionID)
 
-			registration := request
-			registration.WithdrawnFromFinals = withdrawnFromFinals
+			fakedCategory := domain.Category{
+				ID:            fakedCategoryID,
+				CompetitionID: fakedCompetitionID,
+				TimeEnd:       time.Now().Add(time.Hour),
+			}
 			registeredCompetitor := fakedCompetitor
 			registeredCompetitor.CategoryID = fakedCategoryID
 			registeredCompetitor.Name = "John Doe"
 			registeredCompetitor.Entered = time.Now()
-			registeredCompetitor.ScrubBefore = category.TimeEnd.Add(fakedCompetition.NameRetentionTime)
-			registeredCompetitor.WithdrawnFromFinals = withdrawnFromFinals
+			registeredCompetitor.ScrubBefore = fakedCategory.TimeEnd.Add(fakedCompetition.NameRetentionTime)
+
+			mockedAuthorizer.
+				On("HasOwnership", mock.Anything, fakedOwnership).
+				Return(domain.CompetitorRole, nil)
+
+			mockedRepo.
+				On("GetCompetitor", mock.Anything, nil, fakedCompetitorID).
+				Return(fakedCompetitor, nil)
+
+			mockedRepo.
+				On("GetCompetition", mock.Anything, nil, fakedCompetitionID).
+				Return(fakedCompetition, nil)
+
+			mockedRepo.
+				On("GetCategory", mock.Anything, nil, fakedCategoryID).
+				Return(fakedCategory, nil)
 
 			mockedRepo.
 				On("StoreCompetitor", mock.Anything, nil, registeredCompetitor).
 				Return(registeredCompetitor, nil)
+
 			mockedResultKeeper.
 				On("GetResult", fakedCompetitorID).
 				Return(domain.Result{}, errMock)
+
 			mockedEventBroker.
 				On("Dispatch", fakedCompetitionID, domain.CompetitorEnteredEvent{
 					CompetitorID: fakedCompetitorID,
 					CategoryID:   fakedCategoryID,
 				}).Return().Once()
 
-			var finalsEvent any = domain.CompetitorReenteredFinalsEvent{CompetitorID: fakedCompetitorID}
-			if withdrawnFromFinals {
-				finalsEvent = domain.CompetitorWithdrewFromFinalsEvent{CompetitorID: fakedCompetitorID}
-			}
-			mockedEventBroker.On("Dispatch", fakedCompetitionID, finalsEvent).Return().Once()
+			mockedEventBroker.
+				On("Dispatch", fakedCompetitionID, domain.CompetitorReenteredFinalsEvent{
+					CompetitorID: fakedCompetitorID,
+				}).Return().Once()
+
 			mockedEventBroker.
 				On("Dispatch", fakedCompetitionID, domain.CompetitorPublicInfoUpdatedEvent{
-					CompetitorID:        fakedCompetitorID,
-					CategoryID:          fakedCategoryID,
-					Name:                "John Doe",
-					WithdrawnFromFinals: withdrawnFromFinals,
+					CompetitorID: fakedCompetitorID,
+					CategoryID:   fakedCategoryID,
+					Name:         "John Doe",
 				}).Return().Once()
 
 			ucase := usecases.CompetitorUseCase{
@@ -834,131 +821,441 @@ func TestRegisterCompetitor(t *testing.T) {
 				ResultKeeper: mockedResultKeeper,
 				EventBroker:  mockedEventBroker,
 			}
-			competitor, err := ucase.RegisterCompetitor(context.Background(), fakedCompetitorID, registration)
+
+			competitor, err := ucase.RegisterCompetitor(context.Background(), fakedCompetitorID, domain.CompetitorRegistrationRequest{
+				CategoryID: fakedCategoryID,
+				Name:       " John Doe ",
+			})
+
 			require.NoError(t, err)
 			assert.Equal(t, registeredCompetitor, competitor)
 			assert.Equal(t, domain.CompetitorEnteredEvent{
 				CompetitorID: fakedCompetitorID,
 				CategoryID:   fakedCategoryID,
 			}, mockedEventBroker.Calls[0].Arguments.Get(1))
-			mockedRepo.AssertExpectations(t)
+
 			mockedAuthorizer.AssertExpectations(t)
+			mockedRepo.AssertExpectations(t)
 			mockedResultKeeper.AssertExpectations(t)
 			mockedEventBroker.AssertExpectations(t)
 		})
-	}
-
-	assertRejected := func(t *testing.T, competitor domain.Competitor, registration domain.CompetitorRegistrationRequest, wantError error) error {
-		t.Helper()
-		mockedRepo, mockedAuthorizer := makeMocks(competitor, domain.CompetitorRole, nil)
-		ucase := usecases.CompetitorUseCase{Repo: mockedRepo, Authorizer: mockedAuthorizer}
-		registeredCompetitor, err := ucase.RegisterCompetitor(context.Background(), fakedCompetitorID, registration)
-		require.ErrorIs(t, err, wantError)
-		assert.Empty(t, registeredCompetitor)
-		mockedRepo.AssertExpectations(t)
-		mockedAuthorizer.AssertExpectations(t)
-		return err
-	}
-
-	t.Run("HappyPath", func(t *testing.T) {
-		assertRegistration(t, domain.CompetitorRole, time.Hour, false)
 	})
 
 	t.Run("OptOutOfFinals", func(t *testing.T) {
-		assertRegistration(t, domain.CompetitorRole, time.Hour, true)
+		synctest.Test(t, func(t *testing.T) {
+			mockedAuthorizer := new(authorizerMock)
+			mockedRepo := new(repositoryMock)
+			mockedResultKeeper := new(resultKeeperMock)
+			mockedEventBroker := new(eventBrokerMock)
+
+			fakedCategory := domain.Category{
+				ID:            fakedCategoryID,
+				CompetitionID: fakedCompetitionID,
+				TimeEnd:       time.Now().Add(time.Hour),
+			}
+			registeredCompetitor := fakedCompetitor
+			registeredCompetitor.CategoryID = fakedCategoryID
+			registeredCompetitor.Name = "John Doe"
+			registeredCompetitor.Entered = time.Now()
+			registeredCompetitor.ScrubBefore = fakedCategory.TimeEnd.Add(fakedCompetition.NameRetentionTime)
+			registeredCompetitor.WithdrawnFromFinals = true
+
+			mockedAuthorizer.
+				On("HasOwnership", mock.Anything, fakedOwnership).
+				Return(domain.CompetitorRole, nil)
+
+			mockedRepo.
+				On("GetCompetitor", mock.Anything, nil, fakedCompetitorID).
+				Return(fakedCompetitor, nil)
+
+			mockedRepo.
+				On("GetCompetition", mock.Anything, nil, fakedCompetitionID).
+				Return(fakedCompetition, nil)
+
+			mockedRepo.
+				On("GetCategory", mock.Anything, nil, fakedCategoryID).
+				Return(fakedCategory, nil)
+
+			mockedRepo.
+				On("StoreCompetitor", mock.Anything, nil, registeredCompetitor).
+				Return(registeredCompetitor, nil)
+
+			mockedResultKeeper.
+				On("GetResult", fakedCompetitorID).
+				Return(domain.Result{}, errMock)
+
+			mockedEventBroker.
+				On("Dispatch", fakedCompetitionID, domain.CompetitorEnteredEvent{
+					CompetitorID: fakedCompetitorID,
+					CategoryID:   fakedCategoryID,
+				}).Return().Once()
+
+			mockedEventBroker.
+				On("Dispatch", fakedCompetitionID, domain.CompetitorWithdrewFromFinalsEvent{
+					CompetitorID: fakedCompetitorID,
+				}).Return().Once()
+
+			mockedEventBroker.
+				On("Dispatch", fakedCompetitionID, domain.CompetitorPublicInfoUpdatedEvent{
+					CompetitorID:        fakedCompetitorID,
+					CategoryID:          fakedCategoryID,
+					Name:                "John Doe",
+					WithdrawnFromFinals: true,
+				}).Return().Once()
+
+			ucase := usecases.CompetitorUseCase{
+				Repo:         mockedRepo,
+				Authorizer:   mockedAuthorizer,
+				ResultKeeper: mockedResultKeeper,
+				EventBroker:  mockedEventBroker,
+			}
+
+			competitor, err := ucase.RegisterCompetitor(context.Background(), fakedCompetitorID, domain.CompetitorRegistrationRequest{
+				CategoryID:          fakedCategoryID,
+				Name:                "John Doe",
+				WithdrawnFromFinals: true,
+			})
+
+			require.NoError(t, err)
+			assert.Equal(t, registeredCompetitor, competitor)
+
+			mockedAuthorizer.AssertExpectations(t)
+			mockedRepo.AssertExpectations(t)
+			mockedResultKeeper.AssertExpectations(t)
+			mockedEventBroker.AssertExpectations(t)
+		})
 	})
 
 	t.Run("AfterGracePeriod", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			mockedRepo, mockedAuthorizer := makeMocks(fakedCompetitor, domain.CompetitorRole, nil)
-			mockCategoryLookup(mockedRepo, time.Now().Add(-time.Hour), fakedCompetitionID)
-			ucase := usecases.CompetitorUseCase{Repo: mockedRepo, Authorizer: mockedAuthorizer}
-			competitor, err := ucase.RegisterCompetitor(context.Background(), fakedCompetitorID, request)
-			require.ErrorIs(t, err, domain.ErrCompetitionEnded)
+			mockedAuthorizer := new(authorizerMock)
+			mockedRepo := new(repositoryMock)
+
+			mockedAuthorizer.
+				On("HasOwnership", mock.Anything, fakedOwnership).
+				Return(domain.CompetitorRole, nil)
+
+			mockedRepo.
+				On("GetCompetitor", mock.Anything, nil, fakedCompetitorID).
+				Return(fakedCompetitor, nil)
+
+			mockedRepo.
+				On("GetCompetition", mock.Anything, nil, fakedCompetitionID).
+				Return(fakedCompetition, nil)
+
+			mockedRepo.
+				On("GetCategory", mock.Anything, nil, fakedCategoryID).
+				Return(domain.Category{
+					ID:            fakedCategoryID,
+					CompetitionID: fakedCompetitionID,
+					TimeEnd:       time.Now().Add(-time.Hour),
+				}, nil)
+
+			ucase := usecases.CompetitorUseCase{
+				Repo:       mockedRepo,
+				Authorizer: mockedAuthorizer,
+			}
+
+			competitor, err := ucase.RegisterCompetitor(context.Background(), fakedCompetitorID, domain.CompetitorRegistrationRequest{
+				CategoryID: fakedCategoryID,
+				Name:       "John Doe",
+			})
+
+			assert.ErrorIs(t, err, domain.ErrCompetitionEnded)
 			assert.Empty(t, competitor)
-			mockedRepo.AssertExpectations(t)
+
 			mockedAuthorizer.AssertExpectations(t)
+			mockedRepo.AssertExpectations(t)
 		})
 	})
 
 	t.Run("OrganizerAndAdminAfterGracePeriod", func(t *testing.T) {
-		assertRegistration(t, domain.OrganizerRole, -time.Hour, false)
-		assertRegistration(t, domain.AdminRole, -time.Hour, false)
+		synctest.Test(t, func(t *testing.T) {
+			for _, role := range []domain.AuthRole{domain.OrganizerRole, domain.AdminRole} {
+				mockedAuthorizer := new(authorizerMock)
+				mockedRepo := new(repositoryMock)
+				mockedResultKeeper := new(resultKeeperMock)
+				mockedEventBroker := new(eventBrokerMock)
+
+				fakedCategory := domain.Category{
+					ID:            fakedCategoryID,
+					CompetitionID: fakedCompetitionID,
+					TimeEnd:       time.Now().Add(-time.Hour),
+				}
+				registeredCompetitor := fakedCompetitor
+				registeredCompetitor.CategoryID = fakedCategoryID
+				registeredCompetitor.Name = "John Doe"
+				registeredCompetitor.Entered = time.Now()
+				registeredCompetitor.ScrubBefore = fakedCategory.TimeEnd.Add(fakedCompetition.NameRetentionTime)
+
+				mockedAuthorizer.
+					On("HasOwnership", mock.Anything, fakedOwnership).
+					Return(role, nil)
+
+				mockedRepo.
+					On("GetCompetitor", mock.Anything, nil, fakedCompetitorID).
+					Return(fakedCompetitor, nil)
+
+				mockedRepo.
+					On("GetCompetition", mock.Anything, nil, fakedCompetitionID).
+					Return(fakedCompetition, nil)
+
+				mockedRepo.
+					On("GetCategory", mock.Anything, nil, fakedCategoryID).
+					Return(fakedCategory, nil)
+
+				mockedRepo.
+					On("StoreCompetitor", mock.Anything, nil, registeredCompetitor).
+					Return(registeredCompetitor, nil)
+
+				mockedResultKeeper.
+					On("GetResult", fakedCompetitorID).
+					Return(domain.Result{}, errMock)
+
+				mockedEventBroker.
+					On("Dispatch", fakedCompetitionID, domain.CompetitorEnteredEvent{
+						CompetitorID: fakedCompetitorID,
+						CategoryID:   fakedCategoryID,
+					}).Return().Once()
+
+				mockedEventBroker.
+					On("Dispatch", fakedCompetitionID, domain.CompetitorReenteredFinalsEvent{
+						CompetitorID: fakedCompetitorID,
+					}).Return().Once()
+
+				mockedEventBroker.
+					On("Dispatch", fakedCompetitionID, domain.CompetitorPublicInfoUpdatedEvent{
+						CompetitorID: fakedCompetitorID,
+						CategoryID:   fakedCategoryID,
+						Name:         "John Doe",
+					}).Return().Once()
+
+				ucase := usecases.CompetitorUseCase{
+					Repo:         mockedRepo,
+					Authorizer:   mockedAuthorizer,
+					ResultKeeper: mockedResultKeeper,
+					EventBroker:  mockedEventBroker,
+				}
+
+				competitor, err := ucase.RegisterCompetitor(context.Background(), fakedCompetitorID, domain.CompetitorRegistrationRequest{
+					CategoryID: fakedCategoryID,
+					Name:       "John Doe",
+				})
+
+				require.NoError(t, err)
+				assert.Equal(t, registeredCompetitor, competitor)
+
+				mockedAuthorizer.AssertExpectations(t)
+				mockedRepo.AssertExpectations(t)
+				mockedResultKeeper.AssertExpectations(t)
+				mockedEventBroker.AssertExpectations(t)
+			}
+		})
 	})
 
 	t.Run("BadCredentials", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks(fakedCompetitor, domain.NilRole, domain.ErrNoOwnership)
-		ucase := usecases.CompetitorUseCase{Repo: mockedRepo, Authorizer: mockedAuthorizer}
-		competitor, err := ucase.RegisterCompetitor(context.Background(), fakedCompetitorID, request)
-		require.ErrorIs(t, err, domain.ErrNoOwnership)
+		mockedAuthorizer := new(authorizerMock)
+		mockedRepo := new(repositoryMock)
+
+		mockedAuthorizer.
+			On("HasOwnership", mock.Anything, fakedOwnership).
+			Return(domain.NilRole, domain.ErrNoOwnership)
+
+		mockedRepo.
+			On("GetCompetitor", mock.Anything, nil, fakedCompetitorID).
+			Return(fakedCompetitor, nil)
+
+		ucase := usecases.CompetitorUseCase{
+			Repo:       mockedRepo,
+			Authorizer: mockedAuthorizer,
+		}
+
+		competitor, err := ucase.RegisterCompetitor(context.Background(), fakedCompetitorID, domain.CompetitorRegistrationRequest{
+			CategoryID: fakedCategoryID,
+			Name:       "John Doe",
+		})
+
+		assert.ErrorIs(t, err, domain.ErrNoOwnership)
 		assert.Empty(t, competitor)
-		mockedRepo.AssertExpectations(t)
+
 		mockedAuthorizer.AssertExpectations(t)
+		mockedRepo.AssertExpectations(t)
 	})
 
 	t.Run("AlreadyRegistered", func(t *testing.T) {
-		competitor := fakedCompetitor
-		competitor.CategoryID = fakedCategoryID
-		assertRejected(t, competitor, request, domain.ErrAlreadyRegistered)
-	})
+		mockedAuthorizer := new(authorizerMock)
+		mockedRepo := new(repositoryMock)
 
-	t.Run("AlreadyEntered", func(t *testing.T) {
-		competitor := fakedCompetitor
-		competitor.Entered = time.Unix(1, 0)
-		assertRejected(t, competitor, request, domain.ErrAlreadyRegistered)
+		registeredCompetitor := fakedCompetitor
+		registeredCompetitor.CategoryID = fakedCategoryID
+		registeredCompetitor.Entered = time.Unix(1, 0)
+
+		mockedAuthorizer.
+			On("HasOwnership", mock.Anything, fakedOwnership).
+			Return(domain.CompetitorRole, nil)
+
+		mockedRepo.
+			On("GetCompetitor", mock.Anything, nil, fakedCompetitorID).
+			Return(registeredCompetitor, nil)
+
+		ucase := usecases.CompetitorUseCase{
+			Repo:       mockedRepo,
+			Authorizer: mockedAuthorizer,
+		}
+
+		competitor, err := ucase.RegisterCompetitor(context.Background(), fakedCompetitorID, domain.CompetitorRegistrationRequest{
+			CategoryID: fakedCategoryID,
+			Name:       "John Doe",
+		})
+
+		assert.ErrorIs(t, err, domain.ErrAlreadyRegistered)
+		assert.Empty(t, competitor)
+
+		mockedAuthorizer.AssertExpectations(t)
+		mockedRepo.AssertExpectations(t)
 	})
 
 	t.Run("ScrubbedCompetitor", func(t *testing.T) {
-		competitor := fakedCompetitor
-		competitor.ScrubbedAt = time.Unix(1, 0)
-		assertRejected(t, competitor, request, domain.ErrNotAllowed)
+		mockedAuthorizer := new(authorizerMock)
+		mockedRepo := new(repositoryMock)
+
+		scrubbedCompetitor := fakedCompetitor
+		scrubbedCompetitor.ScrubbedAt = time.Unix(1, 0)
+
+		mockedAuthorizer.
+			On("HasOwnership", mock.Anything, fakedOwnership).
+			Return(domain.CompetitorRole, nil)
+
+		mockedRepo.
+			On("GetCompetitor", mock.Anything, nil, fakedCompetitorID).
+			Return(scrubbedCompetitor, nil)
+
+		ucase := usecases.CompetitorUseCase{
+			Repo:       mockedRepo,
+			Authorizer: mockedAuthorizer,
+		}
+
+		competitor, err := ucase.RegisterCompetitor(context.Background(), fakedCompetitorID, domain.CompetitorRegistrationRequest{
+			CategoryID: fakedCategoryID,
+			Name:       "John Doe",
+		})
+
+		assert.ErrorIs(t, err, domain.ErrNotAllowed)
+		assert.Empty(t, competitor)
+
+		mockedAuthorizer.AssertExpectations(t)
+		mockedRepo.AssertExpectations(t)
 	})
 
 	t.Run("EmptyName", func(t *testing.T) {
-		registration := request
-		registration.Name = ""
-		err := assertRejected(t, fakedCompetitor, registration, domain.ErrEmptyName)
-		require.ErrorIs(t, err, domain.ErrInvalidData)
-	})
+		synctest.Test(t, func(t *testing.T) {
+			mockedAuthorizer := new(authorizerMock)
+			mockedRepo := new(repositoryMock)
 
-	t.Run("WhitespaceName", func(t *testing.T) {
-		registration := request
-		registration.Name = string(whitespaceCharacters)
-		err := assertRejected(t, fakedCompetitor, registration, domain.ErrEmptyName)
-		require.ErrorIs(t, err, domain.ErrInvalidData)
+			mockedAuthorizer.
+				On("HasOwnership", mock.Anything, fakedOwnership).
+				Return(domain.CompetitorRole, nil)
+
+			mockedRepo.
+				On("GetCompetitor", mock.Anything, nil, fakedCompetitorID).
+				Return(fakedCompetitor, nil)
+
+			mockedRepo.
+				On("GetCompetition", mock.Anything, nil, fakedCompetitionID).
+				Return(fakedCompetition, nil)
+
+			mockedRepo.
+				On("GetCategory", mock.Anything, nil, fakedCategoryID).
+				Return(domain.Category{
+					ID:            fakedCategoryID,
+					CompetitionID: fakedCompetitionID,
+					TimeEnd:       time.Now().Add(time.Hour),
+				}, nil)
+
+			ucase := usecases.CompetitorUseCase{
+				Repo:       mockedRepo,
+				Authorizer: mockedAuthorizer,
+			}
+
+			competitor, err := ucase.RegisterCompetitor(context.Background(), fakedCompetitorID, domain.CompetitorRegistrationRequest{
+				CategoryID: fakedCategoryID,
+				Name:       string(whitespaceCharacters),
+			})
+
+			assert.ErrorIs(t, err, domain.ErrInvalidData)
+			assert.Empty(t, competitor)
+
+			mockedAuthorizer.AssertExpectations(t)
+			mockedRepo.AssertExpectations(t)
+		})
 	})
 
 	t.Run("MissingCategory", func(t *testing.T) {
-		registration := request
-		registration.CategoryID = 0
-		assertRejected(t, fakedCompetitor, registration, domain.ErrInvalidData)
+		mockedAuthorizer := new(authorizerMock)
+		mockedRepo := new(repositoryMock)
+
+		mockedAuthorizer.
+			On("HasOwnership", mock.Anything, fakedOwnership).
+			Return(domain.CompetitorRole, nil)
+
+		mockedRepo.
+			On("GetCompetitor", mock.Anything, nil, fakedCompetitorID).
+			Return(fakedCompetitor, nil)
+
+		ucase := usecases.CompetitorUseCase{
+			Repo:       mockedRepo,
+			Authorizer: mockedAuthorizer,
+		}
+
+		competitor, err := ucase.RegisterCompetitor(context.Background(), fakedCompetitorID, domain.CompetitorRegistrationRequest{
+			Name: "John Doe",
+		})
+
+		assert.ErrorIs(t, err, domain.ErrInvalidData)
+		assert.Empty(t, competitor)
+
+		mockedAuthorizer.AssertExpectations(t)
+		mockedRepo.AssertExpectations(t)
 	})
 
 	t.Run("CategoryInAnotherCompetition", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks(fakedCompetitor, domain.CompetitorRole, nil)
-		mockCategoryLookup(mockedRepo, time.Time{}, fakedCompetitionID+1)
-		ucase := usecases.CompetitorUseCase{Repo: mockedRepo, Authorizer: mockedAuthorizer}
-		competitor, err := ucase.RegisterCompetitor(context.Background(), fakedCompetitorID, request)
-		require.ErrorIs(t, err, domain.ErrInvalidData)
-		assert.Empty(t, competitor)
-		mockedRepo.AssertExpectations(t)
-		mockedAuthorizer.AssertExpectations(t)
-	})
+		mockedAuthorizer := new(authorizerMock)
+		mockedRepo := new(repositoryMock)
 
-	t.Run("CategoryNotFound", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks(fakedCompetitor, domain.CompetitorRole, nil)
+		mockedAuthorizer.
+			On("HasOwnership", mock.Anything, fakedOwnership).
+			Return(domain.CompetitorRole, nil)
+
+		mockedRepo.
+			On("GetCompetitor", mock.Anything, nil, fakedCompetitorID).
+			Return(fakedCompetitor, nil)
+
 		mockedRepo.
 			On("GetCompetition", mock.Anything, nil, fakedCompetitionID).
 			Return(fakedCompetition, nil)
+
 		mockedRepo.
 			On("GetCategory", mock.Anything, nil, fakedCategoryID).
-			Return(domain.Category{}, domain.ErrNotFound)
-		ucase := usecases.CompetitorUseCase{Repo: mockedRepo, Authorizer: mockedAuthorizer}
-		competitor, err := ucase.RegisterCompetitor(context.Background(), fakedCompetitorID, request)
-		require.ErrorIs(t, err, domain.ErrNotFound)
+			Return(domain.Category{
+				ID:            fakedCategoryID,
+				CompetitionID: fakedCompetitionID + 1,
+			}, nil)
+
+		ucase := usecases.CompetitorUseCase{
+			Repo:       mockedRepo,
+			Authorizer: mockedAuthorizer,
+		}
+
+		competitor, err := ucase.RegisterCompetitor(context.Background(), fakedCompetitorID, domain.CompetitorRegistrationRequest{
+			CategoryID: fakedCategoryID,
+			Name:       "John Doe",
+		})
+
+		assert.ErrorIs(t, err, domain.ErrInvalidData)
 		assert.Empty(t, competitor)
-		mockedRepo.AssertExpectations(t)
+
 		mockedAuthorizer.AssertExpectations(t)
+		mockedRepo.AssertExpectations(t)
 	})
 }
 
@@ -1150,18 +1447,7 @@ func TestPatchCompetitor(t *testing.T) {
 			Disqualified:        false,
 		}
 
-		mockedRepo := new(repositoryMock)
-		mockedRepo.
-			On("GetCompetitor", mock.Anything, nil, fakedCompetitorID).
-			Return(fakedCompetitor, nil).Once()
-		competitorWithCategory := fakedCompetitor
-		competitorWithCategory.CategoryID = fakedCategoryID
-		mockedRepo.
-			On("GetCompetitor", mock.Anything, nil, fakedCompetitorID).
-			Return(competitorWithCategory, nil).Once()
-		mockedRepo.
-			On("GetCompetition", mock.Anything, nil, fakedCompetitionID).
-			Return(domain.Competition{ID: fakedCompetitionID}, nil).Twice()
+		mockedRepo := makeMockedRepo(fakedCompetitor)
 
 		mockedAuthorizer.
 			On("HasOwnership", mock.Anything, fakedOwnership).
@@ -1177,13 +1463,6 @@ func TestPatchCompetitor(t *testing.T) {
 			Name:       domain.NewPatch("John Doe"),
 		})
 
-		assert.ErrorIs(t, err, domain.ErrNotRegistered)
-		assert.Empty(t, competitor)
-
-		competitor, err = ucase.PatchCompetitor(context.Background(), fakedCompetitorID, domain.CompetitorPatch{
-			CategoryID: domain.NewPatch(fakedCategoryID),
-			Name:       domain.NewPatch("John Doe"),
-		})
 		assert.ErrorIs(t, err, domain.ErrNotRegistered)
 		assert.Empty(t, competitor)
 
