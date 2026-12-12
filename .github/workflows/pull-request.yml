@@ -112,6 +112,8 @@ jobs:
           HOME: /root
           BASE_URL: https://host.docker.internal:8443
           TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+          E2E_ADMIN_USERNAME: ${{ secrets.E2E_ADMIN_USERNAME }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
