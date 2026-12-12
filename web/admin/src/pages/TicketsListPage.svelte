@@ -11,6 +11,7 @@
   import "@awesome.me/webawesome/dist/components/switch/switch.js";
   import type WaSwitch from "@awesome.me/webawesome/dist/components/switch/switch.js";
   import {
+    EmptyState,
     RegistrationCode,
     Table,
     type ColumnDefinition,
@@ -212,6 +213,19 @@
   {/if}
 {/snippet}
 
+{#snippet createButton()}
+  <wa-button
+    size="s"
+    variant="neutral"
+    appearance="accent"
+    onclick={() => createTicketsDialog?.open()}
+    disabled={remainingCodes === undefined || remainingCodes === 0}
+  >
+    <wa-icon slot="start" name="plus"></wa-icon>
+    Create tickets
+  </wa-button>
+{/snippet}
+
 {#if competition}
   <wa-breadcrumb>
     <wa-breadcrumb-item
@@ -237,41 +251,34 @@
     competition. These tickets may be printed on paper and distributed on site.
   </p>
 
-  <div class="controls">
-    <div class="selection-actions">
-      <wa-button
-        size="s"
-        variant="neutral"
-        appearance="accent"
-        onclick={() => createTicketsDialog?.open()}
-        disabled={remainingCodes === undefined || remainingCodes === 0}
-      >
-        <wa-icon slot="start" name="plus"></wa-icon>
-        Create tickets
-      </wa-button>
-      <a href={printUrl} target="_blank">
-        <wa-button
-          size="s"
-          appearance="outlined"
-          disabled={selectedCount === 0}
-        >
-          <wa-icon name="print" slot="start"></wa-icon>
-          Print selected
-          {#if selectedCount > 0}
-            <wa-badge variant="neutral" pill>{selectedCount}</wa-badge>
-          {/if}
-        </wa-button>
-      </a>
-    </div>
+  {#if competitors && competitors.length > 0}
+    <div class="controls">
+      <div class="selection-actions">
+        {@render createButton()}
+        <a href={printUrl} target="_blank">
+          <wa-button
+            size="s"
+            appearance="outlined"
+            disabled={selectedCount === 0}
+          >
+            <wa-icon name="print" slot="start"></wa-icon>
+            Print selected
+            {#if selectedCount > 0}
+              <wa-badge variant="neutral" pill>{selectedCount}</wa-badge>
+            {/if}
+          </wa-button>
+        </a>
+      </div>
 
-    <wa-switch
-      size="s"
-      checked={showUnusedOnly}
-      onchange={handleToggleUnusedOnly}
-    >
-      Show unused only
-    </wa-switch>
-  </div>
+      <wa-switch
+        size="s"
+        checked={showUnusedOnly}
+        onchange={handleToggleUnusedOnly}
+      >
+        Show unused only
+      </wa-switch>
+    </div>
+  {/if}
 
   <CreateTicketsDialog
     bind:this={createTicketsDialog}
@@ -284,6 +291,20 @@
     <Loader />
   {:else if filteredCompetitors.length > 0}
     <Table {columns} data={filteredCompetitors} getId={({ id }) => id}></Table>
+  {:else if competitors?.length === 0}
+    <EmptyState
+      title="No tickets yet"
+      description="Create tickets to let competitors register for your competition."
+    >
+      {#snippet actions()}
+        {@render createButton()}
+      {/snippet}
+    </EmptyState>
+  {:else}
+    <EmptyState
+      title="No unused tickets"
+      description="All tickets have been used. Turn off the filter to see all tickets."
+    />
   {/if}
 {/if}
 
