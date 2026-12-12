@@ -47,6 +47,7 @@
 - Validator tests must keep one valid base-case test per validator and distinct validation mode to verify that the base fixture is accepted. Otherwise, cover invalid inputs and validation errors only; do not add extra valid-input or boundary cases.
 - Always validate `domain.Tick` and `scores.Tick` test fixtures with `testutils.MustTick`, including after mutations. Only bypass validation for deliberately invalid inputs and zero-value "not found" placeholders.
 - Use `testing/synctest` (via `synctest.Test`) when assertions or synchronization depend on time, not merely because the code calls `time.Now()`.
+- Test as close to boundaries as possible, especially with `synctest`; use one nanosecond past a time boundary when testing rejection after it.
 
 ## Common Tasks
 

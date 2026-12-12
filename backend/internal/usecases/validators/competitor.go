@@ -1,7 +1,6 @@
 package validators
 
 import (
-	"strings"
 	"time"
 	"unicode/utf8"
 
@@ -16,8 +15,6 @@ type CompetitorValidator struct {
 
 func (v CompetitorValidator) Validate(competitor domain.Competitor) error {
 	switch {
-	case !competitor.Entered.IsZero() && competitor.ScrubbedAt.IsZero() && strings.TrimSpace(competitor.Name) == "":
-		fallthrough
 	case utf8.RuneCountInString(competitor.Name) > 64:
 		fallthrough
 	case !competitor.ScrubBefore.IsZero() && competitor.ScrubBefore.Before(time.Unix(1, 0)):
