@@ -1,6 +1,7 @@
 <script lang="ts">
   import EditProfile from "@/pages/EditProfile.svelte";
   import Loading from "@/pages/Loading.svelte";
+  import Problem from "@/pages/Problem.svelte";
   import Register from "@/pages/Register.svelte";
   import Scorecard from "@/pages/Scorecard.svelte";
   import Start from "@/pages/Start.svelte";
@@ -112,6 +113,11 @@
         <Router>
           <Route path="/:code/register"><Register /></Route>
           <Route path="/:code/edit"><EditProfile /></Route>
+          <Route path="/:code/problems/:problemId" let:params>
+            {#key params.problemId}
+              <Problem problemId={Number(params.problemId)} />
+            {/key}
+          </Route>
           <Route path="/:code"><Scorecard /></Route>
           <Route path="/"><Start /></Route>
         </Router>

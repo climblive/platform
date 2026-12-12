@@ -501,6 +501,7 @@
                     ({ problemId }) => problemId === problem.id,
                   )}
                   <ProblemView
+                    href={`/${$session.registrationCode}/problems/${problem.id}`}
                     {problem}
                     {tick}
                     disabled={["NOT_STARTED", "ENDED"].includes(

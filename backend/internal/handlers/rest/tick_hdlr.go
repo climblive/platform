@@ -10,6 +10,7 @@ import (
 type tickUseCase interface {
 	GetTicksByCompetitor(ctx context.Context, competitorID domain.CompetitorID) ([]domain.Tick, error)
 	GetTicksByCompetition(ctx context.Context, competitionID domain.CompetitionID) ([]domain.Tick, error)
+	GetTicksByProblem(ctx context.Context, problemID domain.ProblemID) ([]domain.Tick, error)
 	DeleteTick(ctx context.Context, tickID domain.TickID) error
 	PutTick(ctx context.Context, competitorID domain.CompetitorID, tick domain.Tick) (domain.Tick, error)
 }
@@ -25,6 +26,7 @@ func InstallTickHandler(mux *Mux, tickUseCase tickUseCase) {
 
 	mux.HandleFunc("GET", "/competitors/{competitorID}/ticks", handler.GetTicksByCompetitor)
 	mux.HandleFunc("GET", "/competitions/{competitionID}/ticks", handler.GetTicksByCompetition)
+	mux.HandleFunc("GET", "/problems/{problemID}/ticks", handler.GetTicksByProblem)
 	mux.HandleFunc("PUT", "/competitors/{competitorID}/ticks", handler.PutTick)
 	mux.HandleFunc("DELETE", "/ticks/{tickID}", handler.DeleteTick)
 }
@@ -53,6 +55,22 @@ func (hdlr *tickHandler) GetTicksByCompetition(w http.ResponseWriter, r *http.Re
 	}
 
 	ticks, err := hdlr.tickUseCase.GetTicksByCompetition(r.Context(), competitionID)
+	if err != nil {
+		handleError(w, err)
+		return
+	}
+
+	writeResponse(w, http.StatusOK, ticks)
+}
+
+func (hdlr *tickHandler) GetTicksByProblem(w http.ResponseWriter, r *http.Request) {
+	problemID, err := parseResourceID[domain.ProblemID](r.PathValue("problemID"))
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	ticks, err := hdlr.tickUseCase.GetTicksByProblem(r.Context(), problemID)
 	if err != nil {
 		handleError(w, err)
 		return

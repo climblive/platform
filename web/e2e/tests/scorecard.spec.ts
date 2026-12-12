@@ -290,6 +290,126 @@ test("back to scorecard discards unsaved profile changes", async ({ page }) => {
   await expect(page.getByText("Albert Einstein")).toBeVisible();
 });
 
+test("problem page loads anonymous ticks on demand and supports simple ticking", async ({
+  page,
+}) => {
+  const tickRequests: string[] = [];
+  page.on("request", (request) => {
+    if (/\/problems\/\d+\/ticks$/.test(request.url())) {
+      tickRequests.push(request.url());
+    }
+  });
+  await page.goto("/ABCD0003");
+  const problem = page.getByRole("region", { name: "Problem 1", exact: true });
+  await expect(problem).toBeVisible();
+  expect(tickRequests).toHaveLength(0);
+
+  const responsePromise = page.waitForResponse((response) =>
+    response.url().endsWith("/problems/1/ticks"),
+  );
+  await problem
+    .getByRole("link", { name: "View problem #1", exact: true })
+    .click();
+  await page.waitForURL("/ABCD0003/problems/1");
+  await expect(
+    page.getByRole("heading", { name: "Problem #1", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Very slippery")).toBeVisible();
+  await expect(page.locator("header svg circle")).toHaveAttribute(
+    "fill",
+    "#ef4444",
+  );
+  await expect(page.locator("header svg path")).toHaveAttribute(
+    "fill",
+    "#eab308",
+  );
+
+  const response = await responsePromise;
+  expect(response.ok()).toBe(true);
+  const ticks = await response.json();
+  expect(ticks).toHaveLength(1);
+  expect(Object.keys(ticks[0]).sort()).toEqual(
+    [
+      "id",
+      "timestamp",
+      "problemId",
+      "revision",
+      "zone1",
+      "attemptsZone1",
+      "zone2",
+      "attemptsZone2",
+      "top",
+      "attemptsTop",
+    ].sort(),
+  );
+  const table = page.getByRole("table", { name: "All ticks for problem #1" });
+  await expect(table.getByRole("row")).toHaveCount(2);
+  await expect(table).not.toContainText("Albert Einstein");
+  await expect(table).not.toContainText("Phyllis Lapin-Vance");
+
+  await page.getByRole("button", { name: "Flash", exact: true }).click();
+  await expect(table.getByRole("row")).toHaveCount(3);
+  await expect(
+    table.getByRole("cell", { name: "Flash", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Remove tick", exact: true }).click();
+  await expect(table.getByRole("row")).toHaveCount(2);
+
+  await page.getByRole("link", { name: "Scorecard", exact: true }).click();
+  await page.waitForURL("/ABCD0003");
+  await expect(problem).toBeVisible();
+});
+
+test("problem deep link supports advanced ticking and an empty tick table", async ({
+  page,
+}) => {
+  await page.goto("/ABCD0006/problems/6");
+  await expect(
+    page.getByRole("heading", { name: "Problem #1", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("No ticks yet", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Add failed attempt" }).click();
+  await expect(page.getByRole("status", { name: "Attempts" })).toContainText(
+    "1",
+  );
+  const table = page.getByRole("table", { name: "All ticks for problem #1" });
+  await expect(table.getByRole("row")).toHaveCount(2);
+  await expect(
+    table.getByRole("columnheader", { name: "Attempts", exact: true }),
+  ).toBeVisible();
+  await page.getByRole("button", { name: "Remove tick", exact: true }).click();
+  await expect(page.getByText("No ticks yet", { exact: true })).toBeVisible();
+});
+
+test("problem page disables ticking after the category ends", async ({
+  page,
+}) => {
+  await page.clock.install({ time: new Date("2027-01-01T01:00:00") });
+  await page.goto("/ABCD0003/problems/1");
+  await expect(
+    page.getByText("Ticking is closed for your category."),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Flash", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("button", { name: "Top", exact: true }),
+  ).toBeDisabled();
+  await expect(
+    page.getByRole("table", { name: "All ticks for problem #1" }),
+  ).toBeVisible();
+});
+
+test("problem page handles an unknown problem", async ({ page }) => {
+  await page.goto("/ABCD0003/problems/999999");
+  await expect(
+    page.getByText("Problem not found", { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Scorecard", exact: true }),
+  ).toBeVisible();
+});
+
 test("tick and untick all problems", async ({ page }) => {
   await page.goto("/ABCD0003");
   const summary = page.locator(".summary");

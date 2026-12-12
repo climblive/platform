@@ -1,12 +1,9 @@
 <script lang="ts">
   import { getProblemPoints } from "@/utils/problemPoints";
-  import {
-    HoldColorIndicator,
-    ProblemDescription,
-    Score,
-  } from "@climblive/lib/components";
+  import { HoldColorIndicator, Score } from "@climblive/lib/components";
   import type { PointValue, Problem, Tick } from "@climblive/lib/models";
   import { renderLabel } from "@climblive/lib/utils";
+  import { link } from "svelte-routing";
   import TickDialog from "./TickDialog.svelte";
 
   type ScorecardProblem = Problem & {
@@ -20,6 +17,7 @@
     counted: boolean;
     enablePoints: boolean;
     enableAttempts: boolean;
+    href: string;
   }
 
   const {
@@ -29,6 +27,7 @@
     counted,
     enablePoints,
     enableAttempts,
+    href,
   }: Props = $props();
 
   const points = $derived(getProblemPoints(problem, problem.pointValue));
@@ -39,52 +38,52 @@
   data-flashed={tick?.attemptsTop === 1}
   aria-label={`Problem ${problem.label}`}
 >
-  <HoldColorIndicator
-    primary={problem.holdColorPrimary}
-    secondary={problem.holdColorSecondary}
-    --height="1.25rem"
-    --width="1.25rem"
-  />
-  <span class="number">{renderLabel(problem.label)}</span>
-  <span class="points">
-    {#if enablePoints}
-      <span class="top">
+  <a
+    class="problem-link"
+    {href}
+    use:link
+    aria-label={`View problem ${renderLabel(problem.label)}`}
+  >
+    <HoldColorIndicator
+      primary={problem.holdColorPrimary}
+      secondary={problem.holdColorSecondary}
+      --height="1.25rem"
+      --width="1.25rem"
+    />
+    <span class="number">{renderLabel(problem.label)}</span>
+    <span class="points">
+      {#if enablePoints}
+        <span class="top">
+          <Score
+            value={points.top + "p"}
+            compactThreshold={points.flashBonus > 0 ? 999 : 9_999_999}
+          />
+          {#if points.flashBonus > 0}
+            <span class="flash">
+              +
+              <Score value={points.flashBonus + "p"} compactThreshold={999} />
+            </span>
+          {/if}
+        </span>
+      {/if}
+    </span>
+    <div class="score" class:uncounted={!counted}>
+      {#if enablePoints && tick && problem.pointValue?.current !== undefined}
         <Score
-          value={points.top + "p"}
-          compactThreshold={points.flashBonus > 0 ? 999 : 9_999_999}
+          value={problem.pointValue.current + "p"}
+          prefix={counted ? "+" : undefined}
+          compactThreshold={9_999}
+          animate={counted}
         />
-        {#if points.flashBonus > 0}
-          <span class="flash">
-            +
-            <Score value={points.flashBonus + "p"} compactThreshold={999} />
-          </span>
-        {/if}
-      </span>
-    {/if}
-
-    {#if problem.description}
-      <ProblemDescription
-        description={problem.description}
-        label={problem.label}
-      />
-    {/if}
-  </span>
-  <div class="score" class:uncounted={!counted}>
-    {#if enablePoints && tick && problem.pointValue?.current !== undefined}
-      <Score
-        value={problem.pointValue.current + "p"}
-        prefix={counted ? "+" : undefined}
-        compactThreshold={9_999}
-        animate={counted}
-      />
-    {:else if !enablePoints && tick?.top}
-      +1t
-    {:else if !enablePoints && tick?.zone2 && problem.zone2Enabled}
-      +1z₂
-    {:else if !enablePoints && tick?.zone1 && problem.zone1Enabled}
-      +1z₁
-    {/if}
-  </div>
+      {:else if !enablePoints && tick?.top}
+        +1t
+      {:else if !enablePoints && tick?.zone2 && problem.zone2Enabled}
+        +1z₂
+      {:else if !enablePoints && tick?.zone1 && problem.zone1Enabled}
+        +1z₁
+      {/if}
+    </div>
+  </a>
 
   <TickDialog
     {problem}
@@ -114,8 +113,20 @@
     justify-items: end;
   }
 
+  .problem-link {
+    display: grid;
+    grid-template-columns: max-content max-content 1fr 1fr;
+    grid-column: 1 / -2;
+    gap: var(--wa-space-xs);
+    align-items: center;
+    height: 100%;
+    width: 100%;
+    color: inherit;
+  }
+
   @supports (grid-template-columns: subgrid) {
-    section {
+    section,
+    .problem-link {
       grid-template-columns: subgrid;
     }
   }

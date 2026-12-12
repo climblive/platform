@@ -16,7 +16,7 @@
       Omit<Tick, "id" | "timestamp">,
       unknown
     >;
-    open: boolean;
+    open?: boolean;
   }
 
   let {
@@ -24,8 +24,7 @@
     tick,
     pointValue,
     putTick,
-    // eslint-disable-next-line no-useless-assignment
-    open = $bindable(),
+    open = $bindable(false),
   }: Props = $props();
   let latestLocalRevision = $state(0);
 

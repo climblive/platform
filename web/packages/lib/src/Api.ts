@@ -406,6 +406,14 @@ export class ApiClient {
     return z.array(tickSchema).parse(result.data);
   };
 
+  getTicksByProblem = async (problemId: number) => {
+    const endpoint = `/problems/${problemId}/ticks`;
+
+    const result = await this.axiosInstance.get(endpoint);
+
+    return z.array(tickSchema).parse(result.data);
+  };
+
   putTick = async (
     competitorId: number,
     tick: Omit<Tick, "id" | "timestamp">,

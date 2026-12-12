@@ -17,6 +17,7 @@ type tickUseCaseRepository interface {
 	GetCompetitor(ctx context.Context, tx domain.Transaction, competitorID domain.CompetitorID) (domain.Competitor, error)
 	GetTicksByCompetitor(ctx context.Context, tx domain.Transaction, competitorID domain.CompetitorID) ([]domain.Tick, error)
 	GetTicksByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) ([]domain.Tick, error)
+	GetTicksByProblem(ctx context.Context, tx domain.Transaction, problemID domain.ProblemID) ([]domain.Tick, error)
 	GetCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) (domain.Competition, error)
 	GetCategory(ctx context.Context, tx domain.Transaction, categoryID domain.CategoryID) (domain.Category, error)
 	GetProblem(ctx context.Context, tx domain.Transaction, problemID domain.ProblemID) (domain.Problem, error)
@@ -61,6 +62,19 @@ func (uc *TickUseCase) GetTicksByCompetition(ctx context.Context, competitionID 
 	}
 
 	ticks, err := uc.Repo.GetTicksByCompetition(ctx, nil, competitionID)
+	if err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+
+	return ticks, nil
+}
+
+func (uc *TickUseCase) GetTicksByProblem(ctx context.Context, problemID domain.ProblemID) ([]domain.Tick, error) {
+	if _, err := uc.Repo.GetProblem(ctx, nil, problemID); err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+
+	ticks, err := uc.Repo.GetTicksByProblem(ctx, nil, problemID)
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}

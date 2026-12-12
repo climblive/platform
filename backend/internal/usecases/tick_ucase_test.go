@@ -168,6 +168,60 @@ func TestGetTicksByCompetition(t *testing.T) {
 	})
 }
 
+func TestGetTicksByProblem(t *testing.T) {
+	problemID := testutils.RandomResourceID[domain.ProblemID]()
+	ticks := []domain.Tick{
+		testutils.MustTick(domain.Tick{
+			ID:        testutils.RandomResourceID[domain.TickID](),
+			ProblemID: problemID,
+			Revision:  1,
+		}),
+		testutils.MustTick(domain.Tick{
+			ID:        testutils.RandomResourceID[domain.TickID](),
+			ProblemID: problemID,
+			Revision:  1,
+		}),
+	}
+
+	for _, tc := range []struct {
+		name       string
+		problemErr error
+		ticksErr   error
+		ticks      []domain.Tick
+	}{
+		{name: "AllTicks", ticks: ticks},
+		{name: "NoTicks", ticks: []domain.Tick{}},
+		{name: "ProblemNotFound", problemErr: domain.ErrNotFound},
+		{name: "ProblemRepositoryError", problemErr: errMock},
+		{name: "TickRepositoryError", ticksErr: errMock},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			repo := new(repositoryMock)
+			repo.On("GetProblem", mock.Anything, nil, problemID).
+				Return(domain.Problem{ID: problemID}, tc.problemErr).Once()
+			if tc.problemErr == nil {
+				repo.On("GetTicksByProblem", mock.Anything, nil, problemID).
+					Return(tc.ticks, tc.ticksErr).Once()
+			}
+
+			uc := usecases.TickUseCase{Repo: repo}
+			result, err := uc.GetTicksByProblem(t.Context(), problemID)
+			switch {
+			case tc.problemErr != nil:
+				require.ErrorIs(t, err, tc.problemErr)
+				assert.Nil(t, result)
+			case tc.ticksErr != nil:
+				require.ErrorIs(t, err, tc.ticksErr)
+				assert.Nil(t, result)
+			default:
+				require.NoError(t, err)
+				assert.Equal(t, tc.ticks, result)
+			}
+			repo.AssertExpectations(t)
+		})
+	}
+}
+
 func TestPutTick(t *testing.T) {
 	fakedCompetitorID := testutils.RandomResourceID[domain.CompetitorID]()
 	fakedCompetitionID := testutils.RandomResourceID[domain.CompetitionID]()

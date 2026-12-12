@@ -27,6 +27,15 @@ export const getTicksByCompetitionQuery = (competitionId: number) =>
       ApiClient.getInstance().getTicksByCompetition(competitionId),
   }));
 
+export const getTicksByProblemQuery = (problemId: number, enabled = true) =>
+  createQuery(() => ({
+    queryKey: ["ticks", { problemId }],
+    queryFn: async () => ApiClient.getInstance().getTicksByProblem(problemId),
+    enabled,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
+  }));
+
 export const putTickMutation = (competitorId: number) => {
   const client = useQueryClient();
 
@@ -83,6 +92,11 @@ export const updateTickInQueryCache = (
 
   queryClient.setQueryData<Tick[]>(queryKey, (oldTicks) =>
     updateTick(oldTicks, updatedTick),
+  );
+
+  queryClient.setQueryData<Tick[]>(
+    ["ticks", { problemId: updatedTick.problemId }],
+    (oldTicks) => updateTick(oldTicks, updatedTick),
   );
 };
 
