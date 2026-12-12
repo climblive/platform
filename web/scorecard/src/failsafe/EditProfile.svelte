@@ -7,7 +7,7 @@
     registerCompetitorMutation,
     scrubCompetitorMutation,
   } from "@climblive/lib/queries";
-  import { maskScrubbedName, SyncedTime } from "@climblive/lib/utils";
+  import { maskScrubbedName, SyncedTime, z } from "@climblive/lib/utils";
   import { add, formatDistance, isBefore } from "date-fns";
   import { onMount } from "svelte";
 
@@ -67,7 +67,13 @@
     const categoryId = formData.get("categoryId")?.toString().trim();
 
     if (name && categoryId) {
-      const request = { name, categoryId: Number(categoryId) };
+      const result = z.string().trim().min(1).max(64).safeParse(name);
+      if (!result.success) {
+        window.alert(result.error.issues[0].message);
+        return;
+      }
+
+      const request = { name: result.data, categoryId: Number(categoryId) };
       const options = {
         onError: () => window.alert("Failed to save registration data."),
       };
@@ -76,7 +82,7 @@
         patchCompetitor.mutate(request, options);
       } else {
         registerCompetitor.mutate(
-          { ...request, withdrawnFromFinals: competitor.withdrawnFromFinals },
+          { ...request, withdrawnFromFinals: false },
           options,
         );
       }

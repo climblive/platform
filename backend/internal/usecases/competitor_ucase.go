@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/climblive/platform/backend/internal/domain"
+	"github.com/climblive/platform/backend/internal/usecases/validators"
 	"github.com/go-errors/errors"
 )
 
@@ -128,7 +129,7 @@ func (uc *CompetitorUseCase) RegisterCompetitor(ctx context.Context, competitorI
 	}
 
 	if competitor.CategoryID != 0 || !competitor.Entered.IsZero() {
-		return domain.Competitor{}, errors.Wrap(domain.ErrDuplicate, 0)
+		return domain.Competitor{}, errors.Wrap(domain.ErrAlreadyRegistered, 0)
 	}
 
 	if !competitor.ScrubbedAt.IsZero() {
@@ -163,12 +164,15 @@ func (uc *CompetitorUseCase) RegisterCompetitor(ctx context.Context, competitorI
 		return domain.Competitor{}, errors.Wrap(domain.ErrCompetitionEnded, 0)
 	}
 
-	withdrawnFromFinals := competitor.WithdrawnFromFinals
 	competitor.Name = name
 	competitor.CategoryID = category.ID
 	competitor.Entered = now
 	competitor.ScrubBefore = category.TimeEnd.Add(competition.NameRetentionTime)
 	competitor.WithdrawnFromFinals = request.WithdrawnFromFinals
+	if err := (validators.CompetitorValidator{}).Validate(competitor); err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+
 	competitor, err = uc.Repo.StoreCompetitor(ctx, nil, competitor)
 	if err != nil {
 		return domain.Competitor{}, errors.Wrap(err, 0)
@@ -178,16 +182,14 @@ func (uc *CompetitorUseCase) RegisterCompetitor(ctx context.Context, competitorI
 		CompetitorID: competitorID,
 		CategoryID:   competitor.CategoryID,
 	})
-	if withdrawnFromFinals != competitor.WithdrawnFromFinals {
-		if competitor.WithdrawnFromFinals {
-			uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorWithdrewFromFinalsEvent{
-				CompetitorID: competitorID,
-			})
-		} else {
-			uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorReenteredFinalsEvent{
-				CompetitorID: competitorID,
-			})
-		}
+	if competitor.WithdrawnFromFinals {
+		uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorWithdrewFromFinalsEvent{
+			CompetitorID: competitorID,
+		})
+	} else {
+		uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorReenteredFinalsEvent{
+			CompetitorID: competitorID,
+		})
 	}
 	uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorPublicInfoUpdatedEvent{
 		CompetitorID:        competitor.ID,
@@ -231,7 +233,7 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 		return mty, errors.Errorf("%w: %w", domain.ErrRepositoryIntegrityViolation, err)
 	}
 
-	if competitor.CategoryID == 0 {
+	if competitor.CategoryID == 0 || competitor.Entered.IsZero() {
 		return mty, errors.Wrap(domain.ErrNotRegistered, 0)
 	}
 
@@ -319,6 +321,10 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 		competitor.Disqualified = patch.Disqualified.Value
 	}
 
+	if err := (validators.CompetitorValidator{}).Validate(competitor); err != nil {
+		return mty, errors.Wrap(err, 0)
+	}
+
 	publicInfoEvent.CategoryID = competitor.CategoryID
 	publicInfoEvent.Name = competitor.Name
 	publicInfoEvent.WithdrawnFromFinals = competitor.WithdrawnFromFinals
@@ -401,6 +407,10 @@ func (uc *CompetitorUseCase) DeleteCompetitor(ctx context.Context, competitorID 
 const registrationCodeLength = 8
 
 func (uc *CompetitorUseCase) CreateCompetitors(ctx context.Context, competitionID domain.CompetitionID, number int) ([]domain.Competitor, error) {
+	if number < 1 || number > 500 {
+		return nil, errors.Wrap(domain.ErrInvalidData, 0)
+	}
+
 	competition, err := uc.Repo.GetCompetition(ctx, nil, competitionID)
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
@@ -415,7 +425,7 @@ func (uc *CompetitorUseCase) CreateCompetitors(ctx context.Context, competitionI
 		return nil, errors.Wrap(err, 0)
 	}
 
-	if numberOfCompetitors+number > 500 {
+	if number > 500-numberOfCompetitors {
 		return nil, errors.New(domain.ErrLimitExceeded)
 	}
 

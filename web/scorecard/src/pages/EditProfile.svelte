@@ -43,7 +43,7 @@
   const patchSettings = $derived(
     patchCompetitorMutation($session.competitorId),
   );
-  const profileSchema = z.object({ name: z.string().min(1) });
+  const profileSchema = z.object({ name: z.string().trim().min(1).max(64) });
   const competitionQuery = $derived(
     getCompetitionQuery($session.competitionId),
   );
