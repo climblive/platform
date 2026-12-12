@@ -15,7 +15,10 @@
   import { value } from "@climblive/lib/forms";
   import type { ScoreboardEntry } from "@climblive/lib/models";
   import { getCategoriesQuery } from "@climblive/lib/queries";
-  import { ordinalSuperscript } from "@climblive/lib/utils";
+  import {
+    formatCategoryEligibility,
+    ordinalSuperscript,
+  } from "@climblive/lib/utils";
   import { Link } from "svelte-routing";
   import type { Readable } from "svelte/store";
   import Loader from "./Loader.svelte";
@@ -180,9 +183,7 @@
                 <wa-badge pill variant="neutral">{count}</wa-badge>
               {/if}
             </div>
-            {#if category.description}
-              <small>{category.description}</small>
-            {/if}
+            <small>{formatCategoryEligibility(category)}</small>
           </wa-option>
         {/each}
       </wa-select>

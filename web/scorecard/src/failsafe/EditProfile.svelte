@@ -6,7 +6,11 @@
     patchCompetitorMutation,
     scrubCompetitorMutation,
   } from "@climblive/lib/queries";
-  import { maskScrubbedName, SyncedTime } from "@climblive/lib/utils";
+  import {
+    formatCategoryEligibility,
+    maskScrubbedName,
+    SyncedTime,
+  } from "@climblive/lib/utils";
   import { add, formatDistance, isBefore } from "date-fns";
   import { onMount } from "svelte";
 
@@ -136,7 +140,9 @@
       disabled={competitor.scrubbedAt !== undefined}
     >
       {#each categories as category (category.id)}
-        <option value={category.id}>{category.name}</option>
+        <option value={category.id}>
+          {category.name} ({formatCategoryEligibility(category)})
+        </option>
       {/each}
     </select>
     <div class="actions">

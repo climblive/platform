@@ -46,7 +46,9 @@ test.beforeAll(async () => {
   await dbConnection.query(schema);
   await dbConnection.query(samples);
 
-  const appContainer = new GenericContainer("climblive-api:latest")
+  const appContainer = new GenericContainer(
+    process.env.E2E_API_IMAGE ?? "climblive-api:latest",
+  )
     .withEnvironment({
       DB_USERNAME: "climblive",
       DB_PASSWORD: "secretpassword",
@@ -66,7 +68,10 @@ test.beforeAll(async () => {
         target: "/certs",
       },
     ])
-    .withExposedPorts({ container: 443, host: 8443 })
+    .withExposedPorts({
+      container: 443,
+      host: Number(process.env.E2E_API_PORT ?? 8443),
+    })
     .withWaitStrategy(Wait.forLogMessage(/score engine started/));
 
   startedAppContainer = await appContainer.start();
@@ -94,7 +99,7 @@ test("enter competition by entering registration code", async ({ page }) => {
   const category = page.getByRole("combobox", { name: "Category *" });
   await category.click();
   await page
-    .getByRole("option", { name: "Males 16 years and older", exact: true })
+    .getByRole("option", { name: "Males Ages 18–99", exact: true })
     .click();
 
   await page.getByRole("button", { name: "Register" }).click();
@@ -222,7 +227,7 @@ test("change category", async ({ page }) => {
   await expect(category).toHaveValue("Males");
   await category.click();
   await page
-    .getByRole("option", { name: "Females 16 years and older", exact: true })
+    .getByRole("option", { name: "Females Ages 18–99", exact: true })
     .click();
 
   await expect(
@@ -658,7 +663,7 @@ test.describe("failsafe mode", () => {
       .pressSequentially("Andy Bernard");
     await page
       .getByRole("combobox", { name: "Category" })
-      .selectOption({ label: "Females" });
+      .selectOption({ label: "Females (Ages 18–99)" });
 
     await page.getByRole("button", { name: "Register" }).click();
 

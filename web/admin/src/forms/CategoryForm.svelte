@@ -1,15 +1,38 @@
 <script lang="ts" module>
+  import { categoryEligibilitySchema } from "@climblive/lib/models";
   import { z } from "@climblive/lib/utils";
 
   const oneMonth = 31 * 24 * 60 * 60 * 1_000;
 
+  const optionalBound = (minimum: number, maximum: number) =>
+    z.preprocess(
+      (value) =>
+        value === undefined ||
+        value === null ||
+        (typeof value === "string" && value.trim() === "")
+          ? null
+          : value,
+      z.coerce.number().int().min(minimum).max(maximum).nullable(),
+    );
+
   export const formSchema = z
     .object({
       name: z.string().min(1),
-      description: z.string().optional(),
+      eligibilityBasis: z.enum(["age", "birth_year"]),
+      minAge: optionalBound(0, 2 ** 31 - 1),
+      maxAge: optionalBound(0, 2 ** 31 - 1),
+      minBirthYear: optionalBound(1, 9999),
+      maxBirthYear: optionalBound(1, 9999),
       timeBegin: z.coerce.date(),
       timeEnd: z.coerce.date(),
     })
+    .pipe(
+      categoryEligibilitySchema.safeExtend({
+        name: z.string().min(1),
+        timeBegin: z.date(),
+        timeEnd: z.date(),
+      }),
+    )
     .check((ctx) => {
       const data = ctx.value;
 
@@ -36,6 +59,11 @@
 <script lang="ts">
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/input/input.js";
+  import "@awesome.me/webawesome/dist/components/number-input/number-input.js";
+  import type WaNumberInput from "@awesome.me/webawesome/dist/components/number-input/number-input.js";
+  import "@awesome.me/webawesome/dist/components/radio-group/radio-group.js";
+  import type WaRadioGroup from "@awesome.me/webawesome/dist/components/radio-group/radio-group.js";
+  import "@awesome.me/webawesome/dist/components/radio/radio.js";
   import type WaInput from "@awesome.me/webawesome/dist/components/input/input.js";
   import { GenericForm, name } from "@climblive/lib/forms";
   import type { Category } from "@climblive/lib/models";
@@ -45,13 +73,20 @@
   type T = $$Generic<Partial<Category>>;
 
   interface Props {
-    data: Partial<T>;
+    data: Partial<Category>;
     schema: z.ZodType<T, unknown>;
     submit: (value: T) => void;
     children?: Snippet;
   }
 
   let { data, schema, submit, children }: Props = $props();
+
+  let eligibilityBasis = $derived(data.eligibilityBasis ?? "age");
+  let minAge = $derived(data.minAge?.toString() ?? "");
+  let maxAge = $derived(data.maxAge?.toString() ?? "");
+  let minBirthYear = $derived(data.minBirthYear?.toString() ?? "");
+  let maxBirthYear = $derived(data.maxBirthYear?.toString() ?? "");
+  const eligibilityHintId = $props.id();
 
   let previousTimeBegin = $derived(data.timeBegin);
 
@@ -107,13 +142,90 @@
       value={data.name}
       placeholder="Males or Females"
     ></wa-input>
-    <wa-input
-      size="s"
-      {@attach name("description")}
-      label="Description"
-      type="text"
-      value={data.description}
-    ></wa-input>
+    <div class="eligibility">
+      <wa-radio-group
+        size="s"
+        label="Define category by"
+        orientation="horizontal"
+        {@attach name("eligibilityBasis")}
+        value={eligibilityBasis}
+        required
+        onchange={(event: Event) => {
+          eligibilityBasis = String(
+            (event.currentTarget as WaRadioGroup).value,
+          );
+        }}
+      >
+        <wa-radio value="age">Age range</wa-radio>
+        <wa-radio value="birth_year">Birth year</wa-radio>
+      </wa-radio-group>
+      <div class="age-span">
+        {#if eligibilityBasis === "age"}
+          <wa-number-input
+            size="s"
+            {@attach name("minAge")}
+            label="Minimum age"
+            placeholder="Any"
+            min="0"
+            max={2 ** 31 - 1}
+            step="1"
+            value={minAge}
+            aria-describedby={eligibilityHintId}
+            oninput={(event: Event) => {
+              minAge = (event.currentTarget as WaNumberInput).value ?? "";
+            }}
+          ></wa-number-input>
+          <span aria-hidden="true">-</span>
+          <wa-number-input
+            size="s"
+            {@attach name("maxAge")}
+            label="Maximum age"
+            placeholder="Any"
+            min="0"
+            max={2 ** 31 - 1}
+            step="1"
+            value={maxAge}
+            aria-describedby={eligibilityHintId}
+            oninput={(event: Event) => {
+              maxAge = (event.currentTarget as WaNumberInput).value ?? "";
+            }}
+          ></wa-number-input>
+        {:else}
+          <wa-number-input
+            size="s"
+            {@attach name("minBirthYear")}
+            label="Earliest birth year"
+            placeholder="Any"
+            min="1"
+            max="9999"
+            step="1"
+            value={minBirthYear}
+            aria-describedby={eligibilityHintId}
+            oninput={(event: Event) => {
+              minBirthYear = (event.currentTarget as WaNumberInput).value ?? "";
+            }}
+          ></wa-number-input>
+          <span aria-hidden="true">-</span>
+          <wa-number-input
+            size="s"
+            {@attach name("maxBirthYear")}
+            label="Latest birth year"
+            placeholder="Any"
+            min="1"
+            max="9999"
+            step="1"
+            value={maxBirthYear}
+            aria-describedby={eligibilityHintId}
+            oninput={(event: Event) => {
+              maxBirthYear = (event.currentTarget as WaNumberInput).value ?? "";
+            }}
+          ></wa-number-input>
+        {/if}
+      </div>
+      <p id={eligibilityHintId} class="hint">
+        Leave either end empty for no limit.
+      </p>
+    </div>
     <wa-input
       bind:this={timeBeginInput}
       size="s"
@@ -157,5 +269,32 @@
   .quick-controls {
     display: flex;
     gap: var(--wa-space-xs);
+  }
+
+  .age-span {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    gap: var(--wa-space-s);
+    align-items: end;
+
+    wa-number-input {
+      min-width: 0;
+    }
+
+    span {
+      padding-block: var(--wa-space-s);
+    }
+  }
+
+  .eligibility {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wa-space-s);
+  }
+
+  .hint {
+    margin: 0;
+    color: var(--wa-color-text-quiet);
+    font-size: var(--wa-font-size-s);
   }
 </style>

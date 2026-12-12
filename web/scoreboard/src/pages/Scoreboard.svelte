@@ -10,6 +10,7 @@
     SplashScreen,
   } from "@climblive/lib/components";
   import { value } from "@climblive/lib/forms";
+  import { formatCategoryEligibility } from "@climblive/lib/utils";
   import {
     getCategoriesQuery,
     getCompetitionQuery,
@@ -87,9 +88,7 @@
             {#each categories as category (category.id)}
               <wa-option value={category.id} label={category.name}>
                 {category.name}
-                {#if category.description}
-                  <small>{category.description}</small>
-                {/if}
+                <small>{formatCategoryEligibility(category)}</small>
               </wa-option>
             {/each}
           </wa-select>

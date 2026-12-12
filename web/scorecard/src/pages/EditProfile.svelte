@@ -26,7 +26,12 @@
     patchCompetitorMutation,
     scrubCompetitorMutation,
   } from "@climblive/lib/queries";
-  import { SyncedTime, toastUnexpectedError, z } from "@climblive/lib/utils";
+  import {
+    formatCategoryEligibility,
+    SyncedTime,
+    toastUnexpectedError,
+    z,
+  } from "@climblive/lib/utils";
   import { formatDistance, isAfter, isBefore } from "date-fns";
   import { getContext, onMount } from "svelte";
   import { navigate } from "svelte-routing";
@@ -218,9 +223,7 @@
                   label={category.name}
                 >
                   {category.name}
-                  {#if category.description}
-                    <small>{category.description}</small>
-                  {/if}
+                  <small>{formatCategoryEligibility(category)}</small>
                 </wa-option>
               {/each}
             </wa-select>

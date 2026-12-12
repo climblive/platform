@@ -13,6 +13,7 @@
   } from "@climblive/lib/components";
   import type { Category } from "@climblive/lib/models";
   import { getCategoriesQuery } from "@climblive/lib/queries";
+  import { formatCategoryEligibility } from "@climblive/lib/utils";
   import { format } from "date-fns";
   import { navigate } from "svelte-routing";
   import DeleteCategory from "./DeleteCategory.svelte";
@@ -42,10 +43,10 @@
       width: "1fr",
     },
     {
-      label: "Description",
-      mobile: false,
-      render: renderDescription,
-      width: "1fr",
+      label: "Eligibility",
+      mobile: true,
+      render: renderEligibility,
+      width: "max-content",
     },
     {
       label: "Start time",
@@ -72,8 +73,8 @@
   {name}
 {/snippet}
 
-{#snippet renderDescription({ description }: Category)}
-  {description}
+{#snippet renderEligibility(category: Category)}
+  {formatCategoryEligibility(category)}
 {/snippet}
 
 {#snippet renderTimeBegin({ timeBegin }: Category)}
