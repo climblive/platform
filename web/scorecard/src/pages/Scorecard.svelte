@@ -54,7 +54,7 @@
   } from "@climblive/lib/queries";
   import { compareLabels, roundPoints } from "@climblive/lib/utils";
   import { useQueryClient } from "@tanstack/svelte-query";
-  import { getContext, onDestroy, onMount } from "svelte";
+  import { getContext, onDestroy, onMount, untrack } from "svelte";
   import { type Readable } from "svelte/store";
 
   const session = getContext<Readable<ScorecardSession>>("scorecardSession");
@@ -115,23 +115,19 @@
   let orderProblemsBy = $state<"number" | "points">("number");
   let sortDirection = $state<"asc" | "desc">("asc");
 
-  let sortedProblems = $derived.by<ScorecardProblem[]>(() => {
-    const clonedProblems = (problems ?? []).map((problem) => ({
-      ...problem,
-      pointValue: pointValueByProblemId.get(problem.id),
-    }));
+  const problemsInOrder = $derived.by(() => {
+    const clonedProblems = [...(problems ?? [])];
+    const sortPointValues = untrack(() => pointValueByProblemId);
 
     switch (orderProblemsBy) {
       case "number":
-        clonedProblems.sort((p1: ScorecardProblem, p2: ScorecardProblem) =>
-          compareLabels(p1.label, p2.label),
-        );
+        clonedProblems.sort((p1, p2) => compareLabels(p1.label, p2.label));
 
         break;
       case "points":
-        clonedProblems.sort((p1: ScorecardProblem, p2: ScorecardProblem) => {
-          const p1Points = getProblemPoints(p1, p1.pointValue);
-          const p2Points = getProblemPoints(p2, p2.pointValue);
+        clonedProblems.sort((p1, p2) => {
+          const p1Points = getProblemPoints(p1, sortPointValues.get(p1.id));
+          const p2Points = getProblemPoints(p2, sortPointValues.get(p2.id));
 
           const p1Max = Math.max(
             p1Points.zone1,
@@ -160,6 +156,13 @@
 
     return clonedProblems;
   });
+
+  const sortedProblems = $derived<ScorecardProblem[]>(
+    problemsInOrder.map((problem) => ({
+      ...problem,
+      pointValue: pointValueByProblemId.get(problem.id),
+    })),
+  );
 
   let numberSortIcon = $derived(
     orderProblemsBy === "number" && sortDirection === "desc"
