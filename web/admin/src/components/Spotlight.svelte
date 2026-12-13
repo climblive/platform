@@ -16,13 +16,6 @@
   import { tick } from "svelte";
   import { navigate, useLocation } from "svelte-routing";
 
-  interface SearchResult {
-    href: string;
-    name: string;
-    description: string;
-    icon: string;
-  }
-
   const id = $props.id();
   const location = useLocation();
   let open = $state(false);
@@ -78,58 +71,48 @@
   const matches = (name: string) =>
     words.every((word) => name.toLocaleLowerCase().includes(word));
 
-  const competitions = $derived<SearchResult[]>(
-    (competitionsQuery?.data ?? [])
-      .filter(({ name, archivedAt }) => archivedAt == null && matches(name))
-      .sort((a, b) => a.name.localeCompare(b.name))
-      .map((competition) => ({
-        href: `/admin/competitions/${competition.id}`,
-        name: competition.name,
-        description:
-          selfQuery?.data?.organizers.find(
-            ({ id }) => id === competition.ownership.organizerId,
-          )?.name ?? "",
-        icon: "trophy",
-      })),
+  const results = $derived(
+    [
+      ...(competitionsQuery?.data ?? [])
+        .filter(({ archivedAt }) => archivedAt == null)
+        .map((competition) => ({
+          group: "Competitions",
+          href: `/admin/competitions/${competition.id}`,
+          name: competition.name,
+          description:
+            selfQuery?.data?.organizers.find(
+              ({ id }) => id === competition.ownership.organizerId,
+            )?.name ?? "",
+          icon: "trophy",
+        })),
+      ...(search.trim() ? (competitorsQuery?.data ?? []) : [])
+        .filter(({ name, scrubbedAt }) => name && !scrubbedAt)
+        .map((competitor) => ({
+          group: "Competitors",
+          href: `/admin/competitors/${competitor.id}`,
+          name: competitor.name ?? "",
+          description: competitionQuery?.data?.name ?? "",
+          icon: "user",
+        })),
+    ]
+      .filter(({ name }) => matches(name))
+      .sort(
+        (a, b) =>
+          a.group.localeCompare(b.group) || a.name.localeCompare(b.name),
+      )
+      .map((result, index) => ({ ...result, index })),
   );
-  const competitors = $derived<SearchResult[]>(
-    search.trim()
-      ? (competitorsQuery?.data ?? [])
-          .filter(
-            ({ name, scrubbedAt }) => name && !scrubbedAt && matches(name),
-          )
-          .sort((a, b) => (a.name ?? "").localeCompare(b.name ?? ""))
-          .map((competitor) => ({
-            href: `/admin/competitors/${competitor.id}`,
-            name: competitor.name ?? "",
-            description: competitionQuery?.data?.name ?? "",
-            icon: "user",
-          }))
-      : [],
+  const selected = $derived(
+    results.find(({ href }) => href === selectedHref) ?? results[0],
   );
-  const groups = $derived([
-    { label: "Competitions", results: competitions, offset: 0 },
-    { label: "Competitors", results: competitors, offset: competitions.length },
+  const queries = $derived([
+    selfQuery,
+    competitionsQuery,
+    contextQuery,
+    competitorsQuery,
   ]);
-  const results = $derived(groups.flatMap(({ results }) => results));
-  const selectedIndex = $derived(
-    Math.max(
-      0,
-      results.findIndex(({ href }) => href === selectedHref),
-    ),
-  );
-  const loading = $derived(
-    selfQuery?.isPending ||
-      competitionsQuery?.isPending ||
-      contextQuery?.isPending ||
-      competitorsQuery?.isPending,
-  );
-  const failed = $derived(
-    selfQuery?.isError ||
-      competitionsQuery?.isError ||
-      contextQuery?.isError ||
-      competitorsQuery?.isError,
-  );
+  const loading = $derived(queries.some((query) => query?.isPending));
+  const failed = $derived(queries.some((query) => query?.isError));
 
   const show = () => {
     tooltipOpen = false;
@@ -175,7 +158,7 @@
       event.preventDefault();
       const direction = event.key === "ArrowDown" ? 1 : -1;
       const next =
-        (selectedIndex + direction + results.length) % results.length;
+        (selected.index + direction + results.length) % results.length;
       selectedHref = results[next].href;
       await tick();
       document.getElementById(`${id}-result-${next}`)?.scrollIntoView({
@@ -183,7 +166,7 @@
       });
     } else if (event.key === "Enter") {
       event.preventDefault();
-      select(results[selectedIndex].href);
+      select(selected.href);
     }
   };
 </script>
@@ -208,7 +191,7 @@
 
 {#if open}
   <wa-dialog label="Search" without-header light-dismiss open onwa-hide={close}>
-    <label class="search">
+    <label>
       <wa-icon name="magnifying-glass"></wa-icon>
       <input
         bind:this={input}
@@ -216,7 +199,7 @@
           const frame = requestAnimationFrame(() => element.focus());
           return () => cancelAnimationFrame(frame);
         }}
-        value={search}
+        bind:value={search}
         aria-label={competitionId
           ? "Search competitions and competitors"
           : "Search competitions"}
@@ -225,13 +208,12 @@
         aria-autocomplete="list"
         aria-expanded="true"
         aria-controls="{id}-results"
-        aria-activedescendant={results.length
-          ? `${id}-result-${selectedIndex}`
+        aria-activedescendant={selected
+          ? `${id}-result-${selected.index}`
           : undefined}
         autocomplete="off"
         spellcheck="false"
-        oninput={(event) => {
-          search = event.currentTarget.value;
+        oninput={() => {
           selectedHref = undefined;
           document.getElementById(`${id}-results`)?.scrollTo(0, 0);
         }}
@@ -244,19 +226,19 @@
       class="results"
       role="listbox"
       aria-label="Search results"
-      aria-busy={!!loading}
+      aria-busy={loading}
     >
-      {#each groups as group, groupIndex (group.label)}
-        {#if group.results.length}
-          <section role="group" aria-labelledby="{id}-group-{groupIndex}">
-            <h2 id="{id}-group-{groupIndex}">{group.label}</h2>
-            {#each group.results as result, resultIndex (result.href)}
-              {@const index = group.offset + resultIndex}
+      {#each ["Competitions", "Competitors"] as group (group)}
+        {@const items = results.filter((result) => result.group === group)}
+        {#if items.length}
+          <section role="group" aria-labelledby="{id}-{group}">
+            <h2 id="{id}-{group}">{group}</h2>
+            {#each items as result (result.href)}
               <a
-                id="{id}-result-{index}"
+                id="{id}-result-{result.index}"
                 href={result.href}
                 role="option"
-                aria-selected={index === selectedIndex}
+                aria-selected={result === selected}
                 tabindex="-1"
                 onpointermove={() => (selectedHref = result.href)}
                 onclick={(event) => {
@@ -277,15 +259,17 @@
         {/if}
       {/each}
     </div>
-    <div class="status" role="status">
-      {#if failed}
-        <p>Some results could not be loaded. Close search and try again.</p>
-      {:else if loading}
-        <p>Loading…</p>
-      {:else if !results.length}
-        <p>{search.trim() ? "No results found." : "No competitions found."}</p>
-      {/if}
-    </div>
+    {#if failed || loading || !results.length}
+      <p role="status">
+        {#if failed}
+          Some results could not be loaded. Close search and try again.
+        {:else if loading}
+          Loading…
+        {:else}
+          {search.trim() ? "No results found." : "No competitions found."}
+        {/if}
+      </p>
+    {/if}
   </wa-dialog>
 {/if}
 
@@ -296,16 +280,11 @@
     --backdrop-filter: blur(2px);
 
     &::part(dialog) {
-      border-radius: var(--wa-border-radius-l);
       margin-block-start: min(5dvh, 3rem);
-    }
-
-    &::part(body) {
-      padding: 0;
     }
   }
 
-  .search {
+  label {
     display: flex;
     align-items: center;
     gap: var(--wa-space-m);
@@ -357,14 +336,12 @@
       padding: var(--wa-space-s);
       border-radius: var(--wa-border-radius-m);
       color: var(--wa-color-text-normal);
-      text-decoration: none;
 
       &[aria-selected="true"] {
         background: var(--wa-color-surface-lowered);
       }
 
       span {
-        min-width: 0;
         overflow-wrap: anywhere;
       }
     }
@@ -375,9 +352,8 @@
     }
   }
 
-  .status p {
-    margin: 0;
-    padding: var(--wa-space-m) var(--wa-space-l);
+  p {
+    margin: var(--wa-space-l);
     color: var(--wa-color-text-quiet);
   }
 </style>
