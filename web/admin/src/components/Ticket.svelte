@@ -12,68 +12,112 @@
 </script>
 
 <section>
-  <div class="left">
+  <header>
     <h1>{competitionName}</h1>
-    <span class="link">
-      Scan the QR code or register at {location.protocol}//{location.host}
-      using your <em>secret code:</em>
-    </span>
-    <span class="code"><RegistrationCode code={registrationCode} /></span>
+    <span>Registration ticket</span>
+  </header>
+  <div class="details">
+    <span class="label">Secret registration code</span>
+    <strong class="code"><RegistrationCode code={registrationCode} /></strong>
+    <p>
+      Scan the QR code or enter your code at<br />
+      <strong>{location.protocol}//{location.host}</strong>
+    </p>
+    <small>Keep this ticket secret. This code is yours alone.</small>
   </div>
-  <QrCode {registrationCode} width={80}></QrCode>
-  <span class="ticket-number">#{ticketNumber.toString().padStart(6, "0")}</span>
+  <aside>
+    <QrCode {registrationCode} width={80}></QrCode>
+    <span class="ticket-number">
+      #{ticketNumber.toString().padStart(6, "0")}
+    </span>
+  </aside>
 </section>
 
 <style>
   section {
-    width: 18cm;
-    border: var(--wa-border-width-s) var(--wa-border-style)
-      var(--wa-color-brand-border-normal);
-    border-radius: var(--wa-border-radius-s);
-    margin-block: var(--wa-space-m);
-    padding: var(--wa-space-s);
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--wa-space-m);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 32mm;
+    width: 100%;
+    margin-block-end: 3mm;
+    border: 1px solid #222;
+    border-radius: var(--wa-border-radius-m);
+    overflow: hidden;
+    background: white;
+    color: #222;
+    break-inside: avoid;
+    print-color-adjust: exact;
+    -webkit-print-color-adjust: exact;
+  }
 
-    & .left {
-      flex-grow: 1;
-      display: flex;
-      flex-direction: column;
-      gap: var(--wa-space-xs);
-    }
+  header {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: subgrid;
+    align-items: center;
+    background: var(--wa-color-brand-30);
+    color: white;
+    border-block-end: 1px solid #222;
 
     & h1 {
-      font-size: var(--wa-font-size-l);
       margin: 0;
-    }
-
-    & .link {
+      padding: var(--wa-space-xs) var(--wa-space-m);
       font-size: var(--wa-font-size-s);
-    }
-
-    & .code {
-      font-size: var(--wa-font-size-xl);
       font-weight: var(--wa-font-weight-bold);
-      font-family: monospace;
-      letter-spacing: 0.2rem;
+      overflow-wrap: anywhere;
     }
 
-    & .ticket-number {
-      writing-mode: vertical-rl;
-      font-size: var(--wa-font-size-xs);
-      color: var(--wa-color-text-quiet);
-      font-family: monospace;
-      flex-shrink: 0;
-    }
-
-    :global(& > svg) {
-      flex-shrink: 0;
+    & span {
+      padding: var(--wa-space-xs);
+      font-family: var(--wa-font-family-code);
+      font-size: var(--wa-font-size-2xs);
+      text-align: center;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
     }
   }
 
-  section:nth-of-type(7n) {
-    break-after: page;
+  .details {
+    padding: var(--wa-space-s) var(--wa-space-m);
+
+    & .label {
+      display: block;
+      font-family: var(--wa-font-family-code);
+      font-size: var(--wa-font-size-2xs);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+    }
+
+    & .code {
+      display: block;
+      font-family: var(--wa-font-family-code);
+      font-size: var(--wa-font-size-2xl);
+      letter-spacing: 0.08em;
+    }
+
+    & p {
+      margin: var(--wa-space-xs) 0;
+      font-size: var(--wa-font-size-xs);
+      overflow-wrap: anywhere;
+    }
+
+    & small {
+      font-size: var(--wa-font-size-2xs);
+    }
+  }
+
+  aside {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: var(--wa-space-xs);
+    padding: var(--wa-space-s);
+    border-inline-start: 1px dashed #777;
+
+    & .ticket-number {
+      font-family: var(--wa-font-family-code);
+      font-size: var(--wa-font-size-2xs);
+      letter-spacing: 0.08em;
+    }
   }
 </style>
