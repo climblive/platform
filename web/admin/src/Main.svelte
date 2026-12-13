@@ -15,6 +15,7 @@
   import ManageOrganizer from "./pages/ManageOrganizer.svelte";
   import OrganizerView from "./pages/OrganizerView.svelte";
   import PrintableTicketList from "./pages/PrintableTicketList.svelte";
+  import PrintableProblemList from "./pages/PrintableProblemList.svelte";
   import Profile from "./pages/Profile.svelte";
   import RaffleView from "./pages/RaffleView.svelte";
   import ResultsPage from "./pages/ResultsPage.svelte";
@@ -83,6 +84,11 @@
     <Route path="/problems/:problemId/edit">
       {#snippet children({ params }: { params: { problemId: number } })}
         <EditProblem problemId={Number(params.problemId)} />
+      {/snippet}
+    </Route>
+    <Route path="/competitions/:competitionId/problems/print">
+      {#snippet children({ params }: { params: { competitionId: number } })}
+        <PrintableProblemList competitionId={Number(params.competitionId)} />
       {/snippet}
     </Route>
     <Route path="/categories/:categoryId/edit">

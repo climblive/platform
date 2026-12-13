@@ -3,16 +3,18 @@
   import SvgQR from "@svelte-put/qr/svg/QR.svelte";
 
   type Props = {
-    registrationCode: string;
     width: number;
     fill?: string;
-  };
+  } & (
+    | { registrationCode: string; url?: never }
+    | { url: string; registrationCode?: never }
+  );
 
-  const { registrationCode, width, fill = "black" }: Props = $props();
+  const { registrationCode, url, width, fill = "black" }: Props = $props();
 </script>
 
 <SvgQR
-  data={`${location.protocol}//${location.host}/${registrationCode}`}
+  data={url ?? `${location.origin}/${registrationCode}`}
   {width}
   margin={0}
   shape="circle"

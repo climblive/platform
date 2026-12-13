@@ -16,6 +16,7 @@
   } from "@climblive/lib/queries";
   import { onMount } from "svelte";
   import Header from "../components/Header.svelte";
+  import ProblemDialog from "../components/ProblemDialog.svelte";
 
   interface Props {
     competitionId: number;
@@ -48,13 +49,37 @@
   });
 
   let showSplash = $state(true);
+
+  const readProblemId = () => {
+    const id = Number(new URLSearchParams(location.search).get("problem"));
+    return Number.isSafeInteger(id) && id > 0 ? id : undefined;
+  };
+
+  let problemId = $state(readProblemId());
+
+  const closeProblem = () => {
+    problemId = undefined;
+    const url = new URL(location.href);
+    url.searchParams.delete("problem");
+    history.replaceState(history.state, "", url);
+  };
 </script>
 
 <svelte:window
+  onpopstate={() => (problemId = readProblemId())}
   onresize={() => {
     determineOverflowBehaviour();
   }}
 />
+
+{#if competition && problemId !== undefined}
+  <ProblemDialog
+    {competitionId}
+    {problemId}
+    usePoints={competition.usePoints}
+    onClose={closeProblem}
+  />
+{/if}
 
 {#if showSplash || !competition || !categories}
   <SplashScreen onComplete={() => (showSplash = false)} />
