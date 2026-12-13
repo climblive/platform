@@ -115,35 +115,40 @@
 
   let orderProblemsBy = $state<"number" | "points">("number");
   let sortDirection = $state<"asc" | "desc">("asc");
+  let pointValueSnapshot = $state(new Map<number, number>());
 
-  let sortedProblems = $derived.by<ScorecardProblem[]>(() => {
-    const clonedProblems = (problems ?? []).map((problem) => ({
-      ...problem,
-      pointValue: pointValueByProblemId.get(problem.id),
-    }));
+  const getMaxProblemPoints = (problem: Problem, pointValue?: PointValue) => {
+    const points = getProblemPoints(problem, pointValue);
+
+    return Math.max(
+      points.zone1,
+      points.zone2,
+      roundPoints(points.top + points.flashBonus),
+    );
+  };
+
+  const createPointValueSnapshot = () =>
+    new Map(
+      (problems ?? []).map((problem) => [
+        problem.id,
+        getMaxProblemPoints(problem, pointValueByProblemId.get(problem.id)),
+      ]),
+    );
+
+  const problemsInOrder = $derived.by(() => {
+    const clonedProblems = [...(problems ?? [])];
 
     switch (orderProblemsBy) {
       case "number":
-        clonedProblems.sort((p1: ScorecardProblem, p2: ScorecardProblem) =>
-          compareLabels(p1.label, p2.label),
-        );
+        clonedProblems.sort((p1, p2) => compareLabels(p1.label, p2.label));
 
         break;
       case "points":
-        clonedProblems.sort((p1: ScorecardProblem, p2: ScorecardProblem) => {
-          const p1Points = getProblemPoints(p1, p1.pointValue);
-          const p2Points = getProblemPoints(p2, p2.pointValue);
-
-          const p1Max = Math.max(
-            p1Points.zone1,
-            p1Points.zone2,
-            roundPoints(p1Points.top + p1Points.flashBonus),
-          );
-          const p2Max = Math.max(
-            p2Points.zone1,
-            p2Points.zone2,
-            roundPoints(p2Points.top + p2Points.flashBonus),
-          );
+        clonedProblems.sort((p1, p2) => {
+          const p1Max =
+            pointValueSnapshot.get(p1.id) ?? getMaxProblemPoints(p1);
+          const p2Max =
+            pointValueSnapshot.get(p2.id) ?? getMaxProblemPoints(p2);
 
           if (p1Max === p2Max) {
             return compareLabels(p1.label, p2.label);
@@ -161,6 +166,13 @@
 
     return clonedProblems;
   });
+
+  const sortedProblems = $derived<ScorecardProblem[]>(
+    problemsInOrder.map((problem) => ({
+      ...problem,
+      pointValue: pointValueByProblemId.get(problem.id),
+    })),
+  );
 
   let numberSortIcon = $derived(
     orderProblemsBy === "number" && sortDirection === "desc"
@@ -481,6 +493,8 @@
                 class="sort-btn"
                 class:active={orderProblemsBy === "points"}
                 onclick={() => {
+                  pointValueSnapshot = createPointValueSnapshot();
+
                   if (orderProblemsBy === "points") {
                     sortDirection = sortDirection === "asc" ? "desc" : "asc";
                   } else {

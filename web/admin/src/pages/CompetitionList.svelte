@@ -15,8 +15,7 @@
   } from "@climblive/lib/components";
   import type { Competition } from "@climblive/lib/models";
   import {
-    getAllCompetitionsQuery,
-    getCompetitionsByOrganizerQuery,
+    getCompetitionsByUserQuery,
     getSelfQuery,
   } from "@climblive/lib/queries";
   import { getCountryName, getFlag, SyncedTime } from "@climblive/lib/utils";
@@ -55,21 +54,15 @@
   });
 
   const selfQuery = $derived(getSelfQuery());
-
-  const competitionsQuery = $derived(
-    getCompetitionsByOrganizerQuery(organizerId ?? 0, {
-      enabled: organizerId !== undefined,
-    }),
-  );
-  const allCompetitionsQuery = $derived(
-    getAllCompetitionsQuery({ enabled: organizerId === undefined }),
-  );
-
   const self = $derived(selfQuery.data);
+
+  const competitionsQuery = $derived(getCompetitionsByUserQuery(self?.id));
+
   const competitions = $derived(
-    organizerId === undefined
-      ? allCompetitionsQuery.data
-      : competitionsQuery.data,
+    competitionsQuery.data?.filter(
+      ({ ownership }) =>
+        organizerId === undefined || ownership.organizerId === organizerId,
+    ),
   );
 
   const [ongoing, upcoming, past, archived] = $derived.by(() => {
@@ -373,7 +366,7 @@
   {/if}
 {/snippet}
 
-{#if competitionsQuery.isLoading || allCompetitionsQuery.isLoading || !ongoing || !upcoming || !past || !archived}
+{#if selfQuery.isPending || competitionsQuery.isPending}
   <Loader />
 {:else}
   {#if ongoing?.length}
