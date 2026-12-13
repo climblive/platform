@@ -27,6 +27,7 @@
   const id = $props.id();
   const location = useLocation();
   let open = $state(false);
+  let tooltipOpen = $state(false);
   let search = $state("");
   let selectedHref = $state<string>();
   let input = $state<HTMLInputElement>();
@@ -81,19 +82,15 @@
 
   const competitions = $derived<SearchResult[]>(
     (competitionsQuery?.data ?? [])
-      .filter(({ name }) => matches(name))
+      .filter(({ name, archivedAt }) => archivedAt == null && matches(name))
       .sort((a, b) => a.name.localeCompare(b.name))
       .map((competition) => ({
         href: `/admin/competitions/${competition.id}`,
         name: competition.name,
-        description: [
+        description:
           selfQuery?.data?.organizers.find(
             ({ id }) => id === competition.ownership.organizerId,
-          )?.name,
-          competition.archivedAt ? "Archived" : undefined,
-        ]
-          .filter(Boolean)
-          .join(" · "),
+          )?.name ?? "",
         icon: "trophy",
       })),
   );
@@ -137,12 +134,14 @@
   );
 
   const show = () => {
+    tooltipOpen = false;
     search = "";
     selectedHref = undefined;
     open = true;
   };
 
   const close = async () => {
+    tooltipOpen = false;
     open = false;
     await tick();
     trigger?.focus();
@@ -195,7 +194,9 @@
 
 <svelte:window onkeydown={handleShortcut} />
 
-<wa-tooltip for="{id}-trigger">Search (Ctrl+K / ⌘K)</wa-tooltip>
+<wa-tooltip for="{id}-trigger" trigger="manual" open={tooltipOpen && !open}>
+  Search (Ctrl+K / ⌘K)
+</wa-tooltip>
 <wa-button
   bind:this={trigger}
   id="{id}-trigger"
@@ -203,6 +204,8 @@
   variant="neutral"
   appearance="outlined"
   aria-keyshortcuts="Control+k Meta+k"
+  onpointermove={() => (tooltipOpen = true)}
+  onpointerleave={() => (tooltipOpen = false)}
   onclick={show}
 >
   <wa-icon name="magnifying-glass" label="Search"></wa-icon>
@@ -287,18 +290,7 @@
       {:else if !results.length}
         <p>{search.trim() ? "No results found." : "No competitions found."}</p>
       {/if}
-      {#if competitionId && !search.trim()}
-        <p>Type a name to find competitors in this competition.</p>
-      {/if}
     </div>
-
-    <footer slot="footer">
-      <span><kbd>↑</kbd> <kbd>↓</kbd> Navigate</span>
-      <span><kbd>↵</kbd> Select</span>
-      <wa-button appearance="plain" size="s" onclick={close}>
-        Close <kbd>Esc</kbd>
-      </wa-button>
-    </footer>
   </wa-dialog>
 {/if}
 
@@ -315,12 +307,6 @@
 
     &::part(body) {
       padding: 0;
-    }
-
-    &::part(footer) {
-      border-block-start: var(--wa-border-width-s) solid
-        var(--wa-color-surface-border);
-      padding: var(--wa-space-s) var(--wa-space-m);
     }
   }
 
@@ -398,27 +384,5 @@
     margin: 0;
     padding: var(--wa-space-m) var(--wa-space-l);
     color: var(--wa-color-text-quiet);
-  }
-
-  footer {
-    flex: 1;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--wa-space-m);
-    color: var(--wa-color-text-quiet);
-    font-size: var(--wa-font-size-s);
-
-    wa-button {
-      margin-inline-start: auto;
-    }
-  }
-
-  kbd {
-    padding: var(--wa-space-3xs) var(--wa-space-xs);
-    border: var(--wa-border-width-s) solid var(--wa-color-surface-border);
-    border-radius: var(--wa-border-radius-s);
-    box-shadow: var(--wa-shadow-s);
-    font: inherit;
   }
 </style>
