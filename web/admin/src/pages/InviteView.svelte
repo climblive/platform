@@ -8,7 +8,7 @@
     deleteOrganizerInviteMutation,
     getOrganizerInviteQuery,
   } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import { isAfter } from "date-fns";
   import { navigate } from "svelte-routing";
 
@@ -32,8 +32,8 @@
       await ApiClient.getInstance().acceptOrganizerInvite(invite.id);
 
       navigate(`./organizers/${invite.organizerId}/competitions`);
-    } catch {
-      toastUnexpectedError("Failed to accept invite.");
+    } catch (error) {
+      toastError(error, "Failed to accept invite.");
     }
   };
 
@@ -42,8 +42,8 @@
       onSuccess: () => {
         navigate(`./`);
       },
-      onError: () => {
-        toastUnexpectedError("Failed to decline invite.");
+      onError: (error) => {
+        toastError(error, "Failed to decline invite.");
       },
     });
   };

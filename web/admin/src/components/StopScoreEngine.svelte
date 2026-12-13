@@ -8,7 +8,7 @@
   import "@awesome.me/webawesome/dist/components/dropdown/dropdown.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { stopScoreEngineMutation } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
 
   type Props = {
     instanceId: string;
@@ -39,7 +39,7 @@
           dialog.open = false;
         }
       },
-      onError: () => toastUnexpectedError("Failed to stop score engine"),
+      onError: (error) => toastError(error, "Failed to stop score engine"),
     });
   };
 </script>
