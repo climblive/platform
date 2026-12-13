@@ -18,7 +18,7 @@ func (d *Database) GetRafflesByCompetition(ctx context.Context, tx domain.Transa
 	raffles := make([]domain.Raffle, 0)
 
 	for _, record := range records {
-		raffles = append(raffles, raffleToDomain(record.Raffle))
+		raffles = append(raffles, raffleToDomain(record))
 	}
 
 	return raffles, nil
@@ -33,7 +33,7 @@ func (d *Database) GetRaffle(ctx context.Context, tx domain.Transaction, raffleI
 		return domain.Raffle{}, errors.Wrap(err, 0)
 	}
 
-	return raffleToDomain(record.Raffle), nil
+	return raffleToDomain(record), nil
 }
 
 func (d *Database) StoreRaffle(ctx context.Context, tx domain.Transaction, raffle domain.Raffle) (domain.Raffle, error) {
