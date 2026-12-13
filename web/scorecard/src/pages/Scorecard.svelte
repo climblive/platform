@@ -54,7 +54,7 @@
   } from "@climblive/lib/queries";
   import { compareLabels, roundPoints } from "@climblive/lib/utils";
   import { useQueryClient } from "@tanstack/svelte-query";
-  import { getContext, onDestroy, onMount, untrack } from "svelte";
+  import { getContext, onDestroy, onMount } from "svelte";
   import { type Readable } from "svelte/store";
 
   const session = getContext<Readable<ScorecardSession>>("scorecardSession");
@@ -114,10 +114,20 @@
 
   let orderProblemsBy = $state<"number" | "points">("number");
   let sortDirection = $state<"asc" | "desc">("asc");
+  let pointSortKeys = $state.raw(new Map<number, number>());
+
+  const getMaxProblemPoints = (problem: Problem, pointValue?: PointValue) => {
+    const points = getProblemPoints(problem, pointValue);
+
+    return Math.max(
+      points.zone1,
+      points.zone2,
+      roundPoints(points.top + points.flashBonus),
+    );
+  };
 
   const problemsInOrder = $derived.by(() => {
     const clonedProblems = [...(problems ?? [])];
-    const sortPointValues = untrack(() => pointValueByProblemId);
 
     switch (orderProblemsBy) {
       case "number":
@@ -126,19 +136,8 @@
         break;
       case "points":
         clonedProblems.sort((p1, p2) => {
-          const p1Points = getProblemPoints(p1, sortPointValues.get(p1.id));
-          const p2Points = getProblemPoints(p2, sortPointValues.get(p2.id));
-
-          const p1Max = Math.max(
-            p1Points.zone1,
-            p1Points.zone2,
-            roundPoints(p1Points.top + p1Points.flashBonus),
-          );
-          const p2Max = Math.max(
-            p2Points.zone1,
-            p2Points.zone2,
-            roundPoints(p2Points.top + p2Points.flashBonus),
-          );
+          const p1Max = pointSortKeys.get(p1.id) ?? getMaxProblemPoints(p1);
+          const p2Max = pointSortKeys.get(p2.id) ?? getMaxProblemPoints(p2);
 
           if (p1Max === p2Max) {
             return compareLabels(p1.label, p2.label);
@@ -477,6 +476,16 @@
                 class="sort-btn"
                 class:active={orderProblemsBy === "points"}
                 onclick={() => {
+                  pointSortKeys = new Map(
+                    (problems ?? []).map((problem) => [
+                      problem.id,
+                      getMaxProblemPoints(
+                        problem,
+                        pointValueByProblemId.get(problem.id),
+                      ),
+                    ]),
+                  );
+
                   if (orderProblemsBy === "points") {
                     sortDirection = sortDirection === "asc" ? "desc" : "asc";
                   } else {
