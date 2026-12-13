@@ -42,7 +42,9 @@
   );
 
   const gotoScorecard = () => {
-    navigate(`/${competitor?.registrationCode}`, { replace: true });
+    navigate(`/${competitor?.registrationCode}${location.search}`, {
+      replace: true,
+    });
   };
 
   const handleSubmit = (form: CompetitorRegistrationRequest) => {

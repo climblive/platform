@@ -10,6 +10,7 @@
     problem: Problem;
     tick: Tick | undefined;
     pointValue?: ProblemPoints;
+    disabled?: boolean;
     putTick: CreateMutationResult<
       Tick,
       Error,
@@ -24,6 +25,7 @@
     tick,
     pointValue,
     putTick,
+    disabled = false,
     // eslint-disable-next-line no-useless-assignment
     open = $bindable(),
   }: Props = $props();
@@ -83,7 +85,7 @@
     reached={topped}
     onClick={() => handleTick("top", false)}
     points={pointValue?.top}
-    disabled={putTick.isPending || tick?.top === true}
+    disabled={disabled || putTick.isPending || tick?.top === true}
     iconName="check"
   />
   <TickButton
@@ -92,7 +94,7 @@
     onClick={() => handleTick("top", true)}
     points={flashPossible || flashed ? pointValue?.top : undefined}
     bonusPoints={pointValue?.flashBonus}
-    disabled={putTick.isPending || !flashPossible}
+    disabled={disabled || putTick.isPending || !flashPossible}
     iconName="bolt"
   />
 </wa-button-group>
@@ -103,7 +105,7 @@
     reached={tick?.zone2}
     onClick={() => handleTick("zone2", false)}
     points={pointValue?.zone2}
-    disabled={putTick.isPending || tick?.zone2 === true}
+    disabled={disabled || putTick.isPending || tick?.zone2 === true}
     iconName="check"
   />
 {/if}
@@ -114,7 +116,7 @@
     reached={tick?.zone1}
     onClick={() => handleTick("zone1", false)}
     points={pointValue?.zone1}
-    disabled={putTick.isPending || tick?.zone1 === true}
+    disabled={disabled || putTick.isPending || tick?.zone1 === true}
     iconName="check"
   />
 {/if}

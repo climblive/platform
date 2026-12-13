@@ -6,33 +6,46 @@
 </script>
 
 <dl>
-  <dt>Top</dt>
-  <dd>{localizedPointsValue(problem.pointsTop)}</dd>
-  {#if problem.zone2Enabled}
-    <dt>Z2</dt>
-    <dd>{localizedPointsValue(problem.pointsZone2 ?? 0)}</dd>
-  {/if}
+  <div>
+    <dt>Top</dt>
+    <dd>{localizedPointsValue(problem.pointsTop)}</dd>
+  </div>
   {#if problem.zone1Enabled}
-    <dt>Z1</dt>
-    <dd>{localizedPointsValue(problem.pointsZone1 ?? 0)}</dd>
+    <div>
+      <dt>Zone 1</dt>
+      <dd>{localizedPointsValue(problem.pointsZone1 ?? 0)}</dd>
+    </div>
+  {/if}
+  {#if problem.zone2Enabled}
+    <div>
+      <dt>Zone 2</dt>
+      <dd>{localizedPointsValue(problem.pointsZone2 ?? 0)}</dd>
+    </div>
   {/if}
   {#if problem.flashBonus}
-    <dt>Flash bonus</dt>
-    <dd>+{localizedPointsValue(problem.flashBonus)}</dd>
+    <div>
+      <dt>Flash bonus</dt>
+      <dd>+{localizedPointsValue(problem.flashBonus)}</dd>
+    </div>
   {/if}
 </dl>
 
 <style>
   dl {
     display: grid;
-    grid-template-columns: max-content max-content;
-    gap: var(--wa-space-2xs) var(--wa-space-m);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--wa-space-xs) var(--wa-space-s);
     margin: 0;
+  }
+
+  dt {
+    font-size: var(--wa-font-size-s);
   }
 
   dd {
     margin: 0;
-    text-align: right;
+    font-size: var(--wa-font-size-xl);
     font-weight: var(--wa-font-weight-bold);
+    overflow-wrap: anywhere;
   }
 </style>

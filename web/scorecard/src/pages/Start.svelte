@@ -24,9 +24,14 @@
   let form: HTMLFormElement | undefined = $state();
   let restoredSessions: ScorecardSession[] = $state([]);
   let showSplash = $state(true);
+  const competitionId = Number(
+    new URLSearchParams(location.search).get("competition"),
+  );
 
   onMount(() => {
-    restoredSessions = readStoredSessions();
+    restoredSessions = readStoredSessions().filter(
+      (session) => !competitionId || session.competitionId === competitionId,
+    );
   });
 
   const session = getContext<Writable<ScorecardSession>>("scorecardSession");
@@ -55,10 +60,21 @@
         session,
       );
 
+      if (competitionId && competitor.competitionId !== competitionId) {
+        toast({
+          title: "Registration code for another competition",
+          message:
+            "Enter a registration code for the competition on this label.",
+          icon: "circle-exclamation",
+          variant: "danger",
+        });
+        return;
+      }
+
       if (competitor.entered) {
-        navigate(`/${registrationCode}`);
+        navigate(`/${registrationCode}${location.search}`);
       } else {
-        navigate(`/${registrationCode}/register`);
+        navigate(`/${registrationCode}/register${location.search}`);
       }
     } catch (e) {
       if (e instanceof ZodError) {

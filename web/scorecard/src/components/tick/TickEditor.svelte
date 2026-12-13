@@ -12,6 +12,7 @@
     problem: Problem;
     tick: Tick | undefined;
     pointValue?: ProblemPoints;
+    disabled?: boolean;
     putTick: CreateMutationResult<
       Tick,
       Error,
@@ -20,7 +21,13 @@
     >;
   }
 
-  const { problem, pointValue, putTick, ...rest }: Props = $props();
+  const {
+    problem,
+    pointValue,
+    putTick,
+    disabled = false,
+    ...rest
+  }: Props = $props();
 
   let tickMutator = $derived(TickMutator.from(problem, rest.tick));
   const tick = $derived(buildTick(problem.id, tickMutator));
@@ -93,7 +100,9 @@
     pill
     appearance="outlined"
     onclick={(event: MouseEvent) => handleSubtractAttempt(event)}
-    disabled={!tickMutator.canSubtractAttempt() || putTick.isPending}
+    disabled={disabled ||
+      !tickMutator.canSubtractAttempt() ||
+      putTick.isPending}
   >
     <wa-icon name="minus" label="Subtract failed attempt"></wa-icon>
   </wa-button>
@@ -108,7 +117,7 @@
     pill
     appearance="outlined"
     onclick={(event: MouseEvent) => handleAddAttempt(event)}
-    disabled={!tickMutator.canAddAttempt() || putTick.isPending}
+    disabled={disabled || !tickMutator.canAddAttempt() || putTick.isPending}
   >
     <wa-icon slot="start" name="plus"></wa-icon>
     Add failed attempt
@@ -123,7 +132,8 @@
   bonusPoints={pointValue?.flashBonus}
   checked={tick?.top}
   attempts={tick?.attemptsTop ?? 0}
-  disabled={putTick.isPending ||
+  disabled={disabled ||
+    putTick.isPending ||
     (tick?.top === false && !tickMutator.canAddAttempt())}
 />
 
@@ -135,7 +145,8 @@
     points={pointValue?.zone2}
     checked={tick?.zone2}
     attempts={tick?.attemptsZone2 ?? 0}
-    disabled={putTick.isPending ||
+    disabled={disabled ||
+      putTick.isPending ||
       (tick?.zone2 === false && !tickMutator.canAddAttempt())}
   />
 {/if}
@@ -148,7 +159,8 @@
     points={pointValue?.zone1}
     checked={tick?.zone1}
     attempts={tick?.attemptsZone1 ?? 0}
-    disabled={putTick.isPending ||
+    disabled={disabled ||
+      putTick.isPending ||
       (tick?.zone1 === false && !tickMutator.canAddAttempt())}
   />
 {/if}
