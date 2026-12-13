@@ -212,33 +212,29 @@ func (q *Queries) GetAllOrganizers(ctx context.Context) ([]Organizer, error) {
 }
 
 const getCategoriesByCompetition = `-- name: GetCategoriesByCompetition :many
-SELECT comp_class.id, comp_class.organizer_id, comp_class.contest_id, comp_class.name, comp_class.description, comp_class.color, comp_class.time_begin, comp_class.time_end
+SELECT id, organizer_id, contest_id, name, description, color, time_begin, time_end
 FROM comp_class
 WHERE contest_id = ?
 `
 
-type GetCategoriesByCompetitionRow struct {
-	Category Category
-}
-
-func (q *Queries) GetCategoriesByCompetition(ctx context.Context, competitionID int32) ([]GetCategoriesByCompetitionRow, error) {
+func (q *Queries) GetCategoriesByCompetition(ctx context.Context, competitionID int32) ([]Category, error) {
 	rows, err := q.db.QueryContext(ctx, getCategoriesByCompetition, competitionID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []GetCategoriesByCompetitionRow
+	var items []Category
 	for rows.Next() {
-		var i GetCategoriesByCompetitionRow
+		var i Category
 		if err := rows.Scan(
-			&i.Category.ID,
-			&i.Category.OrganizerID,
-			&i.Category.CompetitionID,
-			&i.Category.Name,
-			&i.Category.Description,
-			&i.Category.Color,
-			&i.Category.TimeBegin,
-			&i.Category.TimeEnd,
+			&i.ID,
+			&i.OrganizerID,
+			&i.CompetitionID,
+			&i.Name,
+			&i.Description,
+			&i.Color,
+			&i.TimeBegin,
+			&i.TimeEnd,
 		); err != nil {
 			return nil, err
 		}
@@ -254,27 +250,23 @@ func (q *Queries) GetCategoriesByCompetition(ctx context.Context, competitionID 
 }
 
 const getCategory = `-- name: GetCategory :one
-SELECT comp_class.id, comp_class.organizer_id, comp_class.contest_id, comp_class.name, comp_class.description, comp_class.color, comp_class.time_begin, comp_class.time_end
+SELECT id, organizer_id, contest_id, name, description, color, time_begin, time_end
 FROM comp_class
 WHERE id = ?
 `
 
-type GetCategoryRow struct {
-	Category Category
-}
-
-func (q *Queries) GetCategory(ctx context.Context, id int32) (GetCategoryRow, error) {
+func (q *Queries) GetCategory(ctx context.Context, id int32) (Category, error) {
 	row := q.db.QueryRowContext(ctx, getCategory, id)
-	var i GetCategoryRow
+	var i Category
 	err := row.Scan(
-		&i.Category.ID,
-		&i.Category.OrganizerID,
-		&i.Category.CompetitionID,
-		&i.Category.Name,
-		&i.Category.Description,
-		&i.Category.Color,
-		&i.Category.TimeBegin,
-		&i.Category.TimeEnd,
+		&i.ID,
+		&i.OrganizerID,
+		&i.CompetitionID,
+		&i.Name,
+		&i.Description,
+		&i.Color,
+		&i.TimeBegin,
+		&i.TimeEnd,
 	)
 	return i, err
 }
@@ -451,17 +443,13 @@ func (q *Queries) GetCompetitionsByUser(ctx context.Context, userID int32) ([]Ge
 }
 
 const getCompetitionsCurrentlyRunningOrByStartTime = `-- name: GetCompetitionsCurrentlyRunningOrByStartTime :many
-SELECT
-	id, organizer_id, archived_at, series_id, name, description, location, country, qualifying_problems, finalists, use_points, pooled_points, max_attempts, point_deduction, info, grace_period, name_retention_time, created, duplicated_from, time_begin, time_end
-FROM (
-    SELECT contest.id, contest.organizer_id, contest.archived_at, contest.series_id, contest.name, contest.description, contest.location, contest.country, contest.qualifying_problems, contest.finalists, contest.use_points, contest.pooled_points, contest.max_attempts, contest.point_deduction, contest.info, contest.grace_period, contest.name_retention_time, contest.created, contest.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end
-    FROM contest
-    JOIN comp_class cc ON cc.contest_id = contest.id
-    WHERE archived_at IS NULL
-    GROUP BY contest.id) AS sub
-WHERE
-    NOW() BETWEEN sub.time_begin AND DATE_ADD(sub.time_end, INTERVAL (sub.grace_period + 15) MINUTE)
-	OR sub.time_begin BETWEEN ? AND ?
+SELECT contest.id, contest.organizer_id, contest.archived_at, contest.series_id, contest.name, contest.description, contest.location, contest.country, contest.qualifying_problems, contest.finalists, contest.use_points, contest.pooled_points, contest.max_attempts, contest.point_deduction, contest.info, contest.grace_period, contest.name_retention_time, contest.created, contest.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end
+FROM contest
+JOIN comp_class cc ON cc.contest_id = contest.id
+WHERE archived_at IS NULL
+GROUP BY contest.id
+HAVING NOW() BETWEEN time_begin AND DATE_ADD(time_end, INTERVAL (contest.grace_period + 15) MINUTE)
+    OR time_begin BETWEEN ? AND ?
 `
 
 type GetCompetitionsCurrentlyRunningOrByStartTimeParams struct {
@@ -470,27 +458,9 @@ type GetCompetitionsCurrentlyRunningOrByStartTimeParams struct {
 }
 
 type GetCompetitionsCurrentlyRunningOrByStartTimeRow struct {
-	ID                 int32
-	OrganizerID        int32
-	ArchivedAt         sql.NullTime
-	SeriesID           sql.NullInt32
-	Name               string
-	Description        sql.NullString
-	Location           sql.NullString
-	Country            string
-	QualifyingProblems int32
-	Finalists          int32
-	UsePoints          bool
-	PooledPoints       bool
-	MaxAttempts        int32
-	PointDeduction     float64
-	Info               sql.NullString
-	GracePeriod        int32
-	NameRetentionTime  int32
-	Created            time.Time
-	DuplicatedFrom     sql.NullInt32
-	TimeBegin          interface{}
-	TimeEnd            interface{}
+	Competition Competition
+	TimeBegin   interface{}
+	TimeEnd     interface{}
 }
 
 func (q *Queries) GetCompetitionsCurrentlyRunningOrByStartTime(ctx context.Context, arg GetCompetitionsCurrentlyRunningOrByStartTimeParams) ([]GetCompetitionsCurrentlyRunningOrByStartTimeRow, error) {
@@ -503,25 +473,25 @@ func (q *Queries) GetCompetitionsCurrentlyRunningOrByStartTime(ctx context.Conte
 	for rows.Next() {
 		var i GetCompetitionsCurrentlyRunningOrByStartTimeRow
 		if err := rows.Scan(
-			&i.ID,
-			&i.OrganizerID,
-			&i.ArchivedAt,
-			&i.SeriesID,
-			&i.Name,
-			&i.Description,
-			&i.Location,
-			&i.Country,
-			&i.QualifyingProblems,
-			&i.Finalists,
-			&i.UsePoints,
-			&i.PooledPoints,
-			&i.MaxAttempts,
-			&i.PointDeduction,
-			&i.Info,
-			&i.GracePeriod,
-			&i.NameRetentionTime,
-			&i.Created,
-			&i.DuplicatedFrom,
+			&i.Competition.ID,
+			&i.Competition.OrganizerID,
+			&i.Competition.ArchivedAt,
+			&i.Competition.SeriesID,
+			&i.Competition.Name,
+			&i.Competition.Description,
+			&i.Competition.Location,
+			&i.Competition.Country,
+			&i.Competition.QualifyingProblems,
+			&i.Competition.Finalists,
+			&i.Competition.UsePoints,
+			&i.Competition.PooledPoints,
+			&i.Competition.MaxAttempts,
+			&i.Competition.PointDeduction,
+			&i.Competition.Info,
+			&i.Competition.GracePeriod,
+			&i.Competition.NameRetentionTime,
+			&i.Competition.Created,
+			&i.Competition.DuplicatedFrom,
 			&i.TimeBegin,
 			&i.TimeEnd,
 		); err != nil {
@@ -841,38 +811,34 @@ func (q *Queries) GetOrganizerInvitesByOrganizer(ctx context.Context, organizerI
 }
 
 const getProblem = `-- name: GetProblem :one
-SELECT problem.id, problem.organizer_id, problem.contest_id, problem.label, problem.hold_color_primary, problem.hold_color_secondary, problem.zone_1_enabled, problem.zone_2_enabled, problem.description, problem.points_zone_1, problem.points_zone_2, problem.points_top, problem.flash_bonus
+SELECT id, organizer_id, contest_id, label, hold_color_primary, hold_color_secondary, zone_1_enabled, zone_2_enabled, description, points_zone_1, points_zone_2, points_top, flash_bonus
 FROM problem
 WHERE id = ?
 `
 
-type GetProblemRow struct {
-	Problem Problem
-}
-
-func (q *Queries) GetProblem(ctx context.Context, id int32) (GetProblemRow, error) {
+func (q *Queries) GetProblem(ctx context.Context, id int32) (Problem, error) {
 	row := q.db.QueryRowContext(ctx, getProblem, id)
-	var i GetProblemRow
+	var i Problem
 	err := row.Scan(
-		&i.Problem.ID,
-		&i.Problem.OrganizerID,
-		&i.Problem.CompetitionID,
-		&i.Problem.Label,
-		&i.Problem.HoldColorPrimary,
-		&i.Problem.HoldColorSecondary,
-		&i.Problem.Zone1Enabled,
-		&i.Problem.Zone2Enabled,
-		&i.Problem.Description,
-		&i.Problem.PointsZone1,
-		&i.Problem.PointsZone2,
-		&i.Problem.PointsTop,
-		&i.Problem.FlashBonus,
+		&i.ID,
+		&i.OrganizerID,
+		&i.CompetitionID,
+		&i.Label,
+		&i.HoldColorPrimary,
+		&i.HoldColorSecondary,
+		&i.Zone1Enabled,
+		&i.Zone2Enabled,
+		&i.Description,
+		&i.PointsZone1,
+		&i.PointsZone2,
+		&i.PointsTop,
+		&i.FlashBonus,
 	)
 	return i, err
 }
 
 const getProblemByLabel = `-- name: GetProblemByLabel :one
-SELECT problem.id, problem.organizer_id, problem.contest_id, problem.label, problem.hold_color_primary, problem.hold_color_secondary, problem.zone_1_enabled, problem.zone_2_enabled, problem.description, problem.points_zone_1, problem.points_zone_2, problem.points_top, problem.flash_bonus
+SELECT id, organizer_id, contest_id, label, hold_color_primary, hold_color_secondary, zone_1_enabled, zone_2_enabled, description, points_zone_1, points_zone_2, points_top, flash_bonus
 FROM problem
 WHERE contest_id = ? AND label = ?
 `
@@ -882,64 +848,56 @@ type GetProblemByLabelParams struct {
 	Label         string
 }
 
-type GetProblemByLabelRow struct {
-	Problem Problem
-}
-
-func (q *Queries) GetProblemByLabel(ctx context.Context, arg GetProblemByLabelParams) (GetProblemByLabelRow, error) {
+func (q *Queries) GetProblemByLabel(ctx context.Context, arg GetProblemByLabelParams) (Problem, error) {
 	row := q.db.QueryRowContext(ctx, getProblemByLabel, arg.CompetitionID, arg.Label)
-	var i GetProblemByLabelRow
+	var i Problem
 	err := row.Scan(
-		&i.Problem.ID,
-		&i.Problem.OrganizerID,
-		&i.Problem.CompetitionID,
-		&i.Problem.Label,
-		&i.Problem.HoldColorPrimary,
-		&i.Problem.HoldColorSecondary,
-		&i.Problem.Zone1Enabled,
-		&i.Problem.Zone2Enabled,
-		&i.Problem.Description,
-		&i.Problem.PointsZone1,
-		&i.Problem.PointsZone2,
-		&i.Problem.PointsTop,
-		&i.Problem.FlashBonus,
+		&i.ID,
+		&i.OrganizerID,
+		&i.CompetitionID,
+		&i.Label,
+		&i.HoldColorPrimary,
+		&i.HoldColorSecondary,
+		&i.Zone1Enabled,
+		&i.Zone2Enabled,
+		&i.Description,
+		&i.PointsZone1,
+		&i.PointsZone2,
+		&i.PointsTop,
+		&i.FlashBonus,
 	)
 	return i, err
 }
 
 const getProblemsByCompetition = `-- name: GetProblemsByCompetition :many
-SELECT problem.id, problem.organizer_id, problem.contest_id, problem.label, problem.hold_color_primary, problem.hold_color_secondary, problem.zone_1_enabled, problem.zone_2_enabled, problem.description, problem.points_zone_1, problem.points_zone_2, problem.points_top, problem.flash_bonus
+SELECT id, organizer_id, contest_id, label, hold_color_primary, hold_color_secondary, zone_1_enabled, zone_2_enabled, description, points_zone_1, points_zone_2, points_top, flash_bonus
 FROM problem
 WHERE contest_id = ?
 `
 
-type GetProblemsByCompetitionRow struct {
-	Problem Problem
-}
-
-func (q *Queries) GetProblemsByCompetition(ctx context.Context, competitionID int32) ([]GetProblemsByCompetitionRow, error) {
+func (q *Queries) GetProblemsByCompetition(ctx context.Context, competitionID int32) ([]Problem, error) {
 	rows, err := q.db.QueryContext(ctx, getProblemsByCompetition, competitionID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []GetProblemsByCompetitionRow
+	var items []Problem
 	for rows.Next() {
-		var i GetProblemsByCompetitionRow
+		var i Problem
 		if err := rows.Scan(
-			&i.Problem.ID,
-			&i.Problem.OrganizerID,
-			&i.Problem.CompetitionID,
-			&i.Problem.Label,
-			&i.Problem.HoldColorPrimary,
-			&i.Problem.HoldColorSecondary,
-			&i.Problem.Zone1Enabled,
-			&i.Problem.Zone2Enabled,
-			&i.Problem.Description,
-			&i.Problem.PointsZone1,
-			&i.Problem.PointsZone2,
-			&i.Problem.PointsTop,
-			&i.Problem.FlashBonus,
+			&i.ID,
+			&i.OrganizerID,
+			&i.CompetitionID,
+			&i.Label,
+			&i.HoldColorPrimary,
+			&i.HoldColorSecondary,
+			&i.Zone1Enabled,
+			&i.Zone2Enabled,
+			&i.Description,
+			&i.PointsZone1,
+			&i.PointsZone2,
+			&i.PointsTop,
+			&i.FlashBonus,
 		); err != nil {
 			return nil, err
 		}
@@ -955,19 +913,15 @@ func (q *Queries) GetProblemsByCompetition(ctx context.Context, competitionID in
 }
 
 const getRaffle = `-- name: GetRaffle :one
-SELECT raffle.id, raffle.organizer_id, raffle.contest_id
+SELECT id, organizer_id, contest_id
 FROM raffle
 WHERE id = ?
 `
 
-type GetRaffleRow struct {
-	Raffle Raffle
-}
-
-func (q *Queries) GetRaffle(ctx context.Context, id int32) (GetRaffleRow, error) {
+func (q *Queries) GetRaffle(ctx context.Context, id int32) (Raffle, error) {
 	row := q.db.QueryRowContext(ctx, getRaffle, id)
-	var i GetRaffleRow
-	err := row.Scan(&i.Raffle.ID, &i.Raffle.OrganizerID, &i.Raffle.CompetitionID)
+	var i Raffle
+	err := row.Scan(&i.ID, &i.OrganizerID, &i.CompetitionID)
 	return i, err
 }
 
@@ -1016,25 +970,21 @@ func (q *Queries) GetRaffleWinners(ctx context.Context, raffleID int32) ([]GetRa
 }
 
 const getRafflesByCompetition = `-- name: GetRafflesByCompetition :many
-SELECT raffle.id, raffle.organizer_id, raffle.contest_id
+SELECT id, organizer_id, contest_id
 FROM raffle
 WHERE contest_id = ?
 `
 
-type GetRafflesByCompetitionRow struct {
-	Raffle Raffle
-}
-
-func (q *Queries) GetRafflesByCompetition(ctx context.Context, competitionID int32) ([]GetRafflesByCompetitionRow, error) {
+func (q *Queries) GetRafflesByCompetition(ctx context.Context, competitionID int32) ([]Raffle, error) {
 	rows, err := q.db.QueryContext(ctx, getRafflesByCompetition, competitionID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []GetRafflesByCompetitionRow
+	var items []Raffle
 	for rows.Next() {
-		var i GetRafflesByCompetitionRow
-		if err := rows.Scan(&i.Raffle.ID, &i.Raffle.OrganizerID, &i.Raffle.CompetitionID); err != nil {
+		var i Raffle
+		if err := rows.Scan(&i.ID, &i.OrganizerID, &i.CompetitionID); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1109,38 +1059,34 @@ func (q *Queries) GetScrubEligibleCompetitors(ctx context.Context, scrubBefore s
 }
 
 const getTick = `-- name: GetTick :one
-SELECT tick.id, tick.organizer_id, tick.contest_id, tick.contender_id, tick.problem_id, tick.timestamp, tick.revision, tick.zone_1, tick.attempts_zone_1, tick.zone_2, tick.attempts_zone_2, tick.top, tick.attempts_top
+SELECT id, organizer_id, contest_id, contender_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
 FROM tick
 WHERE id = ?
 `
 
-type GetTickRow struct {
-	Tick Tick
-}
-
-func (q *Queries) GetTick(ctx context.Context, id int32) (GetTickRow, error) {
+func (q *Queries) GetTick(ctx context.Context, id int32) (Tick, error) {
 	row := q.db.QueryRowContext(ctx, getTick, id)
-	var i GetTickRow
+	var i Tick
 	err := row.Scan(
-		&i.Tick.ID,
-		&i.Tick.OrganizerID,
-		&i.Tick.CompetitionID,
-		&i.Tick.CompetitorID,
-		&i.Tick.ProblemID,
-		&i.Tick.Timestamp,
-		&i.Tick.Revision,
-		&i.Tick.Zone1,
-		&i.Tick.AttemptsZone1,
-		&i.Tick.Zone2,
-		&i.Tick.AttemptsZone2,
-		&i.Tick.Top,
-		&i.Tick.AttemptsTop,
+		&i.ID,
+		&i.OrganizerID,
+		&i.CompetitionID,
+		&i.CompetitorID,
+		&i.ProblemID,
+		&i.Timestamp,
+		&i.Revision,
+		&i.Zone1,
+		&i.AttemptsZone1,
+		&i.Zone2,
+		&i.AttemptsZone2,
+		&i.Top,
+		&i.AttemptsTop,
 	)
 	return i, err
 }
 
 const getTickByCompetitorAndProblem = `-- name: GetTickByCompetitorAndProblem :one
-SELECT tick.id, tick.organizer_id, tick.contest_id, tick.contender_id, tick.problem_id, tick.timestamp, tick.revision, tick.zone_1, tick.attempts_zone_1, tick.zone_2, tick.attempts_zone_2, tick.top, tick.attempts_top
+SELECT id, organizer_id, contest_id, contender_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
 FROM tick
 WHERE contender_id = ? AND problem_id = ?
 `
@@ -1150,64 +1096,56 @@ type GetTickByCompetitorAndProblemParams struct {
 	ProblemID    int32
 }
 
-type GetTickByCompetitorAndProblemRow struct {
-	Tick Tick
-}
-
-func (q *Queries) GetTickByCompetitorAndProblem(ctx context.Context, arg GetTickByCompetitorAndProblemParams) (GetTickByCompetitorAndProblemRow, error) {
+func (q *Queries) GetTickByCompetitorAndProblem(ctx context.Context, arg GetTickByCompetitorAndProblemParams) (Tick, error) {
 	row := q.db.QueryRowContext(ctx, getTickByCompetitorAndProblem, arg.CompetitorID, arg.ProblemID)
-	var i GetTickByCompetitorAndProblemRow
+	var i Tick
 	err := row.Scan(
-		&i.Tick.ID,
-		&i.Tick.OrganizerID,
-		&i.Tick.CompetitionID,
-		&i.Tick.CompetitorID,
-		&i.Tick.ProblemID,
-		&i.Tick.Timestamp,
-		&i.Tick.Revision,
-		&i.Tick.Zone1,
-		&i.Tick.AttemptsZone1,
-		&i.Tick.Zone2,
-		&i.Tick.AttemptsZone2,
-		&i.Tick.Top,
-		&i.Tick.AttemptsTop,
+		&i.ID,
+		&i.OrganizerID,
+		&i.CompetitionID,
+		&i.CompetitorID,
+		&i.ProblemID,
+		&i.Timestamp,
+		&i.Revision,
+		&i.Zone1,
+		&i.AttemptsZone1,
+		&i.Zone2,
+		&i.AttemptsZone2,
+		&i.Top,
+		&i.AttemptsTop,
 	)
 	return i, err
 }
 
 const getTicksByCompetition = `-- name: GetTicksByCompetition :many
-SELECT tick.id, tick.organizer_id, tick.contest_id, tick.contender_id, tick.problem_id, tick.timestamp, tick.revision, tick.zone_1, tick.attempts_zone_1, tick.zone_2, tick.attempts_zone_2, tick.top, tick.attempts_top
+SELECT id, organizer_id, contest_id, contender_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
 FROM tick
 WHERE contest_id = ?
 `
 
-type GetTicksByCompetitionRow struct {
-	Tick Tick
-}
-
-func (q *Queries) GetTicksByCompetition(ctx context.Context, competitionID int32) ([]GetTicksByCompetitionRow, error) {
+func (q *Queries) GetTicksByCompetition(ctx context.Context, competitionID int32) ([]Tick, error) {
 	rows, err := q.db.QueryContext(ctx, getTicksByCompetition, competitionID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []GetTicksByCompetitionRow
+	var items []Tick
 	for rows.Next() {
-		var i GetTicksByCompetitionRow
+		var i Tick
 		if err := rows.Scan(
-			&i.Tick.ID,
-			&i.Tick.OrganizerID,
-			&i.Tick.CompetitionID,
-			&i.Tick.CompetitorID,
-			&i.Tick.ProblemID,
-			&i.Tick.Timestamp,
-			&i.Tick.Revision,
-			&i.Tick.Zone1,
-			&i.Tick.AttemptsZone1,
-			&i.Tick.Zone2,
-			&i.Tick.AttemptsZone2,
-			&i.Tick.Top,
-			&i.Tick.AttemptsTop,
+			&i.ID,
+			&i.OrganizerID,
+			&i.CompetitionID,
+			&i.CompetitorID,
+			&i.ProblemID,
+			&i.Timestamp,
+			&i.Revision,
+			&i.Zone1,
+			&i.AttemptsZone1,
+			&i.Zone2,
+			&i.AttemptsZone2,
+			&i.Top,
+			&i.AttemptsTop,
 		); err != nil {
 			return nil, err
 		}
@@ -1223,38 +1161,34 @@ func (q *Queries) GetTicksByCompetition(ctx context.Context, competitionID int32
 }
 
 const getTicksByCompetitor = `-- name: GetTicksByCompetitor :many
-SELECT tick.id, tick.organizer_id, tick.contest_id, tick.contender_id, tick.problem_id, tick.timestamp, tick.revision, tick.zone_1, tick.attempts_zone_1, tick.zone_2, tick.attempts_zone_2, tick.top, tick.attempts_top
+SELECT id, organizer_id, contest_id, contender_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
 FROM tick
 WHERE contender_id = ?
 `
 
-type GetTicksByCompetitorRow struct {
-	Tick Tick
-}
-
-func (q *Queries) GetTicksByCompetitor(ctx context.Context, competitorID int32) ([]GetTicksByCompetitorRow, error) {
+func (q *Queries) GetTicksByCompetitor(ctx context.Context, competitorID int32) ([]Tick, error) {
 	rows, err := q.db.QueryContext(ctx, getTicksByCompetitor, competitorID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []GetTicksByCompetitorRow
+	var items []Tick
 	for rows.Next() {
-		var i GetTicksByCompetitorRow
+		var i Tick
 		if err := rows.Scan(
-			&i.Tick.ID,
-			&i.Tick.OrganizerID,
-			&i.Tick.CompetitionID,
-			&i.Tick.CompetitorID,
-			&i.Tick.ProblemID,
-			&i.Tick.Timestamp,
-			&i.Tick.Revision,
-			&i.Tick.Zone1,
-			&i.Tick.AttemptsZone1,
-			&i.Tick.Zone2,
-			&i.Tick.AttemptsZone2,
-			&i.Tick.Top,
-			&i.Tick.AttemptsTop,
+			&i.ID,
+			&i.OrganizerID,
+			&i.CompetitionID,
+			&i.CompetitorID,
+			&i.ProblemID,
+			&i.Timestamp,
+			&i.Revision,
+			&i.Zone1,
+			&i.AttemptsZone1,
+			&i.Zone2,
+			&i.AttemptsZone2,
+			&i.Top,
+			&i.AttemptsTop,
 		); err != nil {
 			return nil, err
 		}
@@ -1270,38 +1204,34 @@ func (q *Queries) GetTicksByCompetitor(ctx context.Context, competitorID int32) 
 }
 
 const getTicksByProblem = `-- name: GetTicksByProblem :many
-SELECT tick.id, tick.organizer_id, tick.contest_id, tick.contender_id, tick.problem_id, tick.timestamp, tick.revision, tick.zone_1, tick.attempts_zone_1, tick.zone_2, tick.attempts_zone_2, tick.top, tick.attempts_top
+SELECT id, organizer_id, contest_id, contender_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
 FROM tick
 WHERE problem_id = ?
 `
 
-type GetTicksByProblemRow struct {
-	Tick Tick
-}
-
-func (q *Queries) GetTicksByProblem(ctx context.Context, problemID int32) ([]GetTicksByProblemRow, error) {
+func (q *Queries) GetTicksByProblem(ctx context.Context, problemID int32) ([]Tick, error) {
 	rows, err := q.db.QueryContext(ctx, getTicksByProblem, problemID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []GetTicksByProblemRow
+	var items []Tick
 	for rows.Next() {
-		var i GetTicksByProblemRow
+		var i Tick
 		if err := rows.Scan(
-			&i.Tick.ID,
-			&i.Tick.OrganizerID,
-			&i.Tick.CompetitionID,
-			&i.Tick.CompetitorID,
-			&i.Tick.ProblemID,
-			&i.Tick.Timestamp,
-			&i.Tick.Revision,
-			&i.Tick.Zone1,
-			&i.Tick.AttemptsZone1,
-			&i.Tick.Zone2,
-			&i.Tick.AttemptsZone2,
-			&i.Tick.Top,
-			&i.Tick.AttemptsTop,
+			&i.ID,
+			&i.OrganizerID,
+			&i.CompetitionID,
+			&i.CompetitorID,
+			&i.ProblemID,
+			&i.Timestamp,
+			&i.Revision,
+			&i.Zone1,
+			&i.AttemptsZone1,
+			&i.Zone2,
+			&i.AttemptsZone2,
+			&i.Top,
+			&i.AttemptsTop,
 		); err != nil {
 			return nil, err
 		}
@@ -1365,20 +1295,16 @@ LEFT JOIN user_organizer uo ON uo.user_id = user.id
 WHERE uo.organizer_id = ?
 `
 
-type GetUsersByOrganizerRow struct {
-	User User
-}
-
-func (q *Queries) GetUsersByOrganizer(ctx context.Context, organizerID int32) ([]GetUsersByOrganizerRow, error) {
+func (q *Queries) GetUsersByOrganizer(ctx context.Context, organizerID int32) ([]User, error) {
 	rows, err := q.db.QueryContext(ctx, getUsersByOrganizer, organizerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []GetUsersByOrganizerRow
+	var items []User
 	for rows.Next() {
-		var i GetUsersByOrganizerRow
-		if err := rows.Scan(&i.User.ID, &i.User.Username, &i.User.Admin); err != nil {
+		var i User
+		if err := rows.Scan(&i.ID, &i.Username, &i.Admin); err != nil {
 			return nil, err
 		}
 		items = append(items, i)

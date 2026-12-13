@@ -127,27 +127,7 @@ func (d *Database) GetCompetitionsCurrentlyRunningOrByStartTime(ctx context.Cont
 	competitions := make([]domain.Competition, 0)
 
 	for _, record := range records {
-		competition := competitionToDomain(database.Competition{
-			ID:                 record.ID,
-			OrganizerID:        record.OrganizerID,
-			SeriesID:           record.SeriesID,
-			Name:               record.Name,
-			Description:        record.Description,
-			ArchivedAt:         record.ArchivedAt,
-			Created:            record.Created,
-			DuplicatedFrom:     record.DuplicatedFrom,
-			Location:           record.Location,
-			Country:            record.Country,
-			QualifyingProblems: record.QualifyingProblems,
-			Finalists:          record.Finalists,
-			UsePoints:          record.UsePoints,
-			PooledPoints:       record.PooledPoints,
-			MaxAttempts:        record.MaxAttempts,
-			PointDeduction:     record.PointDeduction,
-			Info:               record.Info,
-			GracePeriod:        record.GracePeriod,
-			NameRetentionTime:  record.NameRetentionTime,
-		})
+		competition := competitionToDomain(record.Competition)
 
 		if timeBegin, ok := record.TimeBegin.(time.Time); ok {
 			competition.TimeBegin = timeBegin

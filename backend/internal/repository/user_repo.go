@@ -72,7 +72,7 @@ func (d *Database) GetUsersByOrganizer(ctx context.Context, tx domain.Transactio
 	users := make([]domain.User, 0)
 
 	for _, record := range records {
-		users = append(users, userToDomain(record.User))
+		users = append(users, userToDomain(record))
 	}
 
 	return users, nil
