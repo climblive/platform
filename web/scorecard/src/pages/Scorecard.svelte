@@ -424,6 +424,9 @@
   });
 
   let showSplash = $state(true);
+  const linkedProblemId = Number(
+    new URLSearchParams(location.search).get("problem"),
+  );
 </script>
 
 <svelte:window onvisibilitychange={handleVisibilityChange} />
@@ -507,6 +510,9 @@
                 Pts
               </button>
             </div>
+            {#if linkedProblemId && !problems.some(({ id }) => id === linkedProblemId)}
+              <p>The problem on this label is no longer available.</p>
+            {/if}
             {#if sortedProblems.length === 0}
               <EmptyState
                 title="No problems"
@@ -521,6 +527,7 @@
                   <ProblemView
                     {problem}
                     {tick}
+                    autoOpen={problem.id === linkedProblemId}
                     disabled={["NOT_STARTED", "ENDED"].includes(
                       competitionState,
                     )}

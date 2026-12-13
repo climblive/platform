@@ -5,7 +5,7 @@
   import Scorecard from "@/pages/Scorecard.svelte";
   import Start from "@/pages/Start.svelte";
   import { type ScorecardSession } from "@/types";
-  import { authenticateCompetitor } from "@/utils/auth";
+  import { authenticateCompetitor, readStoredSessions } from "@/utils/auth";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/toast/toast.js";
@@ -49,7 +49,7 @@
       );
 
       if (!competitor.entered) {
-        navigate(`/${code}/register`);
+        navigate(`/${code}/register${location.search}`);
       }
     } catch (e) {
       if (e instanceof ZodError) {
@@ -57,7 +57,7 @@
         console.error(e);
       }
 
-      navigate("/");
+      navigate(`/${location.search}`);
     } finally {
       authenticating = false;
     }
@@ -71,8 +71,28 @@
     if (result) {
       authenticate(result[1]);
     } else {
+      const params = new URLSearchParams(location.search);
+      const competitionId = Number(params.get("competition"));
+      const problemId = Number(params.get("problem"));
+      const sessions =
+        Number.isSafeInteger(competitionId) &&
+        competitionId > 0 &&
+        Number.isSafeInteger(problemId) &&
+        problemId > 0
+          ? readStoredSessions().filter(
+              (session) => session.competitionId === competitionId,
+            )
+          : [];
+
+      if (sessions.length === 1) {
+        const code = sessions[0].registrationCode;
+        navigate(`/${code}${location.search}`, { replace: true });
+        authenticate(code);
+        return;
+      }
+
       authenticating = false;
-      navigate("/");
+      navigate(`/${location.search}`);
     }
   };
 

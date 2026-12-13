@@ -10,7 +10,7 @@
   import { deleteTickMutation, putTickMutation } from "@climblive/lib/queries";
   import { renderLabel, toastError } from "@climblive/lib/utils";
   import { AxiosError } from "axios";
-  import { getContext } from "svelte";
+  import { getContext, onMount } from "svelte";
   import type { Readable } from "svelte/store";
   import SimpleTickEditor from "./tick/SimpleTickEditor.svelte";
   import TickEditor from "./tick/TickEditor.svelte";
@@ -22,6 +22,7 @@
     pointValue?: PointValue;
     enablePoints: boolean;
     enableAttempts: boolean;
+    autoOpen?: boolean;
   }
 
   const {
@@ -31,6 +32,7 @@
     pointValue,
     enablePoints,
     enableAttempts,
+    autoOpen = false,
   }: Props = $props();
 
   const points = $derived(
@@ -42,6 +44,20 @@
   const deleteTick = $derived(deleteTickMutation());
 
   let open = $state(false);
+
+  onMount(() => {
+    open = autoOpen;
+  });
+
+  const handleHide = () => {
+    open = false;
+    if (autoOpen) {
+      const url = new URL(location.href);
+      url.searchParams.delete("problem");
+      url.searchParams.delete("competition");
+      history.replaceState(history.state, "", url);
+    }
+  };
 
   const loading = $derived(putTick.isPending || deleteTick.isPending);
 
@@ -108,7 +124,7 @@
   <wa-dialog
     label="Problem {renderLabel(problem.label)}"
     {open}
-    onwa-hide={() => (open = false)}
+    onwa-hide={handleHide}
   >
     <div class="label" slot="label">
       <HoldColorIndicator
@@ -120,13 +136,14 @@
     </div>
 
     {#if enableAttempts}
-      <TickEditor {problem} {tick} pointValue={points} {putTick} />
+      <TickEditor {problem} {tick} pointValue={points} {putTick} {disabled} />
     {:else}
       <SimpleTickEditor
         {problem}
         {tick}
         pointValue={points}
         {putTick}
+        {disabled}
         bind:open
       />
     {/if}
@@ -146,7 +163,7 @@
         onclick={(e: MouseEvent) => handleDelete(e)}
         variant="danger"
         loading={deleteTick.isPending}
-        disabled={tick?.id === undefined || putTick.isPending}
+        disabled={disabled || tick?.id === undefined || putTick.isPending}
       >
         <wa-icon name="trash" label="Remove"></wa-icon>
       </wa-button>

@@ -20,6 +20,7 @@
     counted: boolean;
     enablePoints: boolean;
     enableAttempts: boolean;
+    autoOpen?: boolean;
   }
 
   const {
@@ -29,6 +30,7 @@
     counted,
     enablePoints,
     enableAttempts,
+    autoOpen = false,
   }: Props = $props();
 
   const points = $derived(getProblemPoints(problem, problem.pointValue));
@@ -91,6 +93,7 @@
     pointValue={problem.pointValue}
     {enableAttempts}
     {enablePoints}
+    {autoOpen}
   />
 </section>
 

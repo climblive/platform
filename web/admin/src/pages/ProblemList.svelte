@@ -208,6 +208,12 @@
         onwa-select={(event: WaSelectEvent) => {
           if ((event.detail.item as WaDropdownItem).value === "delete") {
             deleteProblem();
+          } else if ((event.detail.item as WaDropdownItem).value === "print") {
+            window.open(
+              `/admin/competitions/${competitionId}/problems/print?problem=${id}`,
+              "_blank",
+              "noopener,noreferrer",
+            );
           } else {
             navigate(`/admin/problems/${id}/edit`);
           }
@@ -219,6 +225,10 @@
         <wa-dropdown-item value="edit">
           <wa-icon slot="icon" name="pencil"></wa-icon>
           Edit
+        </wa-dropdown-item>
+        <wa-dropdown-item value="print">
+          <wa-icon slot="icon" name="print"></wa-icon>
+          Print label
         </wa-dropdown-item>
         <wa-dropdown-item value="delete" variant="danger">
           <wa-icon slot="icon" name="trash"></wa-icon>
@@ -255,7 +265,19 @@
   {#if sortedProblemsWithAscents === undefined}
     <Loader />
   {:else if sortedProblemsWithAscents.length > 0}
-    {@render createButton()}
+    <div class="actions">
+      {@render createButton()}
+      <wa-button
+        appearance="outlined"
+        variant="neutral"
+        href={`/admin/competitions/${competitionId}/problems/print`}
+        target="_blank"
+        rel="noopener noreferrer"
+      >
+        <wa-icon slot="start" name="print"></wa-icon>
+        Print labels
+      </wa-button>
+    </div>
     <Table
       {columns}
       data={tableLimit
