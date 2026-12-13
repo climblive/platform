@@ -4,13 +4,8 @@
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/tooltip/tooltip.js";
   import {
-    getCategoryQuery,
-    getCompetitorQuery,
     getCompetitorsByCompetitionQuery,
-    getCompetitionQuery,
     getCompetitionsByUserQuery,
-    getProblemQuery,
-    getRaffleQuery,
     getSelfQuery,
   } from "@climblive/lib/queries";
   import { tick } from "svelte";
@@ -29,40 +24,14 @@
     open ? getCompetitionsByUserQuery(selfQuery?.data?.id) : undefined,
   );
 
-  const route = $derived(
-    $location.pathname.match(
-      /^\/admin\/(competitions|competitors|problems|categories|raffles)\/(\d+)(?:\/|$)/,
-    ),
-  );
-  const contextQuery = $derived.by(() => {
-    if (!open || !route) {
-      return undefined;
-    }
-
-    const entityId = Number(route[2]);
-    switch (route[1]) {
-      case "competitors":
-        return getCompetitorQuery(entityId);
-      case "problems":
-        return getProblemQuery(entityId);
-      case "categories":
-        return getCategoryQuery(entityId);
-      case "raffles":
-        return getRaffleQuery(entityId);
-      default:
-        return undefined;
-    }
-  });
   const competitionId = $derived(
-    route?.[1] === "competitions"
-      ? Number(route[2])
-      : contextQuery?.data?.competitionId,
+    Number(
+      $location.pathname.match(/^\/admin\/competitions\/(\d+)(?:\/|$)/)?.[1],
+    ) || undefined,
   );
-  const competitionQuery = $derived(
-    open && competitionId ? getCompetitionQuery(competitionId) : undefined,
-  );
+  const hasSearch = $derived(search.trim().length > 0);
   const competitorsQuery = $derived(
-    open && competitionId
+    open && competitionId && hasSearch
       ? getCompetitorsByCompetitionQuery(competitionId)
       : undefined,
   );
@@ -79,19 +48,14 @@
           group: "Competitions",
           href: `/admin/competitions/${competition.id}`,
           name: competition.name,
-          description:
-            selfQuery?.data?.organizers.find(
-              ({ id }) => id === competition.ownership.organizerId,
-            )?.name ?? "",
           icon: "trophy",
         })),
-      ...(search.trim() ? (competitorsQuery?.data ?? []) : [])
+      ...(competitorsQuery?.data ?? [])
         .filter(({ name, scrubbedAt }) => name && !scrubbedAt)
         .map((competitor) => ({
           group: "Competitors",
           href: `/admin/competitors/${competitor.id}`,
           name: competitor.name ?? "",
-          description: competitionQuery?.data?.name ?? "",
           icon: "user",
         })),
     ]
@@ -105,12 +69,7 @@
   const selected = $derived(
     results.find(({ href }) => href === selectedHref) ?? results[0],
   );
-  const queries = $derived([
-    selfQuery,
-    competitionsQuery,
-    contextQuery,
-    competitorsQuery,
-  ]);
+  const queries = $derived([selfQuery, competitionsQuery, competitorsQuery]);
   const loading = $derived(queries.some((query) => query?.isPending));
   const failed = $derived(queries.some((query) => query?.isError));
 
@@ -247,12 +206,7 @@
                 }}
               >
                 <wa-icon name={result.icon}></wa-icon>
-                <span>
-                  {result.name}
-                  {#if result.description}<small>
-                      {result.description}
-                    </small>{/if}
-                </span>
+                {result.name}
               </a>
             {/each}
           </section>
@@ -266,7 +220,7 @@
         {:else if loading}
           Loading…
         {:else}
-          {search.trim() ? "No results found." : "No competitions found."}
+          {hasSearch ? "No results found." : "No competitions found."}
         {/if}
       </p>
     {/if}
@@ -336,19 +290,11 @@
       padding: var(--wa-space-s);
       border-radius: var(--wa-border-radius-m);
       color: var(--wa-color-text-normal);
+      overflow-wrap: anywhere;
 
       &[aria-selected="true"] {
         background: var(--wa-color-surface-lowered);
       }
-
-      span {
-        overflow-wrap: anywhere;
-      }
-    }
-
-    small {
-      display: block;
-      color: var(--wa-color-text-quiet);
     }
   }
 
