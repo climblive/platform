@@ -154,7 +154,7 @@
     },
     {
       label: "№",
-      mobile: true,
+      mobile: false,
       render: renderTicketNumber,
       width: "max-content",
     },
