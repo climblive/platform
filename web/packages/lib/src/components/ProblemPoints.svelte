@@ -40,12 +40,14 @@
 
   dt {
     font-size: var(--wa-font-size-s);
+    color: var(--wa-color-text-quiet);
   }
 
   dd {
     margin: 0;
     font-size: var(--wa-font-size-xl);
     font-weight: var(--wa-font-weight-bold);
+    font-variant-numeric: tabular-nums;
     overflow-wrap: anywhere;
   }
 </style>
