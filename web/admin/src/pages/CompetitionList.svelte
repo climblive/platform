@@ -19,7 +19,7 @@
     getSelfQuery,
   } from "@climblive/lib/queries";
   import { getCountryName, getFlag, SyncedTime } from "@climblive/lib/utils";
-  import { format, sub } from "date-fns";
+  import { sub } from "date-fns";
   import { onMount } from "svelte";
   import { Link, navigate } from "svelte-routing";
 
@@ -123,15 +123,9 @@
       width: "1fr",
     },
     {
-      label: "Start time",
+      label: "When",
       mobile: true,
       render: renderTimeBegin,
-      width: "max-content",
-    },
-    {
-      label: "End time",
-      mobile: false,
-      render: renderTimeEnd,
       width: "max-content",
     },
     {
@@ -223,14 +217,6 @@
 {#snippet renderTimeBegin({ timeBegin }: Competition, mobile: boolean)}
   {#if timeBegin}
     <RelativeTime format={mobile ? "narrow" : "long"} time={timeBegin} />
-  {:else}
-    -
-  {/if}
-{/snippet}
-
-{#snippet renderTimeEnd({ timeEnd }: Competition)}
-  {#if timeEnd}
-    {format(timeEnd, "yyyy-MM-dd HH:mm")}
   {:else}
     -
   {/if}
