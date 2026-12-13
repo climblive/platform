@@ -1,6 +1,5 @@
 <script lang="ts">
   import "@awesome.me/webawesome/dist/components/button/button.js";
-  import type WaButton from "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/tooltip/tooltip.js";
@@ -31,7 +30,6 @@
   let search = $state("");
   let selectedHref = $state<string>();
   let input = $state<HTMLInputElement>();
-  let trigger = $state<WaButton>();
 
   const selfQuery = $derived(open ? getSelfQuery() : undefined);
   const competitionsQuery = $derived(
@@ -140,11 +138,9 @@
     open = true;
   };
 
-  const close = async () => {
+  const close = () => {
     tooltipOpen = false;
     open = false;
-    await tick();
-    trigger?.focus();
   };
 
   const handleShortcut = (event: KeyboardEvent) => {
@@ -198,7 +194,6 @@
   Search (Ctrl+K / ⌘K)
 </wa-tooltip>
 <wa-button
-  bind:this={trigger}
   id="{id}-trigger"
   size="s"
   variant="neutral"
