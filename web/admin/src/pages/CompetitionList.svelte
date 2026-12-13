@@ -220,13 +220,9 @@
   {registeredCompetitors}
 {/snippet}
 
-{#snippet renderTimeBegin({ timeBegin, timeEnd }: Competition, mobile: boolean)}
+{#snippet renderTimeBegin({ timeBegin }: Competition, mobile: boolean)}
   {#if timeBegin}
-    {#if timeEnd && new Date() > timeEnd}
-      {format(timeBegin, "yyyy-MM-dd HH:mm")}
-    {:else}
-      <RelativeTime format={mobile ? "narrow" : "long"} time={timeBegin} />
-    {/if}
+    <RelativeTime format={mobile ? "narrow" : "long"} time={timeBegin} />
   {:else}
     -
   {/if}
