@@ -39,9 +39,13 @@
       : undefined,
   );
 
-  const words = $derived(search.trim().toLocaleLowerCase().split(/\s+/));
-  const matches = (name: string) =>
-    words.every((word) => name.toLocaleLowerCase().includes(word));
+  const normalize = (text: string) =>
+    text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+  const words = $derived(normalize(search).trim().split(/\s+/));
+  const matches = (name: string) => {
+    const normalized = normalize(name);
+    return words.every((word) => normalized.includes(word));
+  };
 
   const results = $derived(
     [
