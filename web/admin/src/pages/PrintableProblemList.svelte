@@ -65,7 +65,6 @@
     display: grid;
     justify-content: safe center;
     gap: 5mm;
-    padding-inline: var(--wa-space-xs);
     overflow-x: auto;
   }
 
