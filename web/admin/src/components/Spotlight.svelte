@@ -29,6 +29,9 @@
       $location.pathname.match(/^\/admin\/competitions\/(\d+)(?:\/|$)/)?.[1],
     ) || undefined,
   );
+  const competitionName = $derived(
+    competitionsQuery?.data?.find(({ id }) => id === competitionId)?.name,
+  );
   const hasSearch = $derived(search.trim().length > 0);
   const competitorsQuery = $derived(
     open && competitionId && hasSearch
@@ -48,6 +51,10 @@
           group: "Competitions",
           href: `/admin/competitions/${competition.id}`,
           name: competition.name,
+          description:
+            selfQuery?.data?.organizers.find(
+              ({ id }) => id === competition.ownership.organizerId,
+            )?.name ?? "",
           icon: "trophy",
         })),
       ...(competitorsQuery?.data ?? [])
@@ -56,6 +63,7 @@
           group: "Competitors",
           href: `/admin/competitors/${competitor.id}`,
           name: competitor.name ?? "",
+          description: competitionName ?? "",
           icon: "user",
         })),
     ]
@@ -206,7 +214,12 @@
                 }}
               >
                 <wa-icon name={result.icon}></wa-icon>
-                {result.name}
+                <span>
+                  {result.name}
+                  {#if result.description}
+                    <small>{result.description}</small>
+                  {/if}
+                </span>
               </a>
             {/each}
           </section>
@@ -295,6 +308,11 @@
       &[aria-selected="true"] {
         background: var(--wa-color-surface-lowered);
       }
+    }
+
+    small {
+      display: block;
+      color: var(--wa-color-text-quiet);
     }
   }
 
