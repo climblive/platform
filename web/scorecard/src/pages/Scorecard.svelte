@@ -114,7 +114,7 @@
 
   let orderProblemsBy = $state<"number" | "points">("number");
   let sortDirection = $state<"asc" | "desc">("asc");
-  let pointSortKeys = $state.raw(new Map<number, number>());
+  let pointValueSnapshot = $state(new Map<number, number>());
 
   const getMaxProblemPoints = (problem: Problem, pointValue?: PointValue) => {
     const points = getProblemPoints(problem, pointValue);
@@ -126,6 +126,14 @@
     );
   };
 
+  const createPointValueSnapshot = () =>
+    new Map(
+      (problems ?? []).map((problem) => [
+        problem.id,
+        getMaxProblemPoints(problem, pointValueByProblemId.get(problem.id)),
+      ]),
+    );
+
   const problemsInOrder = $derived.by(() => {
     const clonedProblems = [...(problems ?? [])];
 
@@ -136,8 +144,10 @@
         break;
       case "points":
         clonedProblems.sort((p1, p2) => {
-          const p1Max = pointSortKeys.get(p1.id) ?? getMaxProblemPoints(p1);
-          const p2Max = pointSortKeys.get(p2.id) ?? getMaxProblemPoints(p2);
+          const p1Max =
+            pointValueSnapshot.get(p1.id) ?? getMaxProblemPoints(p1);
+          const p2Max =
+            pointValueSnapshot.get(p2.id) ?? getMaxProblemPoints(p2);
 
           if (p1Max === p2Max) {
             return compareLabels(p1.label, p2.label);
@@ -476,15 +486,7 @@
                 class="sort-btn"
                 class:active={orderProblemsBy === "points"}
                 onclick={() => {
-                  pointSortKeys = new Map(
-                    (problems ?? []).map((problem) => [
-                      problem.id,
-                      getMaxProblemPoints(
-                        problem,
-                        pointValueByProblemId.get(problem.id),
-                      ),
-                    ]),
-                  );
+                  pointValueSnapshot = createPointValueSnapshot();
 
                   if (orderProblemsBy === "points") {
                     sortDirection = sortDirection === "asc" ? "desc" : "asc";
