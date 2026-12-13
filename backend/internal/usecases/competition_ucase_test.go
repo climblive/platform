@@ -169,8 +169,18 @@ func TestGetCompetitionsByUser(t *testing.T) {
 		Username: "john",
 	}
 	fakedCompetitions := []domain.Competition{
-		{ID: 1, Ownership: domain.OwnershipData{OrganizerID: 1}},
-		{ID: 2, Ownership: domain.OwnershipData{OrganizerID: 2}},
+		{
+			ID: testutils.RandomResourceID[domain.CompetitionID](),
+			Ownership: domain.OwnershipData{
+				OrganizerID: testutils.RandomResourceID[domain.OrganizerID](),
+			},
+		},
+		{
+			ID: testutils.RandomResourceID[domain.CompetitionID](),
+			Ownership: domain.OwnershipData{
+				OrganizerID: testutils.RandomResourceID[domain.OrganizerID](),
+			},
+		},
 	}
 
 	makeMocks := func(user domain.User) (*repositoryMock, *authorizerMock) {
