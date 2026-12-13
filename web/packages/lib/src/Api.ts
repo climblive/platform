@@ -198,8 +198,8 @@ export class ApiClient {
     return competitionSchema.parse(result.data);
   };
 
-  getAllCompetitions = async () => {
-    const endpoint = `/competitions`;
+  getCompetitionsByUser = async (userId: number) => {
+    const endpoint = `/users/${userId}/competitions`;
 
     const result = await this.axiosInstance.get(endpoint, {
       headers: this.credentialsProvider?.getAuthHeaders(),
@@ -279,16 +279,6 @@ export class ApiClient {
     );
 
     return competitionSchema.parse(result.data);
-  };
-
-  getCompetitionsByOrganizer = async (organizerId: number) => {
-    const endpoint = `/organizers/${organizerId}/competitions`;
-
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
-
-    return z.array(competitionSchema).parse(result.data);
   };
 
   getProblem = async (problemId: number) => {

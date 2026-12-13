@@ -88,6 +88,33 @@ func (d *Database) GetCompetitionsByOrganizer(ctx context.Context, tx domain.Tra
 	return competitions, nil
 }
 
+func (d *Database) GetCompetitionsByUser(ctx context.Context, tx domain.Transaction, userID domain.UserID) ([]domain.Competition, error) {
+	records, err := d.WithTx(tx).GetCompetitionsByUser(ctx, int32(userID))
+	if err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+
+	competitions := make([]domain.Competition, 0)
+
+	for _, record := range records {
+		competition := competitionToDomain(record.Competition)
+
+		if timeBegin, ok := record.TimeBegin.(time.Time); ok {
+			competition.TimeBegin = timeBegin
+		}
+
+		if timeEnd, ok := record.TimeEnd.(time.Time); ok {
+			competition.TimeEnd = timeEnd
+		}
+
+		competition.RegisteredCompetitors = int(record.RegisteredCompetitors)
+
+		competitions = append(competitions, competition)
+	}
+
+	return competitions, nil
+}
+
 func (d *Database) GetCompetitionsCurrentlyRunningOrByStartTime(ctx context.Context, tx domain.Transaction, earliestStartTime, latestStartTime time.Time) ([]domain.Competition, error) {
 	records, err := d.WithTx(tx).GetCompetitionsCurrentlyRunningOrByStartTime(ctx, database.GetCompetitionsCurrentlyRunningOrByStartTimeParams{
 		EarliestStartTime: earliestStartTime,

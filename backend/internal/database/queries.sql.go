@@ -387,6 +387,69 @@ func (q *Queries) GetCompetitionsByOrganizer(ctx context.Context, organizerID in
 	return items, nil
 }
 
+const getCompetitionsByUser = `-- name: GetCompetitionsByUser :many
+SELECT contest.id, contest.organizer_id, contest.archived_at, contest.series_id, contest.name, contest.description, contest.location, contest.country, contest.qualifying_problems, contest.finalists, contest.use_points, contest.pooled_points, contest.max_attempts, contest.point_deduction, contest.info, contest.grace_period, contest.name_retention_time, contest.created, contest.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
+FROM contest
+JOIN user_organizer uo ON uo.organizer_id = contest.organizer_id
+LEFT JOIN comp_class cc ON cc.contest_id = contest.id
+LEFT JOIN contender c ON c.contest_id = contest.id
+WHERE uo.user_id = ?
+GROUP BY contest.id
+`
+
+type GetCompetitionsByUserRow struct {
+	Competition           Competition
+	TimeBegin             interface{}
+	TimeEnd               interface{}
+	RegisteredCompetitors int64
+}
+
+func (q *Queries) GetCompetitionsByUser(ctx context.Context, userID int32) ([]GetCompetitionsByUserRow, error) {
+	rows, err := q.db.QueryContext(ctx, getCompetitionsByUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetCompetitionsByUserRow
+	for rows.Next() {
+		var i GetCompetitionsByUserRow
+		if err := rows.Scan(
+			&i.Competition.ID,
+			&i.Competition.OrganizerID,
+			&i.Competition.ArchivedAt,
+			&i.Competition.SeriesID,
+			&i.Competition.Name,
+			&i.Competition.Description,
+			&i.Competition.Location,
+			&i.Competition.Country,
+			&i.Competition.QualifyingProblems,
+			&i.Competition.Finalists,
+			&i.Competition.UsePoints,
+			&i.Competition.PooledPoints,
+			&i.Competition.MaxAttempts,
+			&i.Competition.PointDeduction,
+			&i.Competition.Info,
+			&i.Competition.GracePeriod,
+			&i.Competition.NameRetentionTime,
+			&i.Competition.Created,
+			&i.Competition.DuplicatedFrom,
+			&i.TimeBegin,
+			&i.TimeEnd,
+			&i.RegisteredCompetitors,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getCompetitionsCurrentlyRunningOrByStartTime = `-- name: GetCompetitionsCurrentlyRunningOrByStartTime :many
 SELECT
 	id, organizer_id, archived_at, series_id, name, description, location, country, qualifying_problems, finalists, use_points, pooled_points, max_attempts, point_deduction, info, grace_period, name_retention_time, created, duplicated_from, time_begin, time_end

@@ -140,6 +140,15 @@ LEFT JOIN contender c ON c.contest_id = contest.id
 WHERE contest.organizer_id = ?
 GROUP BY contest.id;
 
+-- name: GetCompetitionsByUser :many
+SELECT sqlc.embed(contest), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
+FROM contest
+JOIN user_organizer uo ON uo.organizer_id = contest.organizer_id
+LEFT JOIN comp_class cc ON cc.contest_id = contest.id
+LEFT JOIN contender c ON c.contest_id = contest.id
+WHERE uo.user_id = ?
+GROUP BY contest.id;
+
 -- name: GetCompetitionsCurrentlyRunningOrByStartTime :many
 SELECT
 	*
