@@ -22,10 +22,10 @@
   import TicketsListPage from "./pages/TicketsListPage.svelte";
 </script>
 
-<Header />
+<Router basepath="/admin">
+  <Header />
 
-<main>
-  <Router basepath="/admin">
+  <main>
     <Route path="/">
       <Root />
     </Route>
@@ -115,8 +115,8 @@
         <CompetitorView competitorId={Number(params.competitorId)} />
       {/snippet}
     </Route>
-  </Router>
-</main>
+  </main>
+</Router>
 
 <style>
   main {
