@@ -1,5 +1,6 @@
 <script lang="ts">
   import CompetitionInfo from "@/components/CompetitionInfo.svelte";
+  import GracePeriodCallout from "@/components/GracePeriodCallout.svelte";
   import Header from "@/components/Header.svelte";
   import ProblemView from "@/components/ProblemView.svelte";
   import Summary from "@/components/Summary.svelte";
@@ -422,7 +423,7 @@
     competitionId={$session.competitionId}
     categoryId={competitor?.categoryId}
   >
-    {#snippet children({ competitionState })}
+    {#snippet children({ competitionState, gracePeriodEndTime })}
       <main>
         <div class="sticky">
           <Header
@@ -451,6 +452,9 @@
               {startTime}
               {endTime}
             />
+            {#if competitionState === "GRACE_PERIOD" && gracePeriodEndTime}
+              <GracePeriodCallout endTime={gracePeriodEndTime} />
+            {/if}
             <div class="sort-buttons">
               <button
                 class="sort-btn"
