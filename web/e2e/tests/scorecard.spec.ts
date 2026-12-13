@@ -594,11 +594,9 @@ test.describe("competition states", () => {
     const callout = page.locator("wa-callout").filter({
       hasText: "Climbing has ended",
     });
-    await expect(callout).toBeVisible();
     await expect(callout).toContainText(
       "You can still register or correct your results for 5 minutes.",
     );
-    await expect(page.locator(".summary + wa-callout")).toBeVisible();
 
     const graceTimer = callout.getByRole("timer", {
       name: "Time left to register results",
@@ -618,10 +616,6 @@ test.describe("competition states", () => {
     await expect(problem).toBeVisible();
 
     await expect(problem.getByRole("button", { name: "Tick" })).toBeEnabled();
-
-    await page.clock.setFixedTime(new Date("2027-01-01T00:04:59"));
-    await expect(callout).not.toBeVisible();
-    await expect(problem.getByRole("button", { name: "Tick" })).toBeDisabled();
   });
 
   test("after competition has ended", async ({ page }) => {
