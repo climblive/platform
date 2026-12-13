@@ -441,9 +441,6 @@
           <wa-tab slot="nav" panel="info">Info</wa-tab>
 
           <wa-tab-panel name="scorecard">
-            {#if competitionState === "GRACE_PERIOD" && gracePeriodEndTime}
-              <GracePeriodCallout endTime={gracePeriodEndTime} />
-            {/if}
             <Summary
               ticks={ticks ?? []}
               problems={problems ?? []}
@@ -455,6 +452,9 @@
               {startTime}
               {endTime}
             />
+            {#if competitionState === "GRACE_PERIOD" && gracePeriodEndTime}
+              <GracePeriodCallout endTime={gracePeriodEndTime} />
+            {/if}
             <div class="sort-buttons">
               <button
                 class="sort-btn"

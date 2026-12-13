@@ -598,7 +598,7 @@ test.describe("competition states", () => {
     await expect(callout).toContainText(
       "You can still register or correct your results for 5 minutes.",
     );
-    await expect(callout.locator("+ .summary")).toBeVisible();
+    await expect(page.locator(".summary + wa-callout")).toBeVisible();
 
     const graceTimer = callout.getByRole("timer", {
       name: "Time left to register results",
