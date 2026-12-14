@@ -41,7 +41,7 @@ func addCompetitionUUIDColumns(ctx context.Context, db *sql.DB) error {
 }
 
 func assignCompetitionUUIDs(ctx context.Context, db *sql.DB) error {
-	rows, err := db.QueryContext(ctx, "SELECT id FROM contest UNION SELECT duplicated_from FROM contest WHERE duplicated_from IS NOT NULL ORDER BY id")
+	rows, err := db.QueryContext(ctx, "SELECT id FROM contest ORDER BY id")
 	if err != nil {
 		return errors.Wrap(err, 0)
 	}
