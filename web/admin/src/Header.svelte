@@ -93,7 +93,7 @@
   .right-actions {
     display: grid;
     grid-template-columns: repeat(3, max-content);
-    gap: var(--wa-space-xs);
+    gap: var(--wa-space-2xs);
   }
 
   @media print {
