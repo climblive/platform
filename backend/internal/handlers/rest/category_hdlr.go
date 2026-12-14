@@ -24,11 +24,11 @@ func InstallCategoryHandler(mux *Mux, categoryUseCase categoryUseCase) {
 		categoryUseCase: categoryUseCase,
 	}
 
-	mux.HandleFunc("GET /categories/{categoryID}", handler.GetCategory)
-	mux.HandleFunc("GET /competitions/{competitionID}/categories", handler.GetCategoriesByCompetition)
-	mux.HandleFunc("POST /competitions/{competitionID}/categories", handler.CreateCategory)
-	mux.HandleFunc("DELETE /categories/{categoryID}", handler.DeleteCategory)
-	mux.HandleFunc("PATCH /categories/{categoryID}", handler.PatchCategory)
+	mux.HandleFunc("GET", "/categories/{categoryID}", handler.GetCategory)
+	mux.HandleFunc("GET", "/competitions/{competitionID}/categories", handler.GetCategoriesByCompetition)
+	mux.HandleFunc("POST", "/competitions/{competitionID}/categories", handler.CreateCategory)
+	mux.HandleFunc("DELETE", "/categories/{categoryID}", handler.DeleteCategory)
+	mux.HandleFunc("PATCH", "/categories/{categoryID}", handler.PatchCategory)
 }
 
 func (hdlr *categoryHandler) GetCategory(w http.ResponseWriter, r *http.Request) {

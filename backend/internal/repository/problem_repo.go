@@ -18,7 +18,7 @@ func (d *Database) GetProblemsByCompetition(ctx context.Context, tx domain.Trans
 	problems := make([]domain.Problem, 0)
 
 	for _, record := range records {
-		problems = append(problems, problemToDomain(record.Problem))
+		problems = append(problems, problemToDomain(record))
 	}
 
 	return problems, nil
@@ -33,7 +33,7 @@ func (d *Database) GetProblem(ctx context.Context, tx domain.Transaction, proble
 		return domain.Problem{}, errors.Wrap(err, 0)
 	}
 
-	return problemToDomain(record.Problem), nil
+	return problemToDomain(record), nil
 }
 
 func (d *Database) GetProblemByLabel(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID, problemLabel string) (domain.Problem, error) {
@@ -48,7 +48,7 @@ func (d *Database) GetProblemByLabel(ctx context.Context, tx domain.Transaction,
 		return domain.Problem{}, errors.Wrap(err, 0)
 	}
 
-	return problemToDomain(record.Problem), nil
+	return problemToDomain(record), nil
 }
 
 func (d *Database) StoreProblem(ctx context.Context, tx domain.Transaction, problem domain.Problem) (domain.Problem, error) {

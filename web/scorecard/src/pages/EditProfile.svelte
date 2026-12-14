@@ -26,7 +26,7 @@
     patchCompetitorMutation,
     scrubCompetitorMutation,
   } from "@climblive/lib/queries";
-  import { SyncedTime, toastUnexpectedError, z } from "@climblive/lib/utils";
+  import { SyncedTime, toastError, z } from "@climblive/lib/utils";
   import { formatDistance, isAfter, isBefore } from "date-fns";
   import { getContext, onMount } from "svelte";
   import { navigate } from "svelte-routing";
@@ -43,7 +43,7 @@
   const patchSettings = $derived(
     patchCompetitorMutation($session.competitorId),
   );
-  const profileSchema = z.object({ name: z.string().min(1) });
+  const profileSchema = z.object({ name: z.string().trim().min(1).max(64) });
   const competitionQuery = $derived(
     getCompetitionQuery($session.competitionId),
   );
@@ -95,8 +95,8 @@
       },
       {
         onSuccess: gotoScorecard,
-        onError: () =>
-          toastUnexpectedError("Failed to save registration data."),
+        onError: (error) =>
+          toastError(error, "Failed to save registration data."),
       },
     );
   };
@@ -104,7 +104,7 @@
   const handleScrub = () => {
     scrubCompetitor.mutate(undefined, {
       onSuccess: gotoScorecard,
-      onError: () => toastUnexpectedError("Failed to remove your name."),
+      onError: (error) => toastError(error, "Failed to remove your name."),
     });
   };
 
@@ -116,9 +116,9 @@
     patchCategory.mutate(
       { categoryId },
       {
-        onError: () => {
+        onError: (error) => {
           select.value = previousValue;
-          toastUnexpectedError("Failed to save category.");
+          toastError(error, "Failed to save category.");
         },
       },
     );
@@ -131,9 +131,9 @@
     patchSettings.mutate(
       { withdrawnFromFinals: toggle.checked },
       {
-        onError: () => {
+        onError: (error) => {
           toggle.checked = previousValue;
-          toastUnexpectedError("Failed to save settings.");
+          toastError(error, "Failed to save settings.");
         },
       },
     );

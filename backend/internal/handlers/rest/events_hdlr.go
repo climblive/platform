@@ -30,7 +30,7 @@ func InstallEventHandler(mux *Mux, eventBroker domain.EventBroker, pingInterval 
 		pingInterval: pingInterval,
 	}
 
-	mux.HandleFunc("GET /events", handler.HandleSubscribeEvents)
+	mux.HandleFunc("GET", "/events", handler.HandleSubscribeEvents)
 }
 
 func readRemoteAddr(r *http.Request) string {

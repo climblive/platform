@@ -12,7 +12,7 @@
     CreateCompetitorsArguments,
   } from "@climblive/lib/models";
   import { createCompetitorsMutation } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
 
   const maxTickets = 500;
 
@@ -58,7 +58,7 @@
   };
 
   const handleCreate = () => {
-    if (numberInput) {
+    if (numberInput && numberInput.reportValidity()) {
       const args: CreateCompetitorsArguments = {
         number: Number(numberInput.value),
       };
@@ -80,7 +80,7 @@
             }
           }
         },
-        onError: () => toastUnexpectedError("Failed to create tickets."),
+        onError: (error) => toastError(error, "Failed to create tickets."),
       });
     }
   };
@@ -100,6 +100,8 @@
       {@attach value(Math.min(100, remainingCodes ?? 0))}
       min="1"
       max={remainingCodes}
+      step={1}
+      required
       label="Number of tickets to create"
     ></wa-number-input>
   </div>

@@ -18,7 +18,7 @@ func (d *Database) GetCategory(ctx context.Context, tx domain.Transaction, categ
 		return domain.Category{}, errors.Wrap(err, 0)
 	}
 
-	return categoryToDomain(record.Category), nil
+	return categoryToDomain(record), nil
 }
 
 func (d *Database) GetCategoriesByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) ([]domain.Category, error) {
@@ -30,7 +30,7 @@ func (d *Database) GetCategoriesByCompetition(ctx context.Context, tx domain.Tra
 	categories := make([]domain.Category, 0)
 
 	for _, record := range records {
-		categories = append(categories, categoryToDomain(record.Category))
+		categories = append(categories, categoryToDomain(record))
 	}
 
 	return categories, nil

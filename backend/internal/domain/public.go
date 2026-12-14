@@ -64,6 +64,12 @@ type Competitor struct {
 	Result              *Result       `json:"result,omitzero"`
 }
 
+type CompetitorRegistrationRequest struct {
+	CategoryID          CategoryID `json:"categoryId"`
+	Name                string     `json:"name"`
+	WithdrawnFromFinals bool       `json:"withdrawnFromFinals"`
+}
+
 type CompetitorPatch struct {
 	CategoryID          Patch[CategoryID] `json:"categoryId,omitzero" tstype:"CategoryID"`
 	Name                Patch[string]     `json:"name,omitzero" tstype:"string"`

@@ -54,7 +54,7 @@ func TestMuxWithMiddlewares(t *testing.T) {
 	mux.RegisterMiddleware(mw2)
 	mux.RegisterMiddleware(mw3)
 
-	mux.HandleFunc("/", dummyHandler)
+	mux.HandleFunc("GET", "/", dummyHandler)
 
 	mux.ServeHTTP(w, r)
 
@@ -81,7 +81,7 @@ func TestMuxWithoutMiddlewares(t *testing.T) {
 
 	mux := rest.NewMux()
 
-	mux.HandleFunc("/", dummyHandler)
+	mux.HandleFunc("GET", "/", dummyHandler)
 
 	mux.ServeHTTP(w, r)
 

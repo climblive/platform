@@ -1,6 +1,7 @@
 package validators_test
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -29,6 +30,46 @@ func TestCompetitionValidator(t *testing.T) {
 	t.Run("EmptyName", func(t *testing.T) {
 		competition := validCompetition()
 		competition.Name = whitespaceCharacters
+
+		err := validator.Validate(competition)
+
+		assert.ErrorIs(t, err, domain.ErrInvalidData)
+		assert.True(t, validator.IsValidationError(err))
+	})
+
+	t.Run("NameTooLong", func(t *testing.T) {
+		competition := validCompetition()
+		competition.Name = strings.Repeat("🧗", 65)
+
+		err := validator.Validate(competition)
+
+		assert.ErrorIs(t, err, domain.ErrInvalidData)
+		assert.True(t, validator.IsValidationError(err))
+	})
+
+	t.Run("LocationTooLong", func(t *testing.T) {
+		competition := validCompetition()
+		competition.Location = strings.Repeat("a", 1025)
+
+		err := validator.Validate(competition)
+
+		assert.ErrorIs(t, err, domain.ErrInvalidData)
+		assert.True(t, validator.IsValidationError(err))
+	})
+
+	t.Run("DescriptionTooManyBytes", func(t *testing.T) {
+		competition := validCompetition()
+		competition.Description = strings.Repeat("🧗", 16_384)
+
+		err := validator.Validate(competition)
+
+		assert.ErrorIs(t, err, domain.ErrInvalidData)
+		assert.True(t, validator.IsValidationError(err))
+	})
+
+	t.Run("InfoTooManyBytes", func(t *testing.T) {
+		competition := validCompetition()
+		competition.Info = strings.Repeat("🧗", 16_384)
 
 		err := validator.Validate(competition)
 
@@ -88,6 +129,16 @@ func TestCompetitionValidator(t *testing.T) {
 		assert.True(t, validator.IsValidationError(err))
 	})
 
+	t.Run("FractionalMinuteGracePeriod", func(t *testing.T) {
+		competition := validCompetition()
+		competition.GracePeriod = 30 * time.Second
+
+		err := validator.Validate(competition)
+
+		assert.ErrorIs(t, err, domain.ErrInvalidData)
+		assert.True(t, validator.IsValidationError(err))
+	})
+
 	t.Run("GracePeriodLongerThanOneHour", func(t *testing.T) {
 		competition := validCompetition()
 		competition.GracePeriod = time.Hour + time.Nanosecond
@@ -108,20 +159,29 @@ func TestCompetitionValidator(t *testing.T) {
 		assert.True(t, validator.IsValidationError(err))
 	})
 
-	t.Run("ValidNameRetentionTimes", func(t *testing.T) {
-		for _, nrt := range []time.Duration{14 * 24 * time.Hour, 30 * 24 * time.Hour, 90 * 24 * time.Hour} {
-			competition := validCompetition()
-			competition.NameRetentionTime = nrt
+	t.Run("NameRetentionTimeBelowMinimum", func(t *testing.T) {
+		competition := validCompetition()
+		competition.NameRetentionTime = 14*24*time.Hour - time.Minute
 
-			err := validator.Validate(competition)
+		err := validator.Validate(competition)
 
-			assert.NoError(t, err)
-		}
+		assert.ErrorIs(t, err, domain.ErrInvalidData)
+		assert.True(t, validator.IsValidationError(err))
 	})
 
-	t.Run("NameRetentionTimeInvalid", func(t *testing.T) {
+	t.Run("NameRetentionTimeAboveMaximum", func(t *testing.T) {
 		competition := validCompetition()
-		competition.NameRetentionTime = 0
+		competition.NameRetentionTime = 90*24*time.Hour + time.Minute
+
+		err := validator.Validate(competition)
+
+		assert.ErrorIs(t, err, domain.ErrInvalidData)
+		assert.True(t, validator.IsValidationError(err))
+	})
+
+	t.Run("FractionalMinuteNameRetentionTime", func(t *testing.T) {
+		competition := validCompetition()
+		competition.NameRetentionTime += time.Second
 
 		err := validator.Validate(competition)
 

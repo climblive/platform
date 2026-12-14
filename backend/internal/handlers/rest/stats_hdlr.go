@@ -17,7 +17,7 @@ type statsHandler struct {
 
 func InstallStatsHandler(mux *Mux, statsUseCase statsUseCase) {
 	handler := &statsHandler{statsUseCase: statsUseCase}
-	mux.HandleFunc("GET /stats/global", handler.GetGlobalStats)
+	mux.HandleFunc("GET", "/stats/global", handler.GetGlobalStats)
 }
 
 func (hdlr *statsHandler) GetGlobalStats(w http.ResponseWriter, r *http.Request) {

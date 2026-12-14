@@ -4,7 +4,7 @@
   import type WaDialog from "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { deleteCategoryMutation } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import type { Snippet } from "svelte";
 
   type Props = {
@@ -32,7 +32,7 @@
 
   const confirmDelete = () => {
     deleteCategory.mutate(undefined, {
-      onError: () => toastUnexpectedError("Failed to delete category."),
+      onError: (error) => toastError(error, "Failed to delete category."),
     });
   };
 </script>

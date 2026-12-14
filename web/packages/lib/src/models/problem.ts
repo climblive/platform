@@ -1,7 +1,7 @@
 import { z } from "@climblive/lib/utils";
 import type { Problem } from "./generated";
 
-export const problemLabelSchema = z.string().min(1).max(6);
+export const problemLabelSchema = z.string().trim().min(1).max(6);
 
 export const problemValueSchema = z.object({
   pointsZone1: z.number().optional(),

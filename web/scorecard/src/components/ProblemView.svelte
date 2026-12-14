@@ -52,17 +52,10 @@
         <Score
           value={points.top + "p"}
           compactThreshold={points.flashBonus > 0 ? 999 : 9_999_999}
-          animate
         />
         {#if points.flashBonus > 0}
-          <span class="flash">
-            +
-            <Score
-              value={points.flashBonus + "p"}
-              compactThreshold={999}
-              animate
-            />
-          </span>
+          +
+          <Score value={points.flashBonus + "p"} compactThreshold={999} />
         {/if}
       </span>
     {/if}
@@ -141,10 +134,6 @@
 
     & .top {
       white-space: nowrap;
-    }
-
-    & .flash {
-      font-size: var(--wa-font-size-s);
     }
   }
 

@@ -3,6 +3,7 @@ package main
 import (
 	"bufio"
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json/v2"
 	"errors"
@@ -226,23 +227,31 @@ func (r *CompetitorRunner) Run(requests int, wg *sync.WaitGroup, events chan<- S
 	r.sleep()
 	categories := r.GetCategories(r.competitor.CompetitionID)
 
-	patch := domain.CompetitorPatch{}
-
 	selectedCategory := categories[rand.Int()%len(categories)]
+	registration := domain.CompetitorRegistrationRequest{
+		CategoryID:          selectedCategory.ID,
+		Name:                "",
+		WithdrawnFromFinals: r.competitor.WithdrawnFromFinals,
+	}
 
 	switch selectedCategory.Name {
 	case "Males":
-		patch.Name = domain.NewPatch(fmt.Sprintf("%s %s", faker.FirstNameMale(), faker.LastName()))
+		registration.Name = fmt.Sprintf("%s %s", faker.FirstNameMale(), faker.LastName())
 	case "Females":
 		fallthrough
 	default:
-		patch.Name = domain.NewPatch(fmt.Sprintf("%s %s", faker.FirstNameFemale(), faker.LastName()))
+		registration.Name = fmt.Sprintf("%s %s", faker.FirstNameFemale(), faker.LastName())
 	}
 
-	patch.CategoryID = domain.NewPatch(selectedCategory.ID)
-
 	r.sleep()
-	r.PatchCompetitor(r.competitor.ID, patch)
+	if r.competitor.Entered.IsZero() {
+		r.competitor = r.RegisterCompetitor(context.Background(), r.competitor.ID, registration)
+	} else {
+		patch := domain.CompetitorPatch{}
+		patch.Name = domain.NewPatch(registration.Name)
+		patch.CategoryID = domain.NewPatch(registration.CategoryID)
+		r.competitor = r.PatchCompetitor(r.competitor.ID, patch)
+	}
 
 	r.sleep()
 	problems := r.GetProblems(r.competitor.CompetitionID)
@@ -294,6 +303,38 @@ func (r *CompetitorRunner) GetCompetitor() domain.Competitor {
 
 	err = json.UnmarshalRead(resp.Body, &competitor)
 	if err != nil {
+		panic(err)
+	}
+
+	return competitor
+}
+
+func (r *CompetitorRunner) RegisterCompetitor(ctx context.Context, competitorID domain.CompetitorID, request domain.CompetitorRegistrationRequest) domain.Competitor {
+	buf := new(bytes.Buffer)
+	err := json.MarshalWrite(buf, request)
+	if err != nil {
+		panic(err)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/competitors/%d:register", r.apiURL, competitorID), buf)
+	if err != nil {
+		panic(err)
+	}
+
+	req.Header.Set("Authorization", fmt.Sprintf("Regcode %s", r.RegistrationCode))
+	req.Header.Set("Content-Type", "application/json")
+
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		panic(err)
+	}
+
+	r.events <- RequestSent
+	defer func() { _ = resp.Body.Close() }()
+	mustStatus(resp, http.StatusOK)
+
+	var competitor domain.Competitor
+	if err := json.UnmarshalRead(resp.Body, &competitor); err != nil {
 		panic(err)
 	}
 

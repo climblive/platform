@@ -17,9 +17,10 @@
     ServiceStatus,
   } from "@climblive/lib/models";
   import {
-    getAllCompetitionsQuery,
+    getCompetitionsByUserQuery,
     getHealthQuery,
     getScoreEnginesQuery,
+    getSelfQuery,
     getVersionQuery,
   } from "@climblive/lib/queries";
   import { Link } from "svelte-routing";
@@ -79,7 +80,10 @@
   const scoreEnginesQuery = $derived(getScoreEnginesQuery());
   const scoreEngines = $derived(scoreEnginesQuery.data);
 
-  const competitionsQuery = $derived(getAllCompetitionsQuery());
+  const selfQuery = $derived(getSelfQuery());
+  const competitionsQuery = $derived(
+    getCompetitionsByUserQuery(selfQuery.data?.id),
+  );
   const competitions = $derived(competitionsQuery.data);
 
   const scoreEngineRows = $derived.by(() => {

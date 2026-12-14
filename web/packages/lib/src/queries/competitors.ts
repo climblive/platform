@@ -9,6 +9,7 @@ import { ApiClient } from "../Api";
 import type {
   Competitor,
   CompetitorPatch,
+  CompetitorRegistrationRequest,
   PointValue,
   Result,
 } from "../models";
@@ -36,6 +37,39 @@ export const getPointValuesByCompetitorQuery = (competitorId: number) =>
     refetchOnWindowFocus: "always",
   }));
 
+const updateCompetitorInQueryCache = (
+  queryClient: QueryClient,
+  competitorId: number,
+  updatedCompetitor: Competitor,
+) => {
+  const queryKey: QueryKey = ["competitor", { id: competitorId }];
+  queryClient.setQueryData<Competitor>(queryKey, (competitor) => {
+    const currentResult = competitor?.result;
+
+    if (
+      currentResult &&
+      (!updatedCompetitor.result ||
+        currentResult.timestamp > updatedCompetitor.result.timestamp)
+    ) {
+      return { ...updatedCompetitor, result: currentResult };
+    }
+
+    return updatedCompetitor;
+  });
+};
+
+export const registerCompetitorMutation = (competitorId: number) => {
+  const client = useQueryClient();
+
+  return createMutation(() => ({
+    mutationFn: async (request: CompetitorRegistrationRequest) =>
+      ApiClient.getInstance().registerCompetitor(competitorId, request),
+    onSuccess: (updatedCompetitor) => {
+      updateCompetitorInQueryCache(client, competitorId, updatedCompetitor);
+    },
+  }));
+};
+
 export const patchCompetitorMutation = (competitorId: number) => {
   const client = useQueryClient();
 
@@ -43,20 +77,7 @@ export const patchCompetitorMutation = (competitorId: number) => {
     mutationFn: async (patch: CompetitorPatch) =>
       ApiClient.getInstance().patchCompetitor(competitorId, patch),
     onSuccess: (updatedCompetitor) => {
-      const queryKey: QueryKey = ["competitor", { id: competitorId }];
-      client.setQueryData<Competitor>(queryKey, (competitor) => {
-        const currentResult = competitor?.result;
-
-        if (
-          currentResult &&
-          (!updatedCompetitor.result ||
-            currentResult.timestamp > updatedCompetitor.result.timestamp)
-        ) {
-          return { ...updatedCompetitor, result: currentResult };
-        }
-
-        return updatedCompetitor;
-      });
+      updateCompetitorInQueryCache(client, competitorId, updatedCompetitor);
     },
   }));
 };

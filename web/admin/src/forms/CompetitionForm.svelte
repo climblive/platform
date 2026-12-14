@@ -4,13 +4,19 @@
   import { z } from "@climblive/lib/utils";
 
   export const editFormSchema = z.object({
-    location: z.string().optional(),
+    location: z.string().trim().max(1024).optional(),
     country: z.string(),
     seriesId: z.coerce.number().optional(),
-    name: z.string().min(1),
-    description: z.string().optional(),
+    name: z.string().trim().min(1).max(64),
+    description: z
+      .string()
+      .trim()
+      .refine((value) => new TextEncoder().encode(value).length <= 65_535, {
+        message: "Description is too long",
+      })
+      .optional(),
     info: z.string().optional(),
-    gracePeriod: z.coerce.number().min(0).max(60),
+    gracePeriod: z.coerce.number().int().min(0).max(60),
   });
 
   export const formSchema = editFormSchema.extend({
@@ -117,6 +123,7 @@
       required
       min={0}
       max={60}
+      step={1}
       value={Math.floor((data.gracePeriod ?? 0) / nanosecondsInMinute)}
     >
       <span slot="end">minutes</span>

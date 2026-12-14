@@ -15,12 +15,11 @@
   } from "@climblive/lib/components";
   import type { Competition } from "@climblive/lib/models";
   import {
-    getAllCompetitionsQuery,
-    getCompetitionsByOrganizerQuery,
+    getCompetitionsByUserQuery,
     getSelfQuery,
   } from "@climblive/lib/queries";
   import { getCountryName, getFlag, SyncedTime } from "@climblive/lib/utils";
-  import { format, sub } from "date-fns";
+  import { sub } from "date-fns";
   import { onMount } from "svelte";
   import { Link, navigate } from "svelte-routing";
 
@@ -55,21 +54,15 @@
   });
 
   const selfQuery = $derived(getSelfQuery());
-
-  const competitionsQuery = $derived(
-    getCompetitionsByOrganizerQuery(organizerId ?? 0, {
-      enabled: organizerId !== undefined,
-    }),
-  );
-  const allCompetitionsQuery = $derived(
-    getAllCompetitionsQuery({ enabled: organizerId === undefined }),
-  );
-
   const self = $derived(selfQuery.data);
+
+  const competitionsQuery = $derived(getCompetitionsByUserQuery(self?.id));
+
   const competitions = $derived(
-    organizerId === undefined
-      ? allCompetitionsQuery.data
-      : competitionsQuery.data,
+    competitionsQuery.data?.filter(
+      ({ ownership }) =>
+        organizerId === undefined || ownership.organizerId === organizerId,
+    ),
   );
 
   const [ongoing, upcoming, past, archived] = $derived.by(() => {
@@ -130,15 +123,9 @@
       width: "1fr",
     },
     {
-      label: "Start time",
+      label: "When",
       mobile: true,
       render: renderTimeBegin,
-      width: "max-content",
-    },
-    {
-      label: "End time",
-      mobile: false,
-      render: renderTimeEnd,
       width: "max-content",
     },
     {
@@ -227,21 +214,9 @@
   {registeredCompetitors}
 {/snippet}
 
-{#snippet renderTimeBegin({ timeBegin, timeEnd }: Competition, mobile: boolean)}
+{#snippet renderTimeBegin({ timeBegin }: Competition, mobile: boolean)}
   {#if timeBegin}
-    {#if timeEnd && new Date() > timeEnd}
-      {format(timeBegin, "yyyy-MM-dd HH:mm")}
-    {:else}
-      <RelativeTime format={mobile ? "narrow" : "long"} time={timeBegin} />
-    {/if}
-  {:else}
-    -
-  {/if}
-{/snippet}
-
-{#snippet renderTimeEnd({ timeEnd }: Competition)}
-  {#if timeEnd}
-    {format(timeEnd, "yyyy-MM-dd HH:mm")}
+    <RelativeTime format={mobile ? "narrow" : "long"} time={timeBegin} />
   {:else}
     -
   {/if}
@@ -373,7 +348,7 @@
   {/if}
 {/snippet}
 
-{#if competitionsQuery.isLoading || allCompetitionsQuery.isLoading || !ongoing || !upcoming || !past || !archived}
+{#if selfQuery.isPending || competitionsQuery.isPending}
   <Loader />
 {:else}
   {#if ongoing?.length}

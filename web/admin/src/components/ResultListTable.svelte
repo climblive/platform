@@ -152,6 +152,7 @@
   {#if categories}
     <div class="controls">
       <wa-input
+        class="filter"
         bind:this={quickFilter}
         size="s"
         label="Quick filter"
@@ -162,6 +163,7 @@
         with-clear
       ></wa-input>
       <wa-select
+        class="filter"
         bind:this={categorySelector}
         size="s"
         label="Category filter"
@@ -214,6 +216,18 @@
     & > * {
       width: 100%;
     }
+  }
+
+  .filter::part(form-control-label) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
   }
 
   section {

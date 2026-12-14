@@ -11,7 +11,7 @@
     getCategoriesQuery,
     getProblemsQuery,
   } from "@climblive/lib/queries";
-  import { toastUnexpectedError, z } from "@climblive/lib/utils";
+  import { toastError, z } from "@climblive/lib/utils";
   import type { Snippet } from "svelte";
   import { navigate } from "svelte-routing";
 
@@ -63,8 +63,8 @@
         handleCancel();
         navigate(`/admin/competitions/${duplicate.id}`);
       },
-      onError: () => {
-        toastUnexpectedError("Failed to duplicate competition.");
+      onError: (error) => {
+        toastError(error, "Failed to duplicate competition.");
       },
     });
   };

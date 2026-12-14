@@ -162,159 +162,116 @@ func TestGetScoreboard_Empty(t *testing.T) {
 	mockedRepo.AssertExpectations(t)
 }
 
-func TestGetCompetitionsByOrganizer(t *testing.T) {
-	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
-	fakedCompetitionID := testutils.RandomCompetitionID()
-	fakedOwnership := domain.OwnershipData{
-		OrganizerID: fakedOrganizerID,
+func TestGetCompetitionsByUser(t *testing.T) {
+	fakedUserID := testutils.RandomResourceID[domain.UserID]()
+	fakedUser := domain.User{
+		ID:       fakedUserID,
+		Username: "john",
+	}
+	fakedCompetitions := []domain.Competition{
+		{
+			ID: testutils.RandomCompetitionID(),
+			Ownership: domain.OwnershipData{
+				OrganizerID: testutils.RandomResourceID[domain.OrganizerID](),
+			},
+		},
+		{
+			ID: testutils.RandomCompetitionID(),
+			Ownership: domain.OwnershipData{
+				OrganizerID: testutils.RandomResourceID[domain.OrganizerID](),
+			},
+		},
 	}
 
-	makeMocks := func() (*repositoryMock, *authorizerMock) {
+	makeMocks := func(user domain.User) (*repositoryMock, *authorizerMock) {
 		mockedRepo := new(repositoryMock)
+		mockedAuthorizer := new(authorizerMock)
+
+		mockedAuthorizer.
+			On("GetAuthentication", mock.Anything).
+			Return(domain.Authentication{Username: user.Username}, nil)
 
 		mockedRepo.
-			On("GetOrganizer", mock.Anything, nil, fakedOrganizerID).
-			Return(domain.Organizer{
-				ID:        fakedOrganizerID,
-				Ownership: fakedOwnership,
-			}, nil)
-
-		mockedAuthorizer := new(authorizerMock)
+			On("GetUserByUsername", mock.Anything, nil, user.Username).
+			Return(user, nil)
 
 		return mockedRepo, mockedAuthorizer
 	}
 
 	t.Run("HappyCase", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks()
-
-		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, fakedOwnership).
-			Return(domain.OrganizerRole, nil)
+		mockedRepo, mockedAuthorizer := makeMocks(fakedUser)
 
 		mockedRepo.
-			On("GetCompetitionsByOrganizer", mock.Anything, nil, fakedOrganizerID).
-			Return([]domain.Competition{
-				{
-					ID:        fakedCompetitionID,
-					Ownership: fakedOwnership,
-				},
-			}, nil)
+			On("GetCompetitionsByUser", mock.Anything, nil, fakedUserID).
+			Return(fakedCompetitions, nil)
 
 		ucase := usecases.CompetitionUseCase{
 			Repo:       mockedRepo,
 			Authorizer: mockedAuthorizer,
 		}
 
-		competitions, err := ucase.GetCompetitionsByOrganizer(context.Background(), fakedOrganizerID)
+		competitions, err := ucase.GetCompetitionsByUser(context.Background(), fakedUserID)
 
 		require.NoError(t, err)
-		require.Len(t, competitions, 1)
-		assert.Equal(t, fakedCompetitionID, competitions[0].ID)
+		assert.Equal(t, fakedCompetitions, competitions)
 
 		mockedRepo.AssertExpectations(t)
 		mockedAuthorizer.AssertExpectations(t)
 	})
 
-	t.Run("BadCredentials", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks()
-
-		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, fakedOwnership).
-			Return(domain.NilRole, domain.ErrNoOwnership)
-
-		ucase := usecases.CompetitionUseCase{
-			Repo:       mockedRepo,
-			Authorizer: mockedAuthorizer,
-		}
-
-		_, err := ucase.GetCompetitionsByOrganizer(context.Background(), fakedOrganizerID)
-
-		require.ErrorIs(t, err, domain.ErrNoOwnership)
-
-		mockedRepo.AssertExpectations(t)
-		mockedAuthorizer.AssertExpectations(t)
-	})
-}
-
-func TestGetAllCompetitions(t *testing.T) {
-	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
-	fakedCompetitionID := testutils.RandomCompetitionID()
-	fakedOwnership := domain.OwnershipData{
-		OrganizerID: fakedOrganizerID,
-	}
-
-	makeMocks := func() (*repositoryMock, *authorizerMock) {
-		mockedRepo := new(repositoryMock)
-
-		mockedAuthorizer := new(authorizerMock)
-
-		return mockedRepo, mockedAuthorizer
-	}
-
-	t.Run("HappyCase", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks()
-
-		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, mock.AnythingOfType("domain.OwnershipData")).
-			Return(domain.AdminRole, nil)
+	t.Run("Admin", func(t *testing.T) {
+		admin := fakedUser
+		admin.Admin = true
+		mockedRepo, mockedAuthorizer := makeMocks(admin)
 
 		mockedRepo.
 			On("GetAllCompetitions", mock.Anything, nil).
-			Return([]domain.Competition{
-				{
-					ID:        fakedCompetitionID,
-					Ownership: fakedOwnership,
-				},
-			}, nil)
+			Return(fakedCompetitions, nil)
 
 		ucase := usecases.CompetitionUseCase{
 			Repo:       mockedRepo,
 			Authorizer: mockedAuthorizer,
 		}
 
-		competitions, err := ucase.GetAllCompetitions(context.Background())
+		competitions, err := ucase.GetCompetitionsByUser(context.Background(), fakedUserID)
 
 		require.NoError(t, err)
-		require.Len(t, competitions, 1)
-		assert.Equal(t, fakedCompetitionID, competitions[0].ID)
+		assert.Equal(t, fakedCompetitions, competitions)
 
 		mockedRepo.AssertExpectations(t)
 		mockedAuthorizer.AssertExpectations(t)
 	})
 
 	t.Run("BadCredentials", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks()
+		mockedRepo := new(repositoryMock)
+		mockedAuthorizer := new(authorizerMock)
 
 		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, mock.AnythingOfType("domain.OwnershipData")).
-			Return(domain.NilRole, domain.ErrNoOwnership)
+			On("GetAuthentication", mock.Anything).
+			Return(domain.Authentication{}, domain.ErrNotAuthenticated)
 
 		ucase := usecases.CompetitionUseCase{
 			Repo:       mockedRepo,
 			Authorizer: mockedAuthorizer,
 		}
 
-		_, err := ucase.GetAllCompetitions(context.Background())
+		_, err := ucase.GetCompetitionsByUser(context.Background(), fakedUserID)
 
-		require.ErrorIs(t, err, domain.ErrNoOwnership)
+		require.ErrorIs(t, err, domain.ErrNotAuthenticated)
 
 		mockedRepo.AssertExpectations(t)
 		mockedAuthorizer.AssertExpectations(t)
 	})
 
-	t.Run("NotAdmin", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks()
-
-		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, mock.AnythingOfType("domain.OwnershipData")).
-			Return(domain.OrganizerRole, nil)
+	t.Run("AnotherUser", func(t *testing.T) {
+		mockedRepo, mockedAuthorizer := makeMocks(fakedUser)
 
 		ucase := usecases.CompetitionUseCase{
 			Repo:       mockedRepo,
 			Authorizer: mockedAuthorizer,
 		}
 
-		_, err := ucase.GetAllCompetitions(context.Background())
+		_, err := ucase.GetCompetitionsByUser(context.Background(), fakedUserID+1)
 
 		require.ErrorIs(t, err, domain.ErrNotAuthorized)
 
@@ -322,6 +279,7 @@ func TestGetAllCompetitions(t *testing.T) {
 		mockedAuthorizer.AssertExpectations(t)
 	})
 }
+
 func TestCreateCompetition(t *testing.T) {
 	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
 	fakedOwnership := domain.OwnershipData{
@@ -755,6 +713,10 @@ func TestDuplicateCompetition(t *testing.T) {
 			fakedDuplicatedCompetition.Created = time.Now()
 			fakedDuplicatedCompetition.DuplicatedFrom = fakedCompetitionID
 			fakedDuplicatedCompetition.NameRetentionTime = 30 * 24 * time.Hour
+
+			mockedRepo.
+				On("GetCompetitionsByOrganizer", mock.Anything, nil, fakedOwnership.OrganizerID).
+				Return([]domain.Competition{fakedCompetition}, nil)
 
 			mockedAuthorizer.
 				On("HasOwnership", mock.Anything, fakedOwnership).

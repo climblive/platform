@@ -5,8 +5,8 @@
 
   export const formSchema = z
     .object({
-      name: z.string().min(1),
-      description: z.string().optional(),
+      name: z.string().trim().min(1).max(45),
+      description: z.string().trim().max(255).optional(),
       timeBegin: z.coerce.date(),
       timeEnd: z.coerce.date(),
     })
@@ -121,6 +121,7 @@
       {@attach name("timeBegin")}
       label="Start time"
       type="datetime-local"
+      required
       value={data.timeBegin
         ? format(data.timeBegin, "yyyy-MM-dd'T'HH:mm")
         : undefined}
@@ -131,6 +132,7 @@
       {@attach name("timeEnd")}
       label="End time"
       type="datetime-local"
+      required
       value={data.timeEnd
         ? format(data.timeEnd, "yyyy-MM-dd'T'HH:mm")
         : undefined}

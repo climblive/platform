@@ -15,7 +15,7 @@
     getSelfQuery,
     transferCompetitionMutation,
   } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import type { Snippet } from "svelte";
   import { navigate } from "svelte-routing";
 
@@ -73,8 +73,8 @@
       navigate(
         `/admin/organizers/${transferredCompetition.ownership.organizerId}/competitions`,
       );
-    } catch {
-      toastUnexpectedError("Failed to transfer competition.");
+    } catch (error) {
+      toastError(error, "Failed to transfer competition.");
     }
   };
 

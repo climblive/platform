@@ -13,10 +13,11 @@
   import { type ProblemTemplate } from "@climblive/lib/models";
   import {
     createProblemMutation,
-    getCompetitionsByOrganizerQuery,
+    getCompetitionsByUserQuery,
     getProblemsQuery,
+    getSelfQuery,
   } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import { format } from "date-fns";
 
   interface Props {
@@ -33,8 +34,9 @@
   let copyProgress = $state(0);
   let copyCompleted = $state(false);
 
+  const selfQuery = $derived(getSelfQuery());
   const competitionsQuery = $derived(
-    getCompetitionsByOrganizerQuery(organizerId),
+    getCompetitionsByUserQuery(selfQuery.data?.id),
   );
 
   const availableCompetitions = $derived.by(() => {
@@ -44,7 +46,10 @@
 
     return competitionsQuery.data
       .filter(
-        ({ id, archivedAt }) => id !== competitionId && archivedAt == null,
+        ({ id, archivedAt, ownership }) =>
+          ownership.organizerId === organizerId &&
+          id !== competitionId &&
+          archivedAt == null,
       )
       .sort((a, b) => {
         if (!a.timeBegin && !b.timeBegin) {
@@ -112,6 +117,7 @@
     copyProgress = 0;
     copyCompleted = false;
     let failCount = 0;
+    let lastError: unknown;
 
     for (let i = 0; i < problems.length; i++) {
       // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -123,8 +129,9 @@
 
       try {
         await createMutation.mutateAsync(template);
-      } catch {
+      } catch (error) {
         failCount++;
+        lastError = error;
       }
 
       copyProgress = ((i + 1) / problems.length) * 100;
@@ -134,7 +141,8 @@
     copyCompleted = true;
 
     if (failCount > 0) {
-      toastUnexpectedError(
+      toastError(
+        lastError,
         `Failed to copy ${failCount} problem${failCount > 1 ? "s" : ""}`,
       );
     }

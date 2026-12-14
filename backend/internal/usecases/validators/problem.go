@@ -24,6 +24,8 @@ func (v ProblemValidator) Validate(problem domain.Problem) error {
 		fallthrough
 	case utf8.RuneCountInString(problem.Label) > 6:
 		fallthrough
+	case utf8.RuneCountInString(problem.Description) > 1024:
+		fallthrough
 	case !validHexColor.MatchString(problem.HoldColorPrimary):
 		fallthrough
 	case len(problem.HoldColorSecondary) > 0 && !validHexColor.MatchString(problem.HoldColorSecondary):

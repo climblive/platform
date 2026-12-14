@@ -11,7 +11,7 @@
   import {
     compareLabels,
     getNextLabel,
-    toastUnexpectedError,
+    toastError,
   } from "@climblive/lib/utils";
   import { navigate } from "svelte-routing";
 
@@ -46,7 +46,7 @@
       {
         onSuccess: () =>
           navigate(`/admin/competitions/${competitionId}#problems`),
-        onError: () => toastUnexpectedError("Failed to create problem."),
+        onError: (error) => toastError(error, "Failed to create problem."),
       },
     );
   };

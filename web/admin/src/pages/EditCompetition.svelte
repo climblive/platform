@@ -10,7 +10,7 @@
     getCompetitionQuery,
     patchCompetitionMutation,
   } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import { navigate } from "svelte-routing";
 
   interface Props {
@@ -36,7 +36,7 @@
       {
         onSuccess: (competition: Competition) =>
           navigate(`/admin/competitions/${competition.id}`),
-        onError: () => toastUnexpectedError("Failed to save competition."),
+        onError: (error) => toastError(error, "Failed to save competition."),
       },
     );
   };

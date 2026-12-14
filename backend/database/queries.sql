@@ -61,12 +61,12 @@ ON DUPLICATE KEY UPDATE
     rank_order = VALUES(rank_order);
 
 -- name: GetCategory :one
-SELECT sqlc.embed(comp_class)
+SELECT *
 FROM comp_class
 WHERE id = ?;
 
 -- name: GetCategoriesByCompetition :many
-SELECT sqlc.embed(comp_class)
+SELECT *
 FROM comp_class
 WHERE competition_id = sqlc.arg(competition_id);
 
@@ -140,31 +140,36 @@ LEFT JOIN contender c ON c.competition_id = competition.id
 WHERE competition.organizer_id = ?
 GROUP BY competition.id;
 
+-- name: GetCompetitionsByUser :many
+SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
+FROM competition
+JOIN user_organizer uo ON uo.organizer_id = competition.organizer_id
+LEFT JOIN comp_class cc ON cc.competition_id = competition.id
+LEFT JOIN contender c ON c.competition_id = competition.id
+WHERE uo.user_id = ?
+GROUP BY competition.id;
+
 -- name: GetCompetitionsCurrentlyRunningOrByStartTime :many
-SELECT
-	*
-FROM (
-    SELECT competition.*, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end
-    FROM competition
-    JOIN comp_class cc ON cc.competition_id = competition.id
-    WHERE archived_at IS NULL
-    GROUP BY competition.id) AS sub
-WHERE
-    NOW() BETWEEN sub.time_begin AND DATE_ADD(sub.time_end, INTERVAL (sub.grace_period + 15) MINUTE)
-	OR sub.time_begin BETWEEN sqlc.arg(earliest_start_time) AND sqlc.arg(latest_start_time);
+SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end
+FROM competition
+JOIN comp_class cc ON cc.competition_id = competition.id
+WHERE archived_at IS NULL
+GROUP BY competition.id
+HAVING NOW() BETWEEN time_begin AND DATE_ADD(time_end, INTERVAL (competition.grace_period + 15) MINUTE)
+    OR time_begin BETWEEN sqlc.arg(earliest_start_time) AND sqlc.arg(latest_start_time);
 
 -- name: GetProblem :one
-SELECT sqlc.embed(problem)
+SELECT *
 FROM problem
 WHERE id = ?;
 
 -- name: GetProblemByLabel :one
-SELECT sqlc.embed(problem)
+SELECT *
 FROM problem
 WHERE competition_id = sqlc.arg(competition_id) AND label = ?;
 
 -- name: GetProblemsByCompetition :many
-SELECT sqlc.embed(problem)
+SELECT *
 FROM problem
 WHERE competition_id = sqlc.arg(competition_id);
 
@@ -192,27 +197,27 @@ ON DUPLICATE KEY UPDATE
     flash_bonus = VALUES(flash_bonus);
 
 -- name: GetTick :one
-SELECT sqlc.embed(tick)
+SELECT *
 FROM tick
 WHERE id = ?;
 
 -- name: GetTickByCompetitorAndProblem :one
-SELECT sqlc.embed(tick)
+SELECT *
 FROM tick
 WHERE contender_id = sqlc.arg(competitor_id) AND problem_id = ?;
 
 -- name: GetTicksByCompetitor :many
-SELECT sqlc.embed(tick)
+SELECT *
 FROM tick
 WHERE contender_id = sqlc.arg(competitor_id);
 
 -- name: GetTicksByCompetition :many
-SELECT sqlc.embed(tick)
+SELECT *
 FROM tick
 WHERE competition_id = sqlc.arg(competition_id);
 
 -- name: GetTicksByProblem :many
-SELECT sqlc.embed(tick)
+SELECT *
 FROM tick
 WHERE problem_id = ?;
 
@@ -265,7 +270,7 @@ LEFT JOIN organizer ON organizer.id = uo.organizer_id
 WHERE username = ?;
 
 -- name: GetUsersByOrganizer :many
-SELECT sqlc.embed(user)
+SELECT user.*
 FROM user
 LEFT JOIN user_organizer uo ON uo.user_id = user.id
 WHERE uo.organizer_id = ?;
@@ -286,12 +291,12 @@ SELECT *
 FROM organizer;
 
 -- name: GetRaffle :one
-SELECT sqlc.embed(raffle)
+SELECT *
 FROM raffle
 WHERE id = ?;
 
 -- name: GetRafflesByCompetition :many
-SELECT sqlc.embed(raffle)
+SELECT *
 FROM raffle
 WHERE competition_id = sqlc.arg(competition_id);
 
