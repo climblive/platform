@@ -10,9 +10,9 @@
   "keywords": [],
   "author": "",
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
+    "@playwright/test": "^1.66.0",
     "@testcontainers/mariadb": "^12.2.2",
-    "@types/node": "^26.6.11",
+    "@types/node": "^26.6.12",
     "fs": "0.0.1-security",
     "mariadb": "^3.5.5",
     "testcontainers": "^12.2.2"
