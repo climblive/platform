@@ -90,6 +90,7 @@ section:nth-child(odd of section:not([hidden])) {
 }
 
 .product-preview {
+  container-type: inline-size;
   max-width: 1120px;
   margin: var(--wa-space-3xl) auto 0;
   padding-inline: var(--wa-space-l);
@@ -98,19 +99,6 @@ section:nth-child(odd of section:not([hidden])) {
     position: relative;
     padding-block: 2% 6%;
     padding-inline: 1% 13%;
-    isolation: isolate;
-
-    &::before {
-      content: "";
-      position: absolute;
-      inset: 10% 0 0;
-      z-index: -1;
-      background: radial-gradient(
-        ellipse,
-        var(--wa-color-brand-fill-quiet),
-        transparent 70%
-      );
-    }
   }
 
   .device {
@@ -131,11 +119,11 @@ section:nth-child(odd of section:not([hidden])) {
   }
 
   .ipad {
-    border-radius: clamp(14px, 3vw, 36px);
+    border-radius: clamp(14px, 3cqw, 36px);
     padding: 2.2%;
 
     img {
-      border-radius: clamp(5px, 1vw, 12px);
+      border-radius: clamp(5px, 1cqw, 12px);
     }
 
     &::before {
@@ -156,12 +144,12 @@ section:nth-child(odd of section:not([hidden])) {
     right: 1%;
     bottom: 0;
     padding: 0.7%;
-    border-radius: clamp(15px, 3.5vw, 44px);
+    border-radius: clamp(15px, 3.9cqw, 44px);
 
     img {
       padding-block: 9% 4%;
       background: white;
-      border-radius: clamp(11px, 2.8vw, 34px);
+      border-radius: clamp(11px, 3cqw, 34px);
     }
 
     &::before,
@@ -187,18 +175,8 @@ section:nth-child(odd of section:not([hidden])) {
     }
   }
 
-  figcaption {
-    margin-block-start: var(--wa-space-2xl);
-    text-align: center;
-    font-weight: var(--wa-font-weight-semibold);
-
-    span {
-      display: block;
-      margin-block-start: var(--wa-space-2xs);
-      color: var(--wa-color-text-quiet);
-      font-size: var(--wa-font-size-s);
-      font-weight: var(--wa-font-weight-normal);
-    }
+  @media (min-width: 769px) {
+    max-width: 560px;
   }
 
   @media (max-width: 600px) {
