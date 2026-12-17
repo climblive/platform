@@ -66,15 +66,14 @@ export async function createSamples(baseURL: string) {
     `/competitions/${competition.id}/categories`,
     { ...categoryDefaults, name: "Females", description: "16 years and older" },
   );
-  const competitors = await post<Competitor[]>(
-    `/competitions/${competition.id}:create-competitors`,
-    { number: 5 },
-  );
-  for (const [index, name] of [
-    [0, "Albert Einstein"],
-    [2, "Michael Scott"],
+  const [albert, dwight, michael, unregistered, andy] = await post<
+    Competitor[]
+  >(`/competitions/${competition.id}:create-competitors`, { number: 5 });
+  for (const [competitor, name] of [
+    [albert, "Albert Einstein"],
+    [michael, "Michael Scott"],
   ] as const) {
-    await post(`/competitors/${competitors[index].id}:register`, {
+    await post(`/competitors/${competitor.id}:register`, {
       name,
       categoryId: males.id,
       withdrawnFromFinals: false,
@@ -101,7 +100,7 @@ export async function createSamples(baseURL: string) {
       }),
     );
   }
-  await api.put(`/competitors/${competitors[0].id}/ticks`, {
+  await api.put(`/competitors/${albert.id}/ticks`, {
     problemId: problems[0].id,
     revision: 1,
     zone1: true,
@@ -147,5 +146,8 @@ export async function createSamples(baseURL: string) {
     });
   }
 
-  return { competitors: [...competitors, jim], females };
+  return {
+    competitors: { albert, dwight, michael, unregistered, andy, jim },
+    females,
+  };
 }
