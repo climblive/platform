@@ -10,7 +10,7 @@ import (
 )
 
 func (d *Database) GetProblemsByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) ([]domain.Problem, error) {
-	records, err := d.WithTx(tx).GetProblemsByCompetition(ctx, int32(competitionID))
+	records, err := d.WithTx(tx).GetProblemsByCompetition(ctx, competitionID.String())
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
@@ -18,7 +18,7 @@ func (d *Database) GetProblemsByCompetition(ctx context.Context, tx domain.Trans
 	problems := make([]domain.Problem, 0)
 
 	for _, record := range records {
-		problems = append(problems, problemToDomain(record.Problem))
+		problems = append(problems, problemToDomain(record))
 	}
 
 	return problems, nil
@@ -33,12 +33,12 @@ func (d *Database) GetProblem(ctx context.Context, tx domain.Transaction, proble
 		return domain.Problem{}, errors.Wrap(err, 0)
 	}
 
-	return problemToDomain(record.Problem), nil
+	return problemToDomain(record), nil
 }
 
 func (d *Database) GetProblemByLabel(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID, problemLabel string) (domain.Problem, error) {
 	record, err := d.WithTx(tx).GetProblemByLabel(ctx, database.GetProblemByLabelParams{
-		CompetitionID: int32(competitionID),
+		CompetitionID: competitionID.String(),
 		Label:         problemLabel,
 	})
 	switch {
@@ -48,14 +48,14 @@ func (d *Database) GetProblemByLabel(ctx context.Context, tx domain.Transaction,
 		return domain.Problem{}, errors.Wrap(err, 0)
 	}
 
-	return problemToDomain(record.Problem), nil
+	return problemToDomain(record), nil
 }
 
 func (d *Database) StoreProblem(ctx context.Context, tx domain.Transaction, problem domain.Problem) (domain.Problem, error) {
 	params := database.UpsertProblemParams{
 		ID:                 int32(problem.ID),
 		OrganizerID:        int32(problem.Ownership.OrganizerID),
-		CompetitionID:      int32(problem.CompetitionID),
+		CompetitionID:      problem.CompetitionID.String(),
 		Label:              problem.Label,
 		HoldColorPrimary:   problem.HoldColorPrimary,
 		HoldColorSecondary: makeNullString(problem.HoldColorSecondary),

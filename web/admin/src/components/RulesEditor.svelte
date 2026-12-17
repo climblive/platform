@@ -4,7 +4,7 @@
     patch: CompetitionPatch,
   ) => {
     mutation.mutate(patch, {
-      onError: () => toastUnexpectedError("Failed to update rules."),
+      onError: (error) => toastError(error, "Failed to update rules."),
     });
   };
 </script>
@@ -14,7 +14,7 @@
   import "@awesome.me/webawesome/dist/components/radio/radio.js";
   import type { Competition, CompetitionPatch } from "@climblive/lib/models";
   import { patchCompetitionMutation } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import RuleOptionCard from "./RuleOptionCard.svelte";
   import Finalists from "./rules/Finalists.svelte";
   import PooledPoints from "./rules/PooledPoints.svelte";
@@ -43,7 +43,7 @@
     }
 
     patchCompetition.mutate(patch, {
-      onError: () => toastUnexpectedError("Failed to update rules."),
+      onError: (error) => toastError(error, "Failed to update rules."),
     });
   };
 </script>

@@ -20,7 +20,7 @@
     getRaffleQuery,
     getRaffleWinnersQuery,
   } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import { useQueryClient } from "@tanstack/svelte-query";
   import { AxiosError } from "axios";
   import { format } from "date-fns";
@@ -134,9 +134,9 @@
     drawRaffleWinner.mutate(undefined, {
       onError: (error) => {
         if (error instanceof AxiosError && error.status === 404) {
-          toastUnexpectedError("All winners have been drawn.");
+          toastError(error, "All winners have been drawn.");
         } else {
-          toastUnexpectedError("Failed to draw winner.");
+          toastError(error, "Failed to draw winner.");
         }
       },
     });

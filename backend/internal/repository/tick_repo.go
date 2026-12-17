@@ -18,14 +18,14 @@ func (d *Database) GetTicksByCompetitor(ctx context.Context, tx domain.Transacti
 	ticks := make([]domain.Tick, 0)
 
 	for _, record := range records {
-		ticks = append(ticks, tickToDomain(record.Tick))
+		ticks = append(ticks, tickToDomain(record))
 	}
 
 	return ticks, nil
 }
 
 func (d *Database) GetTicksByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) ([]domain.Tick, error) {
-	records, err := d.WithTx(tx).GetTicksByCompetition(ctx, int32(competitionID))
+	records, err := d.WithTx(tx).GetTicksByCompetition(ctx, competitionID.String())
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
@@ -33,7 +33,7 @@ func (d *Database) GetTicksByCompetition(ctx context.Context, tx domain.Transact
 	ticks := make([]domain.Tick, 0)
 
 	for _, record := range records {
-		ticks = append(ticks, tickToDomain(record.Tick))
+		ticks = append(ticks, tickToDomain(record))
 	}
 
 	return ticks, nil
@@ -43,7 +43,7 @@ func (d *Database) StoreTick(ctx context.Context, tx domain.Transaction, tick do
 	params := database.UpsertTickParams{
 		ID:            int32(tick.ID),
 		OrganizerID:   int32(tick.Ownership.OrganizerID),
-		CompetitionID: int32(tick.CompetitionID),
+		CompetitionID: tick.CompetitionID.String(),
 		CompetitorID:  int32(*tick.Ownership.CompetitorID),
 		ProblemID:     int32(tick.ProblemID),
 		Timestamp:     tick.Timestamp,
@@ -98,7 +98,7 @@ func (d *Database) GetTick(ctx context.Context, tx domain.Transaction, tickID do
 		return domain.Tick{}, errors.Wrap(err, 0)
 	}
 
-	return tickToDomain(record.Tick), nil
+	return tickToDomain(record), nil
 }
 
 func (d *Database) GetTickByCompetitorAndProblem(ctx context.Context, tx domain.Transaction, competitorID domain.CompetitorID, problemID domain.ProblemID) (domain.Tick, error) {
@@ -113,7 +113,7 @@ func (d *Database) GetTickByCompetitorAndProblem(ctx context.Context, tx domain.
 		return domain.Tick{}, errors.Wrap(err, 0)
 	}
 
-	return tickToDomain(record.Tick), nil
+	return tickToDomain(record), nil
 }
 
 func (d *Database) GetTicksByProblem(ctx context.Context, tx domain.Transaction, problemID domain.ProblemID) ([]domain.Tick, error) {
@@ -125,7 +125,7 @@ func (d *Database) GetTicksByProblem(ctx context.Context, tx domain.Transaction,
 	ticks := make([]domain.Tick, 0)
 
 	for _, record := range records {
-		ticks = append(ticks, tickToDomain(record.Tick))
+		ticks = append(ticks, tickToDomain(record))
 	}
 
 	return ticks, nil

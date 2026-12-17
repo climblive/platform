@@ -14,8 +14,7 @@ import (
 
 type competitionUseCase interface {
 	GetCompetition(ctx context.Context, competitionID domain.CompetitionID) (domain.Competition, error)
-	GetAllCompetitions(ctx context.Context) ([]domain.Competition, error)
-	GetCompetitionsByOrganizer(ctx context.Context, organizerID domain.OrganizerID) ([]domain.Competition, error)
+	GetCompetitionsByUser(ctx context.Context, userID domain.UserID) ([]domain.Competition, error)
 	GetScoreboard(ctx context.Context, competitionID domain.CompetitionID) ([]domain.ScoreboardEntry, error)
 	PatchCompetition(ctx context.Context, competitionID domain.CompetitionID, patch domain.CompetitionPatch) (domain.Competition, error)
 	ArchiveCompetition(ctx context.Context, competitionID domain.CompetitionID) (domain.Competition, error)
@@ -46,9 +45,8 @@ func InstallCompetitionHandler(
 	}
 
 	mux.HandleFunc("GET", "/competitions/{competitionID}", handler.GetCompetition)
-	mux.HandleFunc("GET", "/competitions", handler.GetAllCompetitions)
+	mux.HandleFunc("GET", "/users/{userID}/competitions", handler.GetCompetitionsByUser)
 	mux.HandleFunc("GET", "/competitions/{competitionID}/scoreboard", handler.GetScoreboard)
-	mux.HandleFunc("GET", "/organizers/{organizerID}/competitions", handler.GetCompetitionsByOrganizer)
 	mux.HandleFunc("POST", "/organizers/{organizerID}/competitions", handler.CreateCompetition)
 	mux.HandleFunc("POST", "/competitions/{competitionID}:duplicate", handler.DuplicateCompetition)
 	mux.HandleFunc("POST", "/competitions/{competitionID}:transfer", handler.TransferCompetition)
@@ -59,7 +57,7 @@ func InstallCompetitionHandler(
 }
 
 func (hdlr *competitionHandler) GetCompetition(w http.ResponseWriter, r *http.Request) {
-	competitionID, err := parseResourceID[domain.CompetitionID](r.PathValue("competitionID"))
+	competitionID, err := parseCompetitionID(r.PathValue("competitionID"))
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
@@ -74,8 +72,14 @@ func (hdlr *competitionHandler) GetCompetition(w http.ResponseWriter, r *http.Re
 	writeResponse(w, http.StatusOK, competition)
 }
 
-func (hdlr *competitionHandler) GetAllCompetitions(w http.ResponseWriter, r *http.Request) {
-	competitions, err := hdlr.competitionUseCase.GetAllCompetitions(r.Context())
+func (hdlr *competitionHandler) GetCompetitionsByUser(w http.ResponseWriter, r *http.Request) {
+	userID, err := parseResourceID[domain.UserID](r.PathValue("userID"))
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	competitions, err := hdlr.competitionUseCase.GetCompetitionsByUser(r.Context(), userID)
 	if err != nil {
 		handleError(w, err)
 		return
@@ -85,7 +89,7 @@ func (hdlr *competitionHandler) GetAllCompetitions(w http.ResponseWriter, r *htt
 }
 
 func (hdlr *competitionHandler) GetScoreboard(w http.ResponseWriter, r *http.Request) {
-	competitionID, err := parseResourceID[domain.CompetitionID](r.PathValue("competitionID"))
+	competitionID, err := parseCompetitionID(r.PathValue("competitionID"))
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
@@ -100,24 +104,8 @@ func (hdlr *competitionHandler) GetScoreboard(w http.ResponseWriter, r *http.Req
 	writeResponse(w, http.StatusOK, scoreboard)
 }
 
-func (hdlr *competitionHandler) GetCompetitionsByOrganizer(w http.ResponseWriter, r *http.Request) {
-	organizerID, err := parseResourceID[domain.OrganizerID](r.PathValue("organizerID"))
-	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		return
-	}
-
-	competitions, err := hdlr.competitionUseCase.GetCompetitionsByOrganizer(r.Context(), organizerID)
-	if err != nil {
-		handleError(w, err)
-		return
-	}
-
-	writeResponse(w, http.StatusOK, competitions)
-}
-
 func (hdlr *competitionHandler) PatchCompetition(w http.ResponseWriter, r *http.Request) {
-	competitionID, err := parseResourceID[domain.CompetitionID](r.PathValue("competitionID"))
+	competitionID, err := parseCompetitionID(r.PathValue("competitionID"))
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
@@ -159,7 +147,7 @@ func (hdlr *competitionHandler) CreateCompetition(w http.ResponseWriter, r *http
 }
 
 func (hdlr *competitionHandler) DuplicateCompetition(w http.ResponseWriter, r *http.Request) {
-	competitionID, err := parseResourceID[domain.CompetitionID](r.PathValue("competitionID"))
+	competitionID, err := parseCompetitionID(r.PathValue("competitionID"))
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
@@ -180,7 +168,7 @@ func (hdlr *competitionHandler) DuplicateCompetition(w http.ResponseWriter, r *h
 }
 
 func (hdlr *competitionHandler) ArchiveCompetition(w http.ResponseWriter, r *http.Request) {
-	competitionID, err := parseResourceID[domain.CompetitionID](r.PathValue("competitionID"))
+	competitionID, err := parseCompetitionID(r.PathValue("competitionID"))
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
@@ -196,7 +184,7 @@ func (hdlr *competitionHandler) ArchiveCompetition(w http.ResponseWriter, r *htt
 }
 
 func (hdlr *competitionHandler) RestoreCompetition(w http.ResponseWriter, r *http.Request) {
-	competitionID, err := parseResourceID[domain.CompetitionID](r.PathValue("competitionID"))
+	competitionID, err := parseCompetitionID(r.PathValue("competitionID"))
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
@@ -212,7 +200,7 @@ func (hdlr *competitionHandler) RestoreCompetition(w http.ResponseWriter, r *htt
 }
 
 func (hdlr *competitionHandler) TransferCompetition(w http.ResponseWriter, r *http.Request) {
-	competitionID, err := parseResourceID[domain.CompetitionID](r.PathValue("competitionID"))
+	competitionID, err := parseCompetitionID(r.PathValue("competitionID"))
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
@@ -233,7 +221,7 @@ func (hdlr *competitionHandler) TransferCompetition(w http.ResponseWriter, r *ht
 }
 
 func (hdlr *competitionHandler) DownloadResults(w http.ResponseWriter, r *http.Request) {
-	competitionID, err := parseResourceID[domain.CompetitionID](r.PathValue("competitionID"))
+	competitionID, err := parseCompetitionID(r.PathValue("competitionID"))
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
@@ -446,7 +434,7 @@ func (hdlr *competitionHandler) DownloadResults(w http.ResponseWriter, r *http.R
 	}
 
 	w.Header().Set("Content-Type", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")
-	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="competition_%d_results.xlsx"`, competitionID))
+	w.Header().Set("Content-Disposition", fmt.Sprintf(`attachment; filename="competition_%s_results.xlsx"`, competitionID))
 	w.WriteHeader(http.StatusOK)
 
 	if _, err := book.WriteTo(w); err != nil {

@@ -35,6 +35,7 @@
 ## Testing Guidelines
 
 - Always ask the user for confirmation before adding a test.
+- Avoid redundant container visibility assertions when subsequent assertions already verify its content is visible.
 
 ### Backend
 

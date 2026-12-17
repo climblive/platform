@@ -104,6 +104,11 @@ func (m *repositoryMock) GetCompetitionsByOrganizer(ctx context.Context, tx doma
 	return args.Get(0).([]domain.Competition), args.Error(1)
 }
 
+func (m *repositoryMock) GetCompetitionsByUser(ctx context.Context, tx domain.Transaction, userID domain.UserID) ([]domain.Competition, error) {
+	args := m.Called(ctx, tx, userID)
+	return args.Get(0).([]domain.Competition), args.Error(1)
+}
+
 func (m *repositoryMock) GetCategory(ctx context.Context, tx domain.Transaction, categoryID domain.CategoryID) (domain.Category, error) {
 	args := m.Called(ctx, tx, categoryID)
 	return args.Get(0).(domain.Category), args.Error(1)

@@ -16,7 +16,7 @@
     createRaffleMutation,
     getRafflesQuery,
   } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import { Link, navigate } from "svelte-routing";
   import DeleteRaffle from "./DeleteRaffle.svelte";
 
@@ -24,7 +24,7 @@
   const createButtonId = $props.id();
 
   interface Props {
-    competitionId: number;
+    competitionId: string;
   }
 
   let { competitionId }: Props = $props();
@@ -41,7 +41,7 @@
   const handleCreateRaffle = () => {
     createRaffle.mutate(undefined, {
       onSuccess: (raffle: Raffle) => navigate(`/admin/raffles/${raffle.id}`),
-      onError: () => toastUnexpectedError("Failed to create raffle."),
+      onError: (error) => toastError(error, "Failed to create raffle."),
     });
   };
 

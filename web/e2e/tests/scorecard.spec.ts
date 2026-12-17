@@ -531,6 +531,7 @@ test.describe("competition states", () => {
 
     const timer = page.getByRole("timer", { name: "Starting in" });
     await expect(timer).toHaveText("2 months");
+    await expect(page.getByText("Climbing has ended")).not.toBeVisible();
 
     await expect(
       page.getByRole("button", { name: "Edit profile" }),
@@ -547,8 +548,9 @@ test.describe("competition states", () => {
 
     await page.clock.setFixedTime(new Date("2026-12-01T00:00:00Z"));
 
-    const timer = page.getByRole("timer", { name: "Time left" });
+    const timer = page.getByRole("timer", { name: "Time left", exact: true });
     await expect(timer).toHaveText("about 1 month");
+    await expect(page.getByText("Climbing has ended")).not.toBeVisible();
 
     await expect(
       page.getByRole("button", { name: "Edit profile" }),
@@ -565,8 +567,25 @@ test.describe("competition states", () => {
 
     await page.clock.setFixedTime(new Date("2027-01-01T00:00:00"));
 
-    const timer = page.getByRole("timer", { name: "Time left" });
+    const timer = page.getByRole("timer", { name: "Time left", exact: true });
     await expect(timer).toHaveText("00:00:00");
+
+    const callout = page.locator("wa-callout").filter({
+      hasText: "Climbing has ended",
+    });
+    await expect(callout).toContainText(
+      "You can still register or correct your results for 5 minutes.",
+    );
+
+    const graceTimer = callout.getByRole("timer", {
+      name: "Time left to register results",
+    });
+
+    await page.clock.setFixedTime(new Date("2027-01-01T00:01:00"));
+    await expect(graceTimer).toHaveText("4 minutes");
+
+    await page.clock.setFixedTime(new Date("2027-01-01T00:04:45"));
+    await expect(graceTimer).toHaveText("less than a minute");
 
     await expect(
       page.getByRole("button", { name: "Edit profile" }),
@@ -583,8 +602,9 @@ test.describe("competition states", () => {
 
     await page.clock.setFixedTime(new Date("2027-01-01T00:05:00"));
 
-    const timer = page.getByRole("timer", { name: "Time left" });
+    const timer = page.getByRole("timer", { name: "Time left", exact: true });
     await expect(timer).toHaveText("00:00:00");
+    await expect(page.getByText("Climbing has ended")).not.toBeVisible();
 
     await expect(
       page.getByRole("button", { name: "Edit profile" }),

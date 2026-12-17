@@ -3,12 +3,12 @@
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { archiveCompetitionMutation } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import type { Snippet } from "svelte";
   import { navigate } from "svelte-routing";
 
   type Props = {
-    competitionId: number;
+    competitionId: string;
     competitionName: string;
     open?: boolean;
     onClose?: () => void;
@@ -46,8 +46,8 @@
       await archiveCompetition.mutateAsync(undefined);
       handleCancel();
       navigate(destination);
-    } catch {
-      toastUnexpectedError("Failed to archive competition.");
+    } catch (error) {
+      toastError(error, "Failed to archive competition.");
     }
   };
 </script>

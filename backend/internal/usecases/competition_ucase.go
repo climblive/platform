@@ -19,6 +19,8 @@ type competitionUseCaseRepository interface {
 
 	GetCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) (domain.Competition, error)
 	GetAllCompetitions(ctx context.Context, tx domain.Transaction) ([]domain.Competition, error)
+	GetCompetitionsByUser(ctx context.Context, tx domain.Transaction, userID domain.UserID) ([]domain.Competition, error)
+	GetUserByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.User, error)
 	GetCompetitorsByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) ([]domain.Competitor, error)
 	GetCompetitionsByOrganizer(ctx context.Context, tx domain.Transaction, organizerID domain.OrganizerID) ([]domain.Competition, error)
 	GetOrganizer(ctx context.Context, tx domain.Transaction, organizerID domain.OrganizerID) (domain.Organizer, error)
@@ -50,6 +52,7 @@ type CompetitionUseCase struct {
 	ResultKeeper       domain.ResultKeeper
 	ScoreEngineManager scoreEngineManager
 	EventBroker        domain.EventBroker
+	UUIDGenerator      domain.UUIDGenerator
 }
 
 var sanitizationPolicy = bluemonday.UGCPolicy()
@@ -63,37 +66,31 @@ func (uc *CompetitionUseCase) GetCompetition(ctx context.Context, competitionID 
 	return competition, nil
 }
 
-func (uc *CompetitionUseCase) GetAllCompetitions(ctx context.Context) ([]domain.Competition, error) {
-	var role domain.AuthRole
-	var err error
-
-	if role, err = uc.Authorizer.HasOwnership(ctx, domain.OwnershipData{}); err != nil {
-		return nil, errors.Wrap(err, 0)
-	}
-
-	if role != domain.AdminRole {
-		return nil, domain.ErrNotAuthorized
-	}
-
-	competitions, err := uc.Repo.GetAllCompetitions(ctx, nil)
+func (uc *CompetitionUseCase) GetCompetitionsByUser(ctx context.Context, userID domain.UserID) ([]domain.Competition, error) {
+	authentication, err := uc.Authorizer.GetAuthentication(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
 
-	return competitions, nil
-}
+	if authentication.Username == "" {
+		return nil, errors.Wrap(domain.ErrNotAuthenticated, 0)
+	}
 
-func (uc *CompetitionUseCase) GetCompetitionsByOrganizer(ctx context.Context, organizerID domain.OrganizerID) ([]domain.Competition, error) {
-	organizer, err := uc.Repo.GetOrganizer(ctx, nil, organizerID)
+	user, err := uc.Repo.GetUserByUsername(ctx, nil, authentication.Username)
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, organizer.Ownership); err != nil {
-		return nil, errors.Wrap(err, 0)
+	if user.ID != userID {
+		return nil, errors.Wrap(domain.ErrNotAuthorized, 0)
 	}
 
-	competitions, err := uc.Repo.GetCompetitionsByOrganizer(ctx, nil, organizerID)
+	var competitions []domain.Competition
+	if user.Admin {
+		competitions, err = uc.Repo.GetAllCompetitions(ctx, nil)
+	} else {
+		competitions, err = uc.Repo.GetCompetitionsByUser(ctx, nil, userID)
+	}
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
@@ -305,7 +302,7 @@ func (uc *CompetitionUseCase) CreateCompetition(ctx context.Context, organizerID
 	}
 
 	competition := domain.Competition{
-		ID: 0,
+		ID: uc.UUIDGenerator.Generate(),
 		Ownership: domain.OwnershipData{
 			OrganizerID:  organizerID,
 			CompetitorID: nil,
@@ -329,7 +326,7 @@ func (uc *CompetitionUseCase) CreateCompetition(ctx context.Context, organizerID
 		GracePeriod:           tmpl.GracePeriod,
 		NameRetentionTime:     tmpl.NameRetentionTime,
 		Created:               time.Now(),
-		DuplicatedFrom:        0,
+		DuplicatedFrom:        domain.CompetitionID{},
 	}
 
 	if err := (validators.CompetitionValidator{}).Validate(competition); err != nil {
@@ -364,7 +361,7 @@ func (uc *CompetitionUseCase) DuplicateCompetition(ctx context.Context, competit
 	}
 
 	duplicatedCompetition := competition
-	duplicatedCompetition.ID = 0
+	duplicatedCompetition.ID = uc.UUIDGenerator.Generate()
 	const suffix = " (Copy)"
 	duplicatedCompetition.Name = utils.TruncateString(competition.Name, 64-len(suffix)) + suffix
 	duplicatedCompetition.Created = time.Now()

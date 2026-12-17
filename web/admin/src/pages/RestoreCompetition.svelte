@@ -3,12 +3,12 @@
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { restoreCompetitionMutation } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import type { Snippet } from "svelte";
   import { navigate } from "svelte-routing";
 
   type Props = {
-    competitionId: number;
+    competitionId: string;
     children?: Snippet<[{ restoreCompetition: () => void }]>;
   };
 
@@ -23,8 +23,8 @@
       const restoredCompetition =
         await restoreCompetition.mutateAsync(undefined);
       navigate(`/admin/competitions/${restoredCompetition.id}`);
-    } catch {
-      toastUnexpectedError("Failed to restore competition.");
+    } catch (error) {
+      toastError(error, "Failed to restore competition.");
     }
   };
 </script>

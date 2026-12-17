@@ -11,7 +11,7 @@ import (
 )
 
 func (d *Database) GetCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) (domain.Competition, error) {
-	record, err := d.WithTx(tx).GetCompetition(ctx, int32(competitionID))
+	record, err := d.WithTx(tx).GetCompetition(ctx, competitionID.String())
 	switch {
 	case errors.Is(err, sql.ErrNoRows):
 		return domain.Competition{}, errors.Wrap(domain.ErrNotFound, 0)
@@ -88,6 +88,33 @@ func (d *Database) GetCompetitionsByOrganizer(ctx context.Context, tx domain.Tra
 	return competitions, nil
 }
 
+func (d *Database) GetCompetitionsByUser(ctx context.Context, tx domain.Transaction, userID domain.UserID) ([]domain.Competition, error) {
+	records, err := d.WithTx(tx).GetCompetitionsByUser(ctx, int32(userID))
+	if err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+
+	competitions := make([]domain.Competition, 0)
+
+	for _, record := range records {
+		competition := competitionToDomain(record.Competition)
+
+		if timeBegin, ok := record.TimeBegin.(time.Time); ok {
+			competition.TimeBegin = timeBegin
+		}
+
+		if timeEnd, ok := record.TimeEnd.(time.Time); ok {
+			competition.TimeEnd = timeEnd
+		}
+
+		competition.RegisteredCompetitors = int(record.RegisteredCompetitors)
+
+		competitions = append(competitions, competition)
+	}
+
+	return competitions, nil
+}
+
 func (d *Database) GetCompetitionsCurrentlyRunningOrByStartTime(ctx context.Context, tx domain.Transaction, earliestStartTime, latestStartTime time.Time) ([]domain.Competition, error) {
 	records, err := d.WithTx(tx).GetCompetitionsCurrentlyRunningOrByStartTime(ctx, database.GetCompetitionsCurrentlyRunningOrByStartTimeParams{
 		EarliestStartTime: earliestStartTime,
@@ -100,27 +127,7 @@ func (d *Database) GetCompetitionsCurrentlyRunningOrByStartTime(ctx context.Cont
 	competitions := make([]domain.Competition, 0)
 
 	for _, record := range records {
-		competition := competitionToDomain(database.Competition{
-			ID:                 record.ID,
-			OrganizerID:        record.OrganizerID,
-			SeriesID:           record.SeriesID,
-			Name:               record.Name,
-			Description:        record.Description,
-			ArchivedAt:         record.ArchivedAt,
-			Created:            record.Created,
-			DuplicatedFrom:     record.DuplicatedFrom,
-			Location:           record.Location,
-			Country:            record.Country,
-			QualifyingProblems: record.QualifyingProblems,
-			Finalists:          record.Finalists,
-			UsePoints:          record.UsePoints,
-			PooledPoints:       record.PooledPoints,
-			MaxAttempts:        record.MaxAttempts,
-			PointDeduction:     record.PointDeduction,
-			Info:               record.Info,
-			GracePeriod:        record.GracePeriod,
-			NameRetentionTime:  record.NameRetentionTime,
-		})
+		competition := competitionToDomain(record.Competition)
 
 		if timeBegin, ok := record.TimeBegin.(time.Time); ok {
 			competition.TimeBegin = timeBegin
@@ -138,7 +145,7 @@ func (d *Database) GetCompetitionsCurrentlyRunningOrByStartTime(ctx context.Cont
 
 func (d *Database) StoreCompetition(ctx context.Context, tx domain.Transaction, competition domain.Competition) (domain.Competition, error) {
 	params := database.UpsertCompetitionParams{
-		ID:                 int32(competition.ID),
+		ID:                 competition.ID.String(),
 		OrganizerID:        int32(competition.Ownership.OrganizerID),
 		ArchivedAt:         makeNullTime(competition.ArchivedAt),
 		SeriesID:           makeNullInt32(int32(competition.SeriesID)),
@@ -156,23 +163,19 @@ func (d *Database) StoreCompetition(ctx context.Context, tx domain.Transaction, 
 		GracePeriod:        int32(competition.GracePeriod / time.Minute),
 		NameRetentionTime:  int32(competition.NameRetentionTime / time.Minute),
 		Created:            competition.Created,
-		DuplicatedFrom:     makeNullInt32(int32(competition.DuplicatedFrom)),
+		DuplicatedFrom:     makeNullUUID(competition.DuplicatedFrom),
 	}
 
-	insertID, err := d.WithTx(tx).UpsertCompetition(ctx, params)
+	err := d.WithTx(tx).UpsertCompetition(ctx, params)
 	if err != nil {
 		return domain.Competition{}, errors.Wrap(err, 0)
-	}
-
-	if insertID != 0 {
-		competition.ID = domain.CompetitionID(insertID)
 	}
 
 	return competition, err
 }
 
 func (d *Database) DeleteCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) error {
-	err := d.WithTx(tx).DeleteCompetition(ctx, int32(competitionID))
+	err := d.WithTx(tx).DeleteCompetition(ctx, competitionID.String())
 	if err != nil {
 		return errors.Wrap(err, 0)
 	}

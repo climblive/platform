@@ -16,8 +16,9 @@
   import { type Problem, type ProblemID } from "@climblive/lib/models";
   import {
     getCompetitionQuery,
-    getCompetitionsByOrganizerQuery,
+    getCompetitionsByUserQuery,
     getProblemsQuery,
+    getSelfQuery,
     getTicksByCompetitionQuery,
   } from "@climblive/lib/queries";
   import {
@@ -34,7 +35,7 @@
   const createButtonId = $props.id();
 
   interface Props {
-    competitionId: number;
+    competitionId: string;
     organizerId: number;
     tableLimit: number | undefined;
   }
@@ -47,8 +48,9 @@
   const problemsQuery = $derived(getProblemsQuery(competitionId));
   const ticksQuery = $derived(getTicksByCompetitionQuery(competitionId));
   const competitionQuery = $derived(getCompetitionQuery(competitionId));
+  const selfQuery = $derived(getSelfQuery());
   const competitionsQuery = $derived(
-    getCompetitionsByOrganizerQuery(organizerId),
+    getCompetitionsByUserQuery(selfQuery.data?.id),
   );
 
   const ascentsByProblem = $derived.by(() => {
@@ -71,7 +73,11 @@
     return ascentsByProblem;
   });
 
-  const competitions = $derived(competitionsQuery.data);
+  const competitions = $derived(
+    competitionsQuery.data?.filter(
+      ({ ownership }) => ownership.organizerId === organizerId,
+    ),
+  );
   const competition = $derived(competitionQuery.data);
 
   const limitReached = $derived(

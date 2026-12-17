@@ -70,7 +70,7 @@
     getCompetitorsByCompetitionQuery,
     getProblemsQuery,
   } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import { add } from "date-fns";
 
   const holdColors = [
@@ -89,7 +89,7 @@
   ] as const;
 
   type Props = {
-    competitionId: number;
+    competitionId: string;
   };
 
   const { competitionId }: Props = $props();
@@ -249,9 +249,9 @@
       }
 
       populatorState = "settled";
-    } catch {
+    } catch (error) {
       populatorState = "error";
-      toastUnexpectedError("Failed to populate competition.");
+      toastError(error, "Failed to populate competition.");
     }
   };
 </script>

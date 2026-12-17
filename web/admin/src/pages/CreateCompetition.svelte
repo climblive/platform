@@ -6,7 +6,7 @@
   } from "@/forms/CompetitionForm.svelte";
   import type { Competition, CompetitionTemplate } from "@climblive/lib/models";
   import { createCompetitionMutation } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import { navigate } from "svelte-routing";
 
   interface Props {
@@ -46,7 +46,7 @@
       {
         onSuccess: (competition: Competition) =>
           navigate(`competitions/${competition.id}`),
-        onError: () => toastUnexpectedError("Failed to create competition."),
+        onError: (error) => toastError(error, "Failed to create competition."),
       },
     );
   };

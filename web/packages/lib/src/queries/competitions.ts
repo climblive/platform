@@ -2,6 +2,7 @@ import {
   createMutation,
   createQuery,
   QueryClient,
+  skipToken,
   useQueryClient,
   type QueryKey,
 } from "@tanstack/svelte-query";
@@ -13,30 +14,19 @@ import {
   type CompetitionTemplate,
 } from "../models";
 
-export const getCompetitionQuery = (competitionId: number) =>
+export const getCompetitionQuery = (competitionId: string) =>
   createQuery(() => ({
     queryKey: ["competition", { id: competitionId }],
     queryFn: async () => ApiClient.getInstance().getCompetition(competitionId),
   }));
 
-export const getAllCompetitionsQuery = (
-  options?: Partial<Parameters<typeof createQuery<Competition[]>>[0]>,
-) =>
+export const getCompetitionsByUserQuery = (userId: number | undefined) =>
   createQuery(() => ({
-    ...options,
-    queryKey: ["competitions"],
-    queryFn: async () => ApiClient.getInstance().getAllCompetitions(),
-  }));
-
-export const getCompetitionsByOrganizerQuery = (
-  organizerId: number,
-  options?: Partial<Parameters<typeof createQuery<Competition[]>>[0]>,
-) =>
-  createQuery(() => ({
-    ...options,
-    queryKey: ["competitions", { organizerId }],
-    queryFn: async () =>
-      ApiClient.getInstance().getCompetitionsByOrganizer(organizerId),
+    queryKey: ["competitions", { userId }],
+    queryFn:
+      userId === undefined
+        ? skipToken
+        : async () => ApiClient.getInstance().getCompetitionsByUser(userId),
   }));
 
 export const createCompetitionMutation = (organizerId: number) => {
@@ -46,32 +36,25 @@ export const createCompetitionMutation = (organizerId: number) => {
     mutationFn: (template: CompetitionTemplate) =>
       ApiClient.getInstance().createCompetition(organizerId, template),
     onSuccess: (newCompetition) => {
-      let queryKey: QueryKey = ["competitions", { organizerId }];
-
-      client.setQueryData<Competition[]>(queryKey, (oldCompetitions) => {
-        return [...(oldCompetitions ?? []), newCompetition];
-      });
-
-      queryKey = ["competition", { id: newCompetition.id }];
-
-      client.setQueryData<Competition>(queryKey, newCompetition);
+      client.setQueryData<Competition>(
+        ["competition", { id: newCompetition.id }],
+        newCompetition,
+      );
+      client.invalidateQueries({ queryKey: ["competitions"] });
     },
   }));
 };
 
-export const patchCompetitionMutation = (competitionId: number) => {
+export const patchCompetitionMutation = (competitionId: string) => {
   const client = useQueryClient();
 
   return createMutation(() => ({
     mutationFn: (patch: CompetitionPatch) =>
       ApiClient.getInstance().patchCompetition(competitionId, patch),
     onSuccess: (patchedCompetition) => {
-      let queryKey: QueryKey = [
-        "competitions",
-        { organizerId: patchedCompetition.ownership.organizerId },
-      ];
+      let queryKey: QueryKey = ["competitions"];
 
-      client.setQueryData<Competition[]>(queryKey, (oldCompetitions) => {
+      client.setQueriesData<Competition[]>({ queryKey }, (oldCompetitions) => {
         if (oldCompetitions === undefined) {
           return undefined;
         }
@@ -92,30 +75,23 @@ export const patchCompetitionMutation = (competitionId: number) => {
   }));
 };
 
-export const duplicateCompetitionMutation = (competitionId: number) => {
+export const duplicateCompetitionMutation = (competitionId: string) => {
   const client = useQueryClient();
 
   return createMutation(() => ({
     mutationFn: (request: CompetitionDuplicationRequest) =>
       ApiClient.getInstance().duplicateCompetition(competitionId, request),
     onSuccess: (duplicatedCompetition) => {
-      let queryKey: QueryKey = [
-        "competitions",
-        { organizerId: duplicatedCompetition.ownership.organizerId },
-      ];
-
-      client.setQueryData<Competition[]>(queryKey, (oldCompetitions) => {
-        return [...(oldCompetitions ?? []), duplicatedCompetition];
-      });
-
-      queryKey = ["competition", { id: duplicatedCompetition.id }];
-
-      client.setQueryData<Competition>(queryKey, duplicatedCompetition);
+      client.setQueryData<Competition>(
+        ["competition", { id: duplicatedCompetition.id }],
+        duplicatedCompetition,
+      );
+      client.invalidateQueries({ queryKey: ["competitions"] });
     },
   }));
 };
 
-export const archiveCompetitionMutation = (competitionId: number) => {
+export const archiveCompetitionMutation = (competitionId: string) => {
   const client = useQueryClient();
 
   return createMutation(() => ({
@@ -147,7 +123,7 @@ export const archiveCompetitionMutation = (competitionId: number) => {
   }));
 };
 
-export const restoreCompetitionMutation = (competitionId: number) => {
+export const restoreCompetitionMutation = (competitionId: string) => {
   const client = useQueryClient();
 
   return createMutation(() => ({
@@ -179,7 +155,7 @@ export const restoreCompetitionMutation = (competitionId: number) => {
   }));
 };
 
-export const transferCompetitionMutation = (competitionId: number) => {
+export const transferCompetitionMutation = (competitionId: string) => {
   const client = useQueryClient();
 
   return createMutation(() => ({
@@ -188,32 +164,7 @@ export const transferCompetitionMutation = (competitionId: number) => {
         competitionId,
         newOrganizerId,
       ),
-    onSuccess: (transferredCompetition, newOrganizerId) => {
-      const oldOrganizerId = client.getQueryData<Competition>([
-        "competition",
-        { id: competitionId },
-      ])?.ownership.organizerId;
-
-      if (oldOrganizerId) {
-        client.setQueryData<Competition[]>(
-          ["competitions", { organizerId: oldOrganizerId }],
-          (competitions) => {
-            if (competitions === undefined) {
-              return undefined;
-            }
-
-            return competitions.filter(({ id }) => id !== competitionId);
-          },
-        );
-      }
-
-      client.setQueryData<Competition[]>(
-        ["competitions", { organizerId: newOrganizerId }],
-        (competitions) => {
-          return [...(competitions ?? []), transferredCompetition];
-        },
-      );
-
+    onSuccess: (transferredCompetition) => {
       client.setQueryData<Competition>(
         ["competition", { id: competitionId }],
         transferredCompetition,
@@ -226,7 +177,7 @@ export const transferCompetitionMutation = (competitionId: number) => {
 
 export const updateRulesInQueryCache = (
   queryClient: QueryClient,
-  competitionId: number,
+  competitionId: string,
   updatedRules: Pick<
     Competition,
     | "qualifyingProblems"

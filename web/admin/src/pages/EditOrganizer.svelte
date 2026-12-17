@@ -5,7 +5,7 @@
   import "@awesome.me/webawesome/dist/components/input/input.js";
   import { GenericForm, name } from "@climblive/lib/forms";
   import { patchOrganizerMutation } from "@climblive/lib/queries";
-  import { toastUnexpectedError, z } from "@climblive/lib/utils";
+  import { toastError, z } from "@climblive/lib/utils";
   import { type Snippet } from "svelte";
 
   type Props = {
@@ -40,7 +40,8 @@
         onSuccess: () => {
           handleCancel();
         },
-        onError: () => toastUnexpectedError("Failed to update organizer name."),
+        onError: (error) =>
+          toastError(error, "Failed to update organizer name."),
       },
     );
   };

@@ -12,7 +12,7 @@ export const problemValueSchema = z.object({
 
 export const problemSchema: z.ZodType<Problem> = problemValueSchema.extend({
   id: z.number(),
-  competitionId: z.number(),
+  competitionId: z.uuid(),
   label: problemLabelSchema,
   holdColorPrimary: z.string(),
   holdColorSecondary: z.string().optional(),

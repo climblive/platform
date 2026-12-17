@@ -18,11 +18,11 @@ func (d *Database) GetCategory(ctx context.Context, tx domain.Transaction, categ
 		return domain.Category{}, errors.Wrap(err, 0)
 	}
 
-	return categoryToDomain(record.Category), nil
+	return categoryToDomain(record), nil
 }
 
 func (d *Database) GetCategoriesByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) ([]domain.Category, error) {
-	records, err := d.WithTx(tx).GetCategoriesByCompetition(ctx, int32(competitionID))
+	records, err := d.WithTx(tx).GetCategoriesByCompetition(ctx, competitionID.String())
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
@@ -30,7 +30,7 @@ func (d *Database) GetCategoriesByCompetition(ctx context.Context, tx domain.Tra
 	categories := make([]domain.Category, 0)
 
 	for _, record := range records {
-		categories = append(categories, categoryToDomain(record.Category))
+		categories = append(categories, categoryToDomain(record))
 	}
 
 	return categories, nil
@@ -40,7 +40,7 @@ func (d *Database) StoreCategory(ctx context.Context, tx domain.Transaction, cat
 	params := database.UpsertCategoryParams{
 		ID:            int32(category.ID),
 		OrganizerID:   int32(category.Ownership.OrganizerID),
-		CompetitionID: int32(category.CompetitionID),
+		CompetitionID: category.CompetitionID.String(),
 		Name:          category.Name,
 		Description:   makeNullString(category.Description),
 		Color:         sql.NullString{String: "", Valid: false},

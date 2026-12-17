@@ -46,10 +46,7 @@
     updatePointValueInQueryCache,
     updateTickInQueryCache,
   } from "@climblive/lib/queries";
-  import {
-    ordinalSuperscript,
-    toastUnexpectedError,
-  } from "@climblive/lib/utils";
+  import { ordinalSuperscript, toastError } from "@climblive/lib/utils";
   import { useQueryClient } from "@tanstack/svelte-query";
   import { format } from "date-fns";
   import { navigate } from "svelte-routing";
@@ -79,7 +76,7 @@
     ].some(Boolean),
   );
   const competitor = $derived(competitorQuery.data);
-  const competitionId = $derived(competitor?.competitionId ?? 0);
+  const competitionId = $derived(competitor?.competitionId ?? "");
 
   const categoriesQuery = $derived(
     getCategoriesQuery(competitionId, { enabled: !!competitionId }),
@@ -220,8 +217,8 @@
 
     try {
       await change();
-    } catch {
-      toastUnexpectedError(errorMessage);
+    } catch (error) {
+      toastError(error, errorMessage);
     } finally {
       settingsPending = false;
     }

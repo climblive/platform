@@ -3,6 +3,7 @@ package testutils
 import (
 	"sync/atomic"
 	"time"
+	"uuid"
 
 	"github.com/climblive/platform/backend/internal/domain"
 	"github.com/climblive/platform/backend/internal/scores"
@@ -10,6 +11,10 @@ import (
 )
 
 var counter atomic.Int64
+
+func RandomCompetitionID() domain.CompetitionID {
+	return uuid.New()
+}
 
 func RandomResourceID[T domain.ResourceIDType]() T {
 	return T(counter.Add(1))
@@ -26,7 +31,7 @@ func MustTick[T domain.Tick | scores.Tick](tick T) T {
 			ID:            tick.ID,
 			Ownership:     domain.OwnershipData{},
 			Timestamp:     time.Time{},
-			CompetitionID: 0,
+			CompetitionID: uuid.Nil(),
 			Revision:      tick.Revision,
 			ProblemID:     tick.ProblemID,
 			Zone1:         tick.Zone1,

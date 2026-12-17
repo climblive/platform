@@ -7,12 +7,12 @@
     createCategoryMutation,
     getCategoriesQuery,
   } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
   import { add, roundToNearestHours } from "date-fns";
   import { navigate } from "svelte-routing";
 
   interface Props {
-    competitionId: number;
+    competitionId: string;
   }
 
   let { competitionId }: Props = $props();
@@ -42,7 +42,7 @@
     createCategory.mutate(tmpl, {
       onSuccess: () =>
         navigate(`/admin/competitions/${competitionId}#categories`),
-      onError: () => toastUnexpectedError("Failed to create category."),
+      onError: (error) => toastError(error, "Failed to create category."),
     });
   };
 </script>

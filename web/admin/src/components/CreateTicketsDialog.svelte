@@ -12,12 +12,12 @@
     CreateCompetitorsArguments,
   } from "@climblive/lib/models";
   import { createCompetitorsMutation } from "@climblive/lib/queries";
-  import { toastUnexpectedError } from "@climblive/lib/utils";
+  import { toastError } from "@climblive/lib/utils";
 
   const maxTickets = 500;
 
   interface Props {
-    competitionId: number;
+    competitionId: string;
     remainingCodes: number | undefined;
     onCreated?: (competitors: Competitor[]) => void;
   }
@@ -80,7 +80,7 @@
             }
           }
         },
-        onError: () => toastUnexpectedError("Failed to create tickets."),
+        onError: (error) => toastError(error, "Failed to create tickets."),
       });
     }
   };

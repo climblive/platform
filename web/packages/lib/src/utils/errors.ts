@@ -1,9 +1,27 @@
 import "@awesome.me/webawesome/dist/components/icon/icon.js";
 import WaToast from "@awesome.me/webawesome/dist/components/toast/toast.js";
+import { isAxiosError } from "axios";
 
-export const toastUnexpectedError = (message: string) => {
+export const toastError = (error: unknown, message: string) => {
+  let title = "An unexpected error occurred";
+
+  if (isAxiosError(error)) {
+    if (
+      error.code === "ECONNABORTED" ||
+      error.code === "ETIMEDOUT" ||
+      error.response?.status === 408 ||
+      error.response?.status === 504
+    ) {
+      title = "Request timed out";
+      message = "Check your internet connection and try again.";
+    } else if (error.code === "ERR_NETWORK") {
+      title = "Connection problem";
+      message = "Check your internet connection and try again.";
+    }
+  }
+
   toast({
-    title: "An unexpected error occurred",
+    title,
     message,
     icon: "circle-exclamation",
     variant: "danger",
