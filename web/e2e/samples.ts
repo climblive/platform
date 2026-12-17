@@ -1,0 +1,151 @@
+import axios from "axios";
+import type {
+  Category,
+  Competition,
+  Competitor,
+  Organizer,
+  Problem,
+} from "../packages/lib/src/models/generated";
+
+export async function createSamples(baseURL: string) {
+  const api = axios.create({
+    baseURL: new URL("/api", baseURL).href,
+    timeout: 30_000,
+    headers: { Authorization: `Bearer ${process.env.E2E_ADMIN_ACCESS_TOKEN}` },
+  });
+  api.interceptors.response.use(undefined, (error: unknown) => {
+    if (axios.isAxiosError(error)) {
+      throw new Error(
+        `${error.config?.method} ${error.config?.url}: ${error.response?.status ?? error.code} ${JSON.stringify(error.response?.data)}`,
+      );
+    }
+    throw error;
+  });
+  const post = async <T>(endpoint: string, data: unknown): Promise<T> => {
+    const response = await api.post<T>(endpoint, data);
+    return response.data;
+  };
+
+  await api.get("/users/self");
+  const organizer = await post<Organizer>("/organizers", {
+    name: "Test Organizer",
+  });
+  const competitionDefaults = {
+    location: "On the web",
+    country: "AQ",
+    qualifyingProblems: 0,
+    finalists: 0,
+    usePoints: false,
+    pooledPoints: false,
+    maxAttempts: 0,
+    pointDeduction: 0,
+    gracePeriod: 5 * 60 * 1_000_000_000,
+    nameRetentionTime: 14 * 24 * 60 * 60 * 1_000_000_000,
+  };
+  const competition = await post<Competition>(
+    `/organizers/${organizer.id}/competitions`,
+    {
+      ...competitionDefaults,
+      name: "World Testing Championships",
+      description: "The world's number one competition for testing",
+      qualifyingProblems: 10,
+      finalists: 7,
+      usePoints: true,
+      info: "<strong>Lorem ipsum</strong> dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.",
+    },
+  );
+  const categoryDefaults = {
+    timeBegin: "2026-12-01T00:00:00Z",
+    timeEnd: "2026-12-31T23:59:59Z",
+  };
+  const males = await post<Category>(
+    `/competitions/${competition.id}/categories`,
+    { ...categoryDefaults, name: "Males", description: "16 years and older" },
+  );
+  const females = await post<Category>(
+    `/competitions/${competition.id}/categories`,
+    { ...categoryDefaults, name: "Females", description: "16 years and older" },
+  );
+  const competitors = await post<Competitor[]>(
+    `/competitions/${competition.id}:create-competitors`,
+    { number: 5 },
+  );
+  for (const [index, name] of [
+    [0, "Albert Einstein"],
+    [2, "Michael Scott"],
+  ] as const) {
+    await post(`/competitors/${competitors[index].id}:register`, {
+      name,
+      categoryId: males.id,
+      withdrawnFromFinals: false,
+    });
+  }
+
+  const colors = ["#ef4444", "#f97316", "#84cc16", "#0ea5e9", "#8b5cf6"];
+  const problems: Problem[] = [];
+  for (const [index, color] of colors.entries()) {
+    problems.push(
+      await post<Problem>(`/competitions/${competition.id}/problems`, {
+        label: String(index + 1),
+        holdColorPrimary: color,
+        ...(index === 0 && {
+          holdColorSecondary: "#eab308",
+          description: "Very slippery",
+        }),
+        zone1Enabled: true,
+        zone2Enabled: true,
+        pointsZone1: (index + 1) * 10,
+        pointsZone2: (index + 1) * 20,
+        pointsTop: (index + 1) * 100,
+        flashBonus: index < 4 ? 10 : 0,
+      }),
+    );
+  }
+  await api.put(`/competitors/${competitors[0].id}/ticks`, {
+    problemId: problems[0].id,
+    revision: 1,
+    zone1: true,
+    attemptsZone1: 999,
+    zone2: true,
+    attemptsZone2: 999,
+    top: true,
+    attemptsTop: 999,
+  });
+
+  const attemptsCompetition = await post<Competition>(
+    `/organizers/${organizer.id}/competitions`,
+    {
+      ...competitionDefaults,
+      name: "World Attempts Championships",
+      description: "A competition scored by tops, zones and attempts",
+    },
+  );
+  const open = await post<Category>(
+    `/competitions/${attemptsCompetition.id}/categories`,
+    { ...categoryDefaults, name: "Open" },
+  );
+  const [jim] = await post<Competitor[]>(
+    `/competitions/${attemptsCompetition.id}:create-competitors`,
+    { number: 1 },
+  );
+  await post(`/competitors/${jim.id}:register`, {
+    name: "Jim Halpert",
+    categoryId: open.id,
+    withdrawnFromFinals: false,
+  });
+  await post(`/competitions/${attemptsCompetition.id}/problems`, {
+    label: "1",
+    holdColorPrimary: "#ef4444",
+    zone1Enabled: true,
+    zone2Enabled: true,
+    pointsTop: 0,
+  });
+
+  for (const id of [competition.id, attemptsCompetition.id]) {
+    await post(`/competitions/${id}:start-score-engine`, {
+      terminatedBy: new Date(Date.now() + 60 * 60 * 1_000).toISOString(),
+    });
+  }
+
+  return { competitors: [...competitors, jim], females };
+}
