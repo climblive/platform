@@ -6,7 +6,7 @@
 
   interface Props {
     registrationCode: string;
-    competitionId: number;
+    competitionId: string;
     competitionName: string;
     categoryName: string | undefined;
     competitorId: number;
