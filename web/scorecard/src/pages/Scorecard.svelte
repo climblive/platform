@@ -440,6 +440,7 @@
         <div class="sticky">
           <Header
             registrationCode={$session.registrationCode}
+            competitionId={competition.id}
             competitionName={competition.name}
             categoryName={selectedCategory?.name}
             competitorId={competitor.id}
