@@ -14,7 +14,7 @@ WHERE registration_code = ?;
 SELECT sqlc.embed(competitor), result.*
 FROM competitor
 LEFT JOIN result ON result.competitor_id = id
-WHERE class_id = sqlc.arg(category_id);
+WHERE category_id = sqlc.arg(category_id);
 
 -- name: GetCompetitorsByCompetition :many
 SELECT sqlc.embed(competitor), result.*
@@ -33,7 +33,7 @@ WHERE competition_id = sqlc.arg(competition_id);
 
 -- name: UpsertCompetitor :execlastid
 INSERT INTO
-	competitor (id, organizer_id, competition_id, registration_code, name, class_id, entered, disqualified, withdrawn_from_finals, scrubbed_at, scrub_before)
+	competitor (id, organizer_id, competition_id, registration_code, name, category_id, entered, disqualified, withdrawn_from_finals, scrubbed_at, scrub_before)
 VALUES
 	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
@@ -41,7 +41,7 @@ ON DUPLICATE KEY UPDATE
     competition_id = VALUES(competition_id),
     registration_code = VALUES(registration_code),
     name = VALUES(name),
-    class_id = VALUES(class_id),
+    category_id = VALUES(category_id),
     entered = VALUES(entered),
     disqualified = VALUES(disqualified),
     withdrawn_from_finals = VALUES(withdrawn_from_finals),
@@ -62,21 +62,21 @@ ON DUPLICATE KEY UPDATE
 
 -- name: GetCategory :one
 SELECT *
-FROM comp_class
+FROM category
 WHERE id = ?;
 
 -- name: GetCategoriesByCompetition :many
 SELECT *
-FROM comp_class
+FROM category
 WHERE competition_id = sqlc.arg(competition_id);
 
 -- name: DeleteCategory :exec
-DELETE FROM comp_class
+DELETE FROM category
 WHERE id = ?;
 
 -- name: UpsertCategory :execlastid
 INSERT INTO 
-	comp_class (id, organizer_id, competition_id, name, description, color, time_begin, time_end)
+	category (id, organizer_id, competition_id, name, description, color, time_begin, time_end)
 VALUES 
 	(?, ?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
@@ -91,7 +91,7 @@ ON DUPLICATE KEY UPDATE
 -- name: GetCompetition :one
 SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
-LEFT JOIN comp_class cc ON cc.competition_id = competition.id
+LEFT JOIN category cc ON cc.competition_id = competition.id
 LEFT JOIN competitor c ON c.competition_id = competition.id
 WHERE competition.id = ?
 GROUP BY competition.id;
@@ -99,7 +99,7 @@ GROUP BY competition.id;
 -- name: GetAllCompetitions :many
 SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
-LEFT JOIN comp_class cc ON cc.competition_id = competition.id
+LEFT JOIN category cc ON cc.competition_id = competition.id
 LEFT JOIN competitor c ON c.competition_id = competition.id
 GROUP BY competition.id;
 
@@ -135,7 +135,7 @@ WHERE id = ?;
 -- name: GetCompetitionsByOrganizer :many
 SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
-LEFT JOIN comp_class cc ON cc.competition_id = competition.id
+LEFT JOIN category cc ON cc.competition_id = competition.id
 LEFT JOIN competitor c ON c.competition_id = competition.id
 WHERE competition.organizer_id = ?
 GROUP BY competition.id;
@@ -144,7 +144,7 @@ GROUP BY competition.id;
 SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
 JOIN user_organizer uo ON uo.organizer_id = competition.organizer_id
-LEFT JOIN comp_class cc ON cc.competition_id = competition.id
+LEFT JOIN category cc ON cc.competition_id = competition.id
 LEFT JOIN competitor c ON c.competition_id = competition.id
 WHERE uo.user_id = ?
 GROUP BY competition.id;
@@ -152,7 +152,7 @@ GROUP BY competition.id;
 -- name: GetCompetitionsCurrentlyRunningOrByStartTime :many
 SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end
 FROM competition
-JOIN comp_class cc ON cc.competition_id = competition.id
+JOIN category cc ON cc.competition_id = competition.id
 WHERE archived_at IS NULL
 GROUP BY competition.id
 HAVING NOW() BETWEEN time_begin AND DATE_ADD(time_end, INTERVAL (competition.grace_period + 15) MINUTE)

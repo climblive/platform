@@ -91,9 +91,9 @@ CREATE INDEX `index5` ON `competition` (`id` ASC, `organizer_id` ASC);
 
 
 -- -----------------------------------------------------
--- Table `comp_class`
+-- Table `category`
 -- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `comp_class` (
+CREATE TABLE IF NOT EXISTS `category` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `organizer_id` INT NOT NULL,
   `competition_id` VARCHAR(36) NOT NULL,
@@ -103,7 +103,7 @@ CREATE TABLE IF NOT EXISTS `comp_class` (
   `time_begin` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `time_end` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
-  CONSTRAINT `fk_comp_class_1`
+  CONSTRAINT `fk_category_1`
     FOREIGN KEY (`competition_id` , `organizer_id`)
     REFERENCES `competition` (`id` , `organizer_id`)
     ON DELETE CASCADE
@@ -112,9 +112,9 @@ ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb4
 COLLATE = utf8mb4_unicode_ci;
 
-CREATE INDEX `index3` ON `comp_class` (`id` ASC, `competition_id` ASC);
+CREATE INDEX `index3` ON `category` (`id` ASC, `competition_id` ASC);
 
-CREATE INDEX `fk_comp_class_1_idx` ON `comp_class` (`competition_id` ASC, `organizer_id` ASC);
+CREATE INDEX `fk_category_1_idx` ON `category` (`competition_id` ASC, `organizer_id` ASC);
 
 
 -- -----------------------------------------------------
@@ -126,7 +126,7 @@ CREATE TABLE IF NOT EXISTS `competitor` (
   `competition_id` VARCHAR(36) NOT NULL,
   `registration_code` VARCHAR(16) NOT NULL,
   `name` VARCHAR(64) NULL,
-  `class_id` INT NULL,
+  `category_id` INT NULL,
   `entered` TIMESTAMP NULL DEFAULT CURRENT_TIMESTAMP,
   `disqualified` TINYINT(1) NOT NULL DEFAULT 0,
   `withdrawn_from_finals` TINYINT(1) NOT NULL DEFAULT 0,
@@ -134,8 +134,8 @@ CREATE TABLE IF NOT EXISTS `competitor` (
   `scrub_before` TIMESTAMP NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   CONSTRAINT `fk_competitor_1`
-    FOREIGN KEY (`class_id` , `competition_id`)
-    REFERENCES `comp_class` (`id` , `competition_id`)
+    FOREIGN KEY (`category_id` , `competition_id`)
+    REFERENCES `category` (`id` , `competition_id`)
     ON DELETE RESTRICT
     ON UPDATE RESTRICT,
   CONSTRAINT `fk_competitor_2`
@@ -147,7 +147,7 @@ ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb4
 COLLATE = utf8mb4_unicode_ci;
 
-CREATE INDEX `fk_competitor_1_idx` ON `competitor` (`class_id` ASC, `competition_id` ASC);
+CREATE INDEX `fk_competitor_1_idx` ON `competitor` (`category_id` ASC, `competition_id` ASC);
 
 CREATE UNIQUE INDEX `registration_code_UNIQUE` ON `competitor` (`registration_code` ASC);
 
