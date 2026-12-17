@@ -30,7 +30,7 @@ func (q *Queries) AddUserToOrganizer(ctx context.Context, arg AddUserToOrganizer
 
 const countCompetitors = `-- name: CountCompetitors :one
 SELECT COUNT(*)
-FROM contender
+FROM competitor
 WHERE competition_id = ?
 `
 
@@ -62,7 +62,7 @@ func (q *Queries) DeleteCompetition(ctx context.Context, id string) error {
 }
 
 const deleteCompetitor = `-- name: DeleteCompetitor :exec
-DELETE FROM contender
+DELETE FROM competitor
 WHERE id = ?
 `
 
@@ -126,7 +126,7 @@ const getAllCompetitions = `-- name: GetAllCompetitions :many
 SELECT competition.id, competition.organizer_id, competition.archived_at, competition.series_id, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
 LEFT JOIN comp_class cc ON cc.competition_id = competition.id
-LEFT JOIN contender c ON c.competition_id = competition.id
+LEFT JOIN competitor c ON c.competition_id = competition.id
 GROUP BY competition.id
 `
 
@@ -275,7 +275,7 @@ const getCompetition = `-- name: GetCompetition :one
 SELECT competition.id, competition.organizer_id, competition.archived_at, competition.series_id, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
 LEFT JOIN comp_class cc ON cc.competition_id = competition.id
-LEFT JOIN contender c ON c.competition_id = competition.id
+LEFT JOIN competitor c ON c.competition_id = competition.id
 WHERE competition.id = ?
 GROUP BY competition.id
 `
@@ -321,7 +321,7 @@ const getCompetitionsByOrganizer = `-- name: GetCompetitionsByOrganizer :many
 SELECT competition.id, competition.organizer_id, competition.archived_at, competition.series_id, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
 LEFT JOIN comp_class cc ON cc.competition_id = competition.id
-LEFT JOIN contender c ON c.competition_id = competition.id
+LEFT JOIN competitor c ON c.competition_id = competition.id
 WHERE competition.organizer_id = ?
 GROUP BY competition.id
 `
@@ -384,7 +384,7 @@ SELECT competition.id, competition.organizer_id, competition.archived_at, compet
 FROM competition
 JOIN user_organizer uo ON uo.organizer_id = competition.organizer_id
 LEFT JOIN comp_class cc ON cc.competition_id = competition.id
-LEFT JOIN contender c ON c.competition_id = competition.id
+LEFT JOIN competitor c ON c.competition_id = competition.id
 WHERE uo.user_id = ?
 GROUP BY competition.id
 `
@@ -509,9 +509,9 @@ func (q *Queries) GetCompetitionsCurrentlyRunningOrByStartTime(ctx context.Conte
 }
 
 const getCompetitor = `-- name: GetCompetitor :one
-SELECT contender.id, contender.organizer_id, contender.competition_id, contender.registration_code, contender.name, contender.class_id, contender.entered, contender.disqualified, contender.withdrawn_from_finals, contender.scrubbed_at, contender.scrub_before, result.contender_id, result.timestamp, result.score, result.placement, result.finalist, result.rank_order
-FROM contender
-LEFT JOIN result ON result.contender_id = id
+SELECT competitor.id, competitor.organizer_id, competitor.competition_id, competitor.registration_code, competitor.name, competitor.class_id, competitor.entered, competitor.disqualified, competitor.withdrawn_from_finals, competitor.scrubbed_at, competitor.scrub_before, result.competitor_id, result.timestamp, result.score, result.placement, result.finalist, result.rank_order
+FROM competitor
+LEFT JOIN result ON result.competitor_id = id
 WHERE id = ?
 `
 
@@ -551,9 +551,9 @@ func (q *Queries) GetCompetitor(ctx context.Context, id int32) (GetCompetitorRow
 }
 
 const getCompetitorByCode = `-- name: GetCompetitorByCode :one
-SELECT contender.id, contender.organizer_id, contender.competition_id, contender.registration_code, contender.name, contender.class_id, contender.entered, contender.disqualified, contender.withdrawn_from_finals, contender.scrubbed_at, contender.scrub_before, result.contender_id, result.timestamp, result.score, result.placement, result.finalist, result.rank_order
-FROM contender
-LEFT JOIN result ON result.contender_id = id
+SELECT competitor.id, competitor.organizer_id, competitor.competition_id, competitor.registration_code, competitor.name, competitor.class_id, competitor.entered, competitor.disqualified, competitor.withdrawn_from_finals, competitor.scrubbed_at, competitor.scrub_before, result.competitor_id, result.timestamp, result.score, result.placement, result.finalist, result.rank_order
+FROM competitor
+LEFT JOIN result ON result.competitor_id = id
 WHERE registration_code = ?
 `
 
@@ -593,9 +593,9 @@ func (q *Queries) GetCompetitorByCode(ctx context.Context, registrationCode stri
 }
 
 const getCompetitorsByCategory = `-- name: GetCompetitorsByCategory :many
-SELECT contender.id, contender.organizer_id, contender.competition_id, contender.registration_code, contender.name, contender.class_id, contender.entered, contender.disqualified, contender.withdrawn_from_finals, contender.scrubbed_at, contender.scrub_before, result.contender_id, result.timestamp, result.score, result.placement, result.finalist, result.rank_order
-FROM contender
-LEFT JOIN result ON result.contender_id = id
+SELECT competitor.id, competitor.organizer_id, competitor.competition_id, competitor.registration_code, competitor.name, competitor.class_id, competitor.entered, competitor.disqualified, competitor.withdrawn_from_finals, competitor.scrubbed_at, competitor.scrub_before, result.competitor_id, result.timestamp, result.score, result.placement, result.finalist, result.rank_order
+FROM competitor
+LEFT JOIN result ON result.competitor_id = id
 WHERE class_id = ?
 `
 
@@ -651,9 +651,9 @@ func (q *Queries) GetCompetitorsByCategory(ctx context.Context, categoryID sql.N
 }
 
 const getCompetitorsByCompetition = `-- name: GetCompetitorsByCompetition :many
-SELECT contender.id, contender.organizer_id, contender.competition_id, contender.registration_code, contender.name, contender.class_id, contender.entered, contender.disqualified, contender.withdrawn_from_finals, contender.scrubbed_at, contender.scrub_before, result.contender_id, result.timestamp, result.score, result.placement, result.finalist, result.rank_order
-FROM contender
-LEFT JOIN result ON result.contender_id = id
+SELECT competitor.id, competitor.organizer_id, competitor.competition_id, competitor.registration_code, competitor.name, competitor.class_id, competitor.entered, competitor.disqualified, competitor.withdrawn_from_finals, competitor.scrubbed_at, competitor.scrub_before, result.competitor_id, result.timestamp, result.score, result.placement, result.finalist, result.rank_order
+FROM competitor
+LEFT JOIN result ON result.competitor_id = id
 WHERE competition_id = ?
 `
 
@@ -714,9 +714,9 @@ SELECT
     COUNT(DISTINCT CASE WHEN competitor.entered IS NOT NULL THEN competitor.id END) AS competitors,
     COUNT(tick.id) AS ticks
 FROM competition
-LEFT JOIN contender AS competitor
+LEFT JOIN competitor
     ON competitor.competition_id = competition.id AND competitor.disqualified = FALSE
-LEFT JOIN tick ON tick.contender_id = competitor.id AND tick.competition_id = competition.id
+LEFT JOIN tick ON tick.competitor_id = competitor.id AND tick.competition_id = competition.id
 WHERE competition.archived_at IS NULL
 `
 
@@ -926,9 +926,9 @@ func (q *Queries) GetRaffle(ctx context.Context, id int32) (Raffle, error) {
 }
 
 const getRaffleWinners = `-- name: GetRaffleWinners :many
-SELECT raffle_winner.id, raffle_winner.organizer_id, raffle_winner.raffle_id, raffle_winner.contender_id, raffle_winner.timestamp, contender.name, contender.scrubbed_at
+SELECT raffle_winner.id, raffle_winner.organizer_id, raffle_winner.raffle_id, raffle_winner.competitor_id, raffle_winner.timestamp, competitor.name, competitor.scrubbed_at
 FROM raffle_winner
-JOIN contender ON contender.id = raffle_winner.contender_id
+JOIN competitor ON competitor.id = raffle_winner.competitor_id
 WHERE raffle_id = ?
 `
 
@@ -999,12 +999,12 @@ func (q *Queries) GetRafflesByCompetition(ctx context.Context, competitionID str
 }
 
 const getScrubEligibleCompetitors = `-- name: GetScrubEligibleCompetitors :many
-SELECT contender.id, contender.organizer_id, contender.competition_id, contender.registration_code, contender.name, contender.class_id, contender.entered, contender.disqualified, contender.withdrawn_from_finals, contender.scrubbed_at, contender.scrub_before, result.contender_id, result.timestamp, result.score, result.placement, result.finalist, result.rank_order
-FROM contender
-LEFT JOIN result ON result.contender_id = id
-WHERE contender.name != ''
-  AND contender.scrub_before IS NOT NULL
-  AND contender.scrub_before < ?
+SELECT competitor.id, competitor.organizer_id, competitor.competition_id, competitor.registration_code, competitor.name, competitor.class_id, competitor.entered, competitor.disqualified, competitor.withdrawn_from_finals, competitor.scrubbed_at, competitor.scrub_before, result.competitor_id, result.timestamp, result.score, result.placement, result.finalist, result.rank_order
+FROM competitor
+LEFT JOIN result ON result.competitor_id = id
+WHERE competitor.name != ''
+  AND competitor.scrub_before IS NOT NULL
+  AND competitor.scrub_before < ?
 `
 
 type GetScrubEligibleCompetitorsRow struct {
@@ -1059,7 +1059,7 @@ func (q *Queries) GetScrubEligibleCompetitors(ctx context.Context, scrubBefore s
 }
 
 const getTick = `-- name: GetTick :one
-SELECT id, organizer_id, competition_id, contender_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
+SELECT id, organizer_id, competition_id, competitor_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
 FROM tick
 WHERE id = ?
 `
@@ -1086,9 +1086,9 @@ func (q *Queries) GetTick(ctx context.Context, id int32) (Tick, error) {
 }
 
 const getTickByCompetitorAndProblem = `-- name: GetTickByCompetitorAndProblem :one
-SELECT id, organizer_id, competition_id, contender_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
+SELECT id, organizer_id, competition_id, competitor_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
 FROM tick
-WHERE contender_id = ? AND problem_id = ?
+WHERE competitor_id = ? AND problem_id = ?
 `
 
 type GetTickByCompetitorAndProblemParams struct {
@@ -1118,7 +1118,7 @@ func (q *Queries) GetTickByCompetitorAndProblem(ctx context.Context, arg GetTick
 }
 
 const getTicksByCompetition = `-- name: GetTicksByCompetition :many
-SELECT id, organizer_id, competition_id, contender_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
+SELECT id, organizer_id, competition_id, competitor_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
 FROM tick
 WHERE competition_id = ?
 `
@@ -1161,9 +1161,9 @@ func (q *Queries) GetTicksByCompetition(ctx context.Context, competitionID strin
 }
 
 const getTicksByCompetitor = `-- name: GetTicksByCompetitor :many
-SELECT id, organizer_id, competition_id, contender_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
+SELECT id, organizer_id, competition_id, competitor_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
 FROM tick
-WHERE contender_id = ?
+WHERE competitor_id = ?
 `
 
 func (q *Queries) GetTicksByCompetitor(ctx context.Context, competitorID int32) ([]Tick, error) {
@@ -1204,7 +1204,7 @@ func (q *Queries) GetTicksByCompetitor(ctx context.Context, competitorID int32) 
 }
 
 const getTicksByProblem = `-- name: GetTicksByProblem :many
-SELECT id, organizer_id, competition_id, contender_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
+SELECT id, organizer_id, competition_id, competitor_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
 FROM tick
 WHERE problem_id = ?
 `
@@ -1454,7 +1454,7 @@ func (q *Queries) UpsertCompetition(ctx context.Context, arg UpsertCompetitionPa
 
 const upsertCompetitor = `-- name: UpsertCompetitor :execlastid
 INSERT INTO
-	contender (id, organizer_id, competition_id, registration_code, name, class_id, entered, disqualified, withdrawn_from_finals, scrubbed_at, scrub_before)
+	competitor (id, organizer_id, competition_id, registration_code, name, class_id, entered, disqualified, withdrawn_from_finals, scrubbed_at, scrub_before)
 VALUES
 	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
@@ -1610,13 +1610,13 @@ func (q *Queries) UpsertRaffle(ctx context.Context, arg UpsertRaffleParams) (int
 
 const upsertRaffleWinner = `-- name: UpsertRaffleWinner :execlastid
 INSERT INTO
-    raffle_winner (id, organizer_id, raffle_id, contender_id, timestamp)
+    raffle_winner (id, organizer_id, raffle_id, competitor_id, timestamp)
 VALUES
     (?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
     organizer_id = VALUES(organizer_id),
     raffle_id = VALUES(raffle_id),
-    contender_id = VALUES(contender_id),
+    competitor_id = VALUES(competitor_id),
     timestamp = VALUES(timestamp)
 `
 
@@ -1644,7 +1644,7 @@ func (q *Queries) UpsertRaffleWinner(ctx context.Context, arg UpsertRaffleWinner
 
 const upsertResult = `-- name: UpsertResult :exec
 INSERT INTO
-    result (contender_id, timestamp, score, placement, finalist, rank_order)
+    result (competitor_id, timestamp, score, placement, finalist, rank_order)
 VALUES
     (?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
@@ -1678,13 +1678,13 @@ func (q *Queries) UpsertResult(ctx context.Context, arg UpsertResultParams) erro
 
 const upsertTick = `-- name: UpsertTick :execresult
 INSERT INTO
-    tick (id, organizer_id, competition_id, contender_id, problem_id, timestamp, revision, top, attempts_top, zone_1, attempts_zone_1, zone_2, attempts_zone_2)
+    tick (id, organizer_id, competition_id, competitor_id, problem_id, timestamp, revision, top, attempts_top, zone_1, attempts_zone_1, zone_2, attempts_zone_2)
 VALUES
     (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
     organizer_id = IF(VALUES(revision) > revision, VALUES(organizer_id), organizer_id),
     competition_id = IF(VALUES(revision) > revision, VALUES(competition_id), competition_id),
-    contender_id = IF(VALUES(revision) > revision, VALUES(contender_id), contender_id),
+    competitor_id = IF(VALUES(revision) > revision, VALUES(competitor_id), competitor_id),
     problem_id = IF(VALUES(revision) > revision, VALUES(problem_id), problem_id),
     timestamp = IF(VALUES(revision) > revision, VALUES(timestamp), timestamp),
     top = IF(VALUES(revision) > revision, VALUES(top), top),
