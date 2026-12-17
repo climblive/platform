@@ -44,6 +44,18 @@ section:nth-child(odd of section:not([hidden])) {
     font-weight: var(--wa-font-weight-light);
   }
 
+  .cta {
+    --min-column-size: 18rem;
+
+    wa-button {
+      width: 100%;
+    }
+
+    wa-button::part(label) {
+      white-space: normal;
+    }
+  }
+
   @media (max-width: 768px) {
     padding-block: var(--wa-space-3xl);
 
@@ -91,14 +103,12 @@ section:nth-child(odd of section:not([hidden])) {
 
 .product-preview {
   container-type: inline-size;
-  max-width: 1120px;
-  margin: var(--wa-space-3xl) auto 0;
-  padding-inline: var(--wa-space-l);
+  margin: var(--wa-space-3xl) 0 0;
 
   .device-stage {
     position: relative;
     padding-block: 2% 6%;
-    padding-inline: 1% 13%;
+    padding-inline: 0 12%;
   }
 
   .device {
@@ -141,7 +151,7 @@ section:nth-child(odd of section:not([hidden])) {
   .iphone {
     position: absolute;
     width: 26%;
-    right: 1%;
+    right: 0;
     bottom: 0;
     padding: 0.7%;
     border-radius: clamp(15px, 3.9cqw, 44px);
@@ -175,10 +185,6 @@ section:nth-child(odd of section:not([hidden])) {
     }
   }
 
-  @media (min-width: 769px) {
-    max-width: 560px;
-  }
-
   @media (max-width: 600px) {
     .device-stage {
       padding: 0 0 32%;
@@ -186,7 +192,6 @@ section:nth-child(odd of section:not([hidden])) {
 
     .iphone {
       width: 38%;
-      right: 2%;
       padding: 1%;
     }
   }
