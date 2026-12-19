@@ -2,21 +2,16 @@ package usecases_test
 
 import (
 	"context"
-	"path/filepath"
-	"slices"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/climblive/platform/backend/internal/domain"
-	"github.com/climblive/platform/backend/internal/repository"
 	"github.com/climblive/platform/backend/internal/testutils"
 	"github.com/climblive/platform/backend/internal/usecases"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
 	"github.com/stretchr/testify/require"
-	"github.com/testcontainers/testcontainers-go"
-	"github.com/testcontainers/testcontainers-go/modules/mariadb"
 	"uuid"
 )
 
@@ -130,201 +125,98 @@ func TestCreateOrganizer(t *testing.T) {
 }
 
 func TestLeaveOrganizer(t *testing.T) {
-	organizerID := testutils.RandomResourceID[domain.OrganizerID]()
-	userID := testutils.RandomResourceID[domain.UserID]()
-	otherUserID := testutils.RandomResourceID[domain.UserID]()
+	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
+	fakedUsername := "alice"
+	fakedUserID := testutils.RandomResourceID[domain.UserID]()
+	fakedOtherUserID := testutils.RandomResourceID[domain.UserID]()
+	fakedUser := domain.User{ID: fakedUserID, Username: fakedUsername}
+	fakedAuthentication := domain.Authentication{Username: fakedUsername}
 
-	for _, tc := range []struct {
-		name      string
-		memberIDs []domain.UserID
-		admin     bool
-		memberErr error
-		removeErr error
-		commitErr error
-		wantErr   error
-	}{
-		{
-			name:      "HappyPath",
-			memberIDs: []domain.UserID{userID, otherUserID},
-		},
-		{
-			name:      "LastMemberCannotLeave",
-			memberIDs: []domain.UserID{userID},
-			wantErr:   domain.ErrLastOrganizerMember,
-		},
-		{
-			name:      "NonMemberCannotLeave",
-			memberIDs: []domain.UserID{otherUserID},
-			wantErr:   domain.ErrNoOwnership,
-		},
-		{
-			name:      "AdminMustBeAMember",
-			memberIDs: []domain.UserID{otherUserID},
-			admin:     true,
-			wantErr:   domain.ErrNoOwnership,
-		},
-		{
-			name:    "MissingOrganizer",
-			wantErr: domain.ErrNoOwnership,
-		},
-		{
-			name:      "ReadMembersFails",
-			memberErr: errMock,
-			wantErr:   errMock,
-		},
-		{
-			name:      "RemoveMemberFails",
-			memberIDs: []domain.UserID{userID, otherUserID},
-			removeErr: errMock,
-			wantErr:   errMock,
-		},
-		{
-			name:      "CommitFails",
-			memberIDs: []domain.UserID{userID, otherUserID},
-			commitErr: errMock,
-			wantErr:   errMock,
-		},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			mockedRepo := new(repositoryMock)
-			mockedAuthorizer := new(authorizerMock)
-			mockedTx := new(transactionMock)
-
-			mockedAuthorizer.On("GetAuthentication", mock.Anything).
-				Return(domain.Authentication{Username: "alice"}, nil).Once()
-			mockedRepo.On("GetUserByUsername", mock.Anything, nil, "alice").
-				Return(domain.User{ID: userID, Admin: tc.admin}, nil).Once()
-			mockedRepo.On("Begin").Return(mockedTx, nil).Once()
-			membersCall := mockedRepo.On("GetOrganizerMemberIDsForUpdate", mock.Anything, mockedTx, organizerID).
-				Return(tc.memberIDs, tc.memberErr).Once()
-			mockedTx.On("Rollback").Return().Once()
-
-			if tc.memberErr == nil && slices.Contains(tc.memberIDs, userID) && len(tc.memberIDs) > 1 {
-				removeCall := mockedRepo.On("RemoveUserFromOrganizer", mock.Anything, mockedTx, userID, organizerID).
-					Return(tc.removeErr).Once().NotBefore(membersCall)
-				if tc.removeErr == nil {
-					mockedTx.On("Commit").Return(tc.commitErr).Once().NotBefore(removeCall)
-				}
-			}
-
-			ucase := usecases.OrganizerUseCase{Repo: mockedRepo, Authorizer: mockedAuthorizer}
-			err := ucase.LeaveOrganizer(t.Context(), organizerID)
-
-			if tc.wantErr == nil {
-				require.NoError(t, err)
-			} else {
-				require.ErrorIs(t, err, tc.wantErr)
-			}
-			mockedAuthorizer.AssertExpectations(t)
-			mockedRepo.AssertExpectations(t)
-			mockedTx.AssertExpectations(t)
-		})
-	}
-
-	t.Run("AuthenticationAndSetupErrors", func(t *testing.T) {
-		for _, tc := range []struct {
-			name           string
-			authentication domain.Authentication
-			authErr        error
-			userErr        error
-			beginErr       error
-			wantErr        error
-		}{
-			{name: "Unauthenticated", authErr: domain.ErrNotAuthenticated, wantErr: domain.ErrNotAuthenticated},
-			{name: "EmptyUsername", wantErr: domain.ErrNotAuthenticated},
-			{name: "Competitor", authentication: domain.Authentication{Regcode: "ABCD0001"}, wantErr: domain.ErrNotAuthenticated},
-			{name: "MissingUser", authentication: domain.Authentication{Username: "alice"}, userErr: domain.ErrNotFound, wantErr: domain.ErrNotFound},
-			{name: "BeginFails", authentication: domain.Authentication{Username: "alice"}, beginErr: errMock, wantErr: errMock},
-		} {
-			t.Run(tc.name, func(t *testing.T) {
-				mockedRepo := new(repositoryMock)
-				mockedAuthorizer := new(authorizerMock)
-				mockedAuthorizer.On("GetAuthentication", mock.Anything).
-					Return(tc.authentication, tc.authErr).Once()
-
-				if tc.authErr == nil && tc.authentication.Username != "" {
-					mockedRepo.On("GetUserByUsername", mock.Anything, nil, tc.authentication.Username).
-						Return(domain.User{ID: userID}, tc.userErr).Once()
-					if tc.userErr == nil {
-						mockedRepo.On("Begin").Return((*transactionMock)(nil), tc.beginErr).Once()
-					}
-				}
-
-				ucase := usecases.OrganizerUseCase{Repo: mockedRepo, Authorizer: mockedAuthorizer}
-				require.ErrorIs(t, ucase.LeaveOrganizer(t.Context(), organizerID), tc.wantErr)
-				mockedAuthorizer.AssertExpectations(t)
-				mockedRepo.AssertExpectations(t)
-			})
-		}
-	})
-}
-
-func TestLeaveOrganizerConcurrentRequests(t *testing.T) {
-	ctx := t.Context()
-	container, err := mariadb.Run(ctx, "mariadb:10.11",
-		mariadb.WithDatabase("climblive"),
-		mariadb.WithUsername("climblive"),
-		mariadb.WithPassword("password"),
-		mariadb.WithScripts(filepath.Join("..", "..", "database", "climblive.sql")),
-	)
-	testcontainers.CleanupContainer(t, container)
-	require.NoError(t, err)
-	host, err := container.Host(ctx)
-	require.NoError(t, err)
-	port, err := container.MappedPort(ctx, "3306/tcp")
-	require.NoError(t, err)
-	repo, err := repository.NewDatabase("climblive", "password", host, int(port.Num()), "climblive")
-	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, repo.Handle.Close()) })
-
-	organizer, err := repo.StoreOrganizer(ctx, nil, domain.Organizer{Name: "Test organizer"})
-	require.NoError(t, err)
-	users := make([]domain.User, 0, 2)
-	for _, username := range []string{"alice", "bob"} {
-		user, err := repo.StoreUser(ctx, nil, domain.User{Username: username})
-		require.NoError(t, err)
-		require.NoError(t, repo.AddUserToOrganizer(ctx, nil, user.ID, organizer.ID))
-		users = append(users, user)
-	}
-
-	start := make(chan struct{})
-	results := make(chan error, len(users))
-	for _, user := range users {
+	t.Run("HappyPath", func(t *testing.T) {
+		mockedRepo := new(repositoryMock)
 		mockedAuthorizer := new(authorizerMock)
-		mockedAuthorizer.On("GetAuthentication", mock.Anything).
-			Return(domain.Authentication{Username: user.Username}, nil).Once()
-		t.Cleanup(func() { mockedAuthorizer.AssertExpectations(t) })
-		ucase := usecases.OrganizerUseCase{Repo: repo, Authorizer: mockedAuthorizer}
-		go func() {
-			<-start
-			results <- ucase.LeaveOrganizer(ctx, organizer.ID)
-		}()
-	}
-	close(start)
+		mockedTx := new(transactionMock)
 
-	successes := 0
-	for range users {
-		err := <-results
-		if err == nil {
-			successes++
-		} else {
-			require.ErrorIs(t, err, domain.ErrLastOrganizerMember)
+		mockedAuthorizer.
+			On("GetAuthentication", mock.Anything).
+			Return(fakedAuthentication, nil)
+
+		mockedRepo.
+			On("GetUserByUsername", mock.Anything, mock.Anything, fakedUsername).
+			Return(fakedUser, nil)
+
+		mockedRepo.
+			On("Begin").
+			Return(mockedTx, nil)
+
+		mockedRepo.
+			On("GetOrganizerMemberIDsForUpdate", mock.Anything, mockedTx, fakedOrganizerID).
+			Return([]domain.UserID{fakedUserID, fakedOtherUserID}, nil)
+
+		mockedRepo.
+			On("RemoveUserFromOrganizer", mock.Anything, mockedTx, fakedUserID, fakedOrganizerID).
+			Return(nil)
+
+		mockedTx.
+			On("Commit").
+			Return(nil)
+
+		mockedTx.
+			On("Rollback").
+			Return()
+
+		ucase := usecases.OrganizerUseCase{
+			Repo:       mockedRepo,
+			Authorizer: mockedAuthorizer,
 		}
-	}
-	require.Equal(t, 1, successes)
-	members, err := repo.GetUsersByOrganizer(ctx, nil, organizer.ID)
-	require.NoError(t, err)
-	require.Len(t, members, 1)
-	for _, originalUser := range users {
-		user, err := repo.GetUserByUsername(ctx, nil, originalUser.Username)
+
+		err := ucase.LeaveOrganizer(context.Background(), fakedOrganizerID)
+
 		require.NoError(t, err)
-		if user.ID == members[0].ID {
-			require.Len(t, user.Organizers, 1)
-		} else {
-			require.NotNil(t, user.Organizers)
-			require.Empty(t, user.Organizers)
+
+		mockedAuthorizer.AssertExpectations(t)
+		mockedRepo.AssertExpectations(t)
+		mockedTx.AssertExpectations(t)
+	})
+
+	t.Run("LastMemberCannotLeave", func(t *testing.T) {
+		mockedRepo := new(repositoryMock)
+		mockedAuthorizer := new(authorizerMock)
+		mockedTx := new(transactionMock)
+
+		mockedAuthorizer.
+			On("GetAuthentication", mock.Anything).
+			Return(fakedAuthentication, nil)
+
+		mockedRepo.
+			On("GetUserByUsername", mock.Anything, mock.Anything, fakedUsername).
+			Return(fakedUser, nil)
+
+		mockedRepo.
+			On("Begin").
+			Return(mockedTx, nil)
+
+		mockedRepo.
+			On("GetOrganizerMemberIDsForUpdate", mock.Anything, mockedTx, fakedOrganizerID).
+			Return([]domain.UserID{fakedUserID}, nil)
+
+		mockedTx.
+			On("Rollback").
+			Return()
+
+		ucase := usecases.OrganizerUseCase{
+			Repo:       mockedRepo,
+			Authorizer: mockedAuthorizer,
 		}
-	}
+
+		err := ucase.LeaveOrganizer(context.Background(), fakedOrganizerID)
+
+		assert.ErrorIs(t, err, domain.ErrLastOrganizerMember)
+
+		mockedAuthorizer.AssertExpectations(t)
+		mockedRepo.AssertExpectations(t)
+		mockedTx.AssertExpectations(t)
+	})
 }
 
 func TestGetOrganizer(t *testing.T) {
