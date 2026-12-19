@@ -192,6 +192,7 @@
         <wa-button
           variant="danger"
           appearance="outlined"
+          size="s"
           disabled={users.length === 1}
           onclick={leaveOrganizer}
         >
