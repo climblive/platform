@@ -87,10 +87,14 @@ export const competitors = names.map((name, index) => ({
   disqualified: false,
 }));
 
+const topsPerProblem = [
+  24, 24, 13, 2, 24, 17, 7, 24, 22, 11, 0, 24, 16, 5, 24, 20, 10, 0, 24, 14, 4,
+  24, 19, 8,
+];
+
 export const ticks = competitors.flatMap((competitor, competitorIndex) =>
   problems.flatMap((problem, problemIndex) => {
-    const difficulty = (problemIndex * 7) % problems.length;
-    if (difficulty >= 22 - Math.floor(competitorIndex * 0.65)) {
+    if (competitorIndex >= topsPerProblem[problemIndex]) {
       return [];
     }
 

@@ -16,6 +16,8 @@ make test
 
 The landing page uses real app screenshots with fictional, deterministic data
 (24 competitors and 24 colored problems). No backend or sign-in is needed.
+The number of tops per problem is specified in `scripts/www-sample-data.mjs`
+to make the chart varied and reproducible. Scores are calculated from those ascents.
 
 From `web`, start the two apps in separate terminals:
 

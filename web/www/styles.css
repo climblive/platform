@@ -46,14 +46,6 @@ section:nth-child(odd of section:not([hidden])) {
 
   .cta {
     --min-column-size: 18rem;
-
-    wa-button {
-      width: 100%;
-    }
-
-    wa-button::part(label) {
-      white-space: normal;
-    }
   }
 
   @media (max-width: 768px) {
@@ -102,24 +94,21 @@ section:nth-child(odd of section:not([hidden])) {
 }
 
 .product-preview {
+  --device-edge-color: #62646b;
+  --device-frame-color: #17181c;
+  --device-screen-color: white;
+
   container-type: inline-size;
+  display: grid;
+  align-items: end;
   margin: var(--wa-space-3xl) 0 0;
 
-  .device-stage {
-    position: relative;
-    padding-block: 2% 6%;
-    padding-inline: 0 12%;
-  }
-
   .device {
-    position: relative;
+    grid-area: 1 / 1;
     box-sizing: border-box;
-    border: 2px solid #62646b;
-    background: #17181c;
-    box-shadow:
-      inset 0 0 0 2px #303137,
-      0 24px 48px -16px #0005,
-      0 4px 12px #0003;
+    border: 2px solid var(--device-edge-color);
+    background: var(--device-frame-color);
+    box-shadow: var(--wa-shadow-l);
 
     img {
       display: block;
@@ -129,65 +118,45 @@ section:nth-child(odd of section:not([hidden])) {
   }
 
   .ipad {
+    width: 88%;
+    margin-block-end: 6%;
     border-radius: clamp(14px, 3cqw, 36px);
     padding: 2.2%;
 
     img {
       border-radius: clamp(5px, 1cqw, 12px);
     }
-
-    &::before {
-      content: "";
-      position: absolute;
-      top: 50%;
-      left: 0.9%;
-      width: 0.6%;
-      aspect-ratio: 1;
-      border-radius: 50%;
-      background: #303b50;
-    }
   }
 
   .iphone {
-    position: absolute;
+    position: relative;
+    justify-self: end;
     width: 26%;
-    right: 0;
-    bottom: 0;
     padding: 0.7%;
     border-radius: clamp(15px, 3.9cqw, 44px);
 
     img {
       padding-block: 9% 4%;
-      background: white;
+      background: var(--device-screen-color);
       border-radius: clamp(11px, 3cqw, 34px);
     }
 
-    &::before,
-    &::after {
+    &::before {
       content: "";
       position: absolute;
-      background: #17181c;
+      background: var(--device-frame-color);
       border-radius: 100px;
-    }
-
-    &::before {
       top: 2.5%;
       left: 34%;
       width: 32%;
       height: 2.5%;
     }
-
-    &::after {
-      bottom: 2%;
-      left: 33%;
-      width: 34%;
-      height: 0.6%;
-    }
   }
 
   @media (max-width: 600px) {
-    .device-stage {
-      padding: 0 0 32%;
+    .ipad {
+      width: 100%;
+      margin-block-end: 32%;
     }
 
     .iphone {

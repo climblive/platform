@@ -73,6 +73,8 @@
 4. Make sure to format front-end code using `pnpm format`.
 5. Always commit and push completed work unless the prompt explicitly instructs otherwise or prohibits it.
 
+When changes are expected to affect the appearance of the scorecard or admin results page (including shared components, themes, or screenshot sample data), always regenerate the website screenshots with `pnpm --filter e2e screenshots:www` from `web` and commit any updated images. Follow `web/e2e/README.md` for setup. Review the landing page at desktop and mobile widths after screenshot or device-preview layout changes.
+
 For questions about specific subsystems, examine existing tests and implementation files in the relevant package.
 
 ## Pull Requests
