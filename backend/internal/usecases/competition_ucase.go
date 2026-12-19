@@ -301,6 +301,11 @@ func (uc *CompetitionUseCase) CreateCompetition(ctx context.Context, organizerID
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
+	createdBy, err := uc.getCreatorUserID(ctx)
+	if err != nil {
+		return domain.Competition{}, errors.Wrap(err, 0)
+	}
+
 	competition := domain.Competition{
 		ID: uc.UUIDGenerator.Generate(),
 		Ownership: domain.OwnershipData{
@@ -326,6 +331,7 @@ func (uc *CompetitionUseCase) CreateCompetition(ctx context.Context, organizerID
 		GracePeriod:           tmpl.GracePeriod,
 		NameRetentionTime:     tmpl.NameRetentionTime,
 		Created:               time.Now(),
+		CreatedBy:             createdBy,
 		DuplicatedFrom:        domain.CompetitionID{},
 	}
 
@@ -360,11 +366,17 @@ func (uc *CompetitionUseCase) DuplicateCompetition(ctx context.Context, competit
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
+	createdBy, err := uc.getCreatorUserID(ctx)
+	if err != nil {
+		return domain.Competition{}, errors.Wrap(err, 0)
+	}
+
 	duplicatedCompetition := competition
 	duplicatedCompetition.ID = uc.UUIDGenerator.Generate()
 	const suffix = " (Copy)"
 	duplicatedCompetition.Name = utils.TruncateString(competition.Name, 64-len(suffix)) + suffix
 	duplicatedCompetition.Created = time.Now()
+	duplicatedCompetition.CreatedBy = createdBy
 	duplicatedCompetition.DuplicatedFrom = competitionID
 	duplicatedCompetition.NameRetentionTime = request.NameRetentionTime
 
@@ -434,6 +446,24 @@ func (uc *CompetitionUseCase) DuplicateCompetition(ctx context.Context, competit
 	}
 
 	return createdCompetition, nil
+}
+
+func (uc *CompetitionUseCase) getCreatorUserID(ctx context.Context) (domain.UserID, error) {
+	authentication, err := uc.Authorizer.GetAuthentication(ctx)
+	if err != nil {
+		return 0, errors.Wrap(err, 0)
+	}
+
+	if authentication.Username == "" {
+		return 0, errors.Wrap(domain.ErrNotAuthenticated, 0)
+	}
+
+	user, err := uc.Repo.GetUserByUsername(ctx, nil, authentication.Username)
+	if err != nil {
+		return 0, errors.Wrap(err, 0)
+	}
+
+	return user.ID, nil
 }
 
 func (uc *CompetitionUseCase) checkCreationQuota(ctx context.Context, organizerID domain.OrganizerID, role domain.AuthRole) error {

@@ -46,6 +46,21 @@ CREATE INDEX `index3` ON `series` (`id` ASC, `organizer_id` ASC);
 
 
 -- -----------------------------------------------------
+-- Table `user`
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS `user` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `username` VARCHAR(64) NOT NULL,
+  `admin` TINYINT(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`))
+ENGINE = InnoDB
+DEFAULT CHARACTER SET = utf8mb4
+COLLATE = utf8mb4_unicode_ci;
+
+CREATE UNIQUE INDEX `username_UNIQUE` ON `user` (`username` ASC);
+
+
+-- -----------------------------------------------------
 -- Table `competition`
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `competition` (
@@ -67,6 +82,7 @@ CREATE TABLE IF NOT EXISTS `competition` (
   `grace_period` INT NOT NULL DEFAULT 300,
   `name_retention_time` INT NOT NULL DEFAULT 20160,
   `created` TIMESTAMP NOT NULL DEFAULT '1970-01-01 00:00:01',
+  `created_by` INT NULL DEFAULT NULL,
   `duplicated_from` VARCHAR(36) NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
   CONSTRAINT `fk_competition_2`
@@ -78,6 +94,11 @@ CREATE TABLE IF NOT EXISTS `competition` (
     FOREIGN KEY (`series_id` , `organizer_id`)
     REFERENCES `series` (`id` , `organizer_id`)
     ON DELETE RESTRICT
+    ON UPDATE RESTRICT,
+  CONSTRAINT `fk_competition_created_by`
+    FOREIGN KEY (`created_by`)
+    REFERENCES `user` (`id`)
+    ON DELETE RESTRICT
     ON UPDATE RESTRICT)
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb4
@@ -88,6 +109,8 @@ CREATE INDEX `fk_competition_2_idx` ON `competition` (`organizer_id` ASC);
 CREATE INDEX `fk_competition_3` ON `competition` (`series_id` ASC, `organizer_id` ASC);
 
 CREATE INDEX `index5` ON `competition` (`id` ASC, `organizer_id` ASC);
+
+CREATE INDEX `fk_competition_created_by_idx` ON `competition` (`created_by` ASC);
 
 
 -- -----------------------------------------------------
@@ -229,21 +252,6 @@ CREATE INDEX `fk_tick_1_idx` ON `tick` (`problem_id` ASC, `organizer_id` ASC, `c
 CREATE INDEX `fk_tick_2_idx` ON `tick` (`competitor_id` ASC, `organizer_id` ASC, `competition_id` ASC);
 
 CREATE UNIQUE INDEX `index4` ON `tick` (`competitor_id` ASC, `problem_id` ASC);
-
-
--- -----------------------------------------------------
--- Table `user`
--- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `user` (
-  `id` INT NOT NULL AUTO_INCREMENT,
-  `username` VARCHAR(64) NOT NULL,
-  `admin` TINYINT(1) NOT NULL DEFAULT 0,
-  PRIMARY KEY (`id`))
-ENGINE = InnoDB
-DEFAULT CHARACTER SET = utf8mb4
-COLLATE = utf8mb4_unicode_ci;
-
-CREATE UNIQUE INDEX `username_UNIQUE` ON `user` (`username` ASC);
 
 
 -- -----------------------------------------------------
