@@ -3,7 +3,7 @@
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
-  import { leaveOrganizerMutation } from "@climblive/lib/queries";
+  import { getSelfQuery, leaveOrganizerMutation } from "@climblive/lib/queries";
   import { toastError } from "@climblive/lib/utils";
   import { isAxiosError } from "axios";
   import type { Snippet } from "svelte";
@@ -18,13 +18,22 @@
   const { organizerId, organizerName, children }: Props = $props();
 
   let open = $state(false);
+  const selfQuery = $derived(getSelfQuery());
   const leaveOrganizer = $derived(leaveOrganizerMutation(organizerId));
 
   const confirmLeave = async () => {
     try {
       await leaveOrganizer.mutateAsync(undefined);
+      const nextOrganizer = selfQuery.data?.organizers.find(
+        ({ id }) => id !== organizerId,
+      );
       open = false;
-      navigate("/admin");
+      navigate(
+        nextOrganizer
+          ? `/admin/organizers/${nextOrganizer.id}/competitions`
+          : "/admin",
+        { replace: true },
+      );
     } catch (error) {
       const message =
         isAxiosError(error) && error.response?.status === 409
