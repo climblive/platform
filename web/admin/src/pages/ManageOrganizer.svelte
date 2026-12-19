@@ -25,6 +25,7 @@
   import { navigate } from "svelte-routing";
   import DeleteInvite from "./DeleteInvite.svelte";
   import EditOrganizer from "./EditOrganizer.svelte";
+  import LeaveOrganizer from "./LeaveOrganizer.svelte";
 
   interface Props {
     organizerId: number;
@@ -177,6 +178,26 @@
           {@render createButton()}
         {/snippet}
       </EmptyState>
+    {/if}
+
+    {#if users.some(({ id }) => id === self?.id)}
+      <h2>Leave organizer</h2>
+      {#if users.length === 1}
+        <p>You cannot leave as the last member. Invite a co-organizer first.</p>
+      {/if}
+      <LeaveOrganizer {organizerId} organizerName={organizer.name}>
+        {#snippet children({ leaveOrganizer })}
+          <wa-button
+            variant="danger"
+            appearance="outlined"
+            disabled={users.length === 1}
+            onclick={leaveOrganizer}
+          >
+            <wa-icon slot="start" name="right-from-bracket"></wa-icon>
+            Leave organizer
+          </wa-button>
+        {/snippet}
+      </LeaveOrganizer>
     {/if}
   {/if}
 </section>

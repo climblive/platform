@@ -2,6 +2,7 @@ package usecases
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -20,6 +21,8 @@ type organizerUseCaseRepository interface {
 	StoreOrganizerInvite(ctx context.Context, tx domain.Transaction, invite domain.OrganizerInvite) error
 	DeleteOrganizerInvite(ctx context.Context, tx domain.Transaction, inviteID domain.OrganizerInviteID) error
 	AddUserToOrganizer(ctx context.Context, tx domain.Transaction, userID domain.UserID, organizerID domain.OrganizerID) error
+	GetOrganizerMemberIDsForUpdate(ctx context.Context, tx domain.Transaction, organizerID domain.OrganizerID) ([]domain.UserID, error)
+	RemoveUserFromOrganizer(ctx context.Context, tx domain.Transaction, userID domain.UserID, organizerID domain.OrganizerID) error
 	GetUserByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.User, error)
 }
 
@@ -115,6 +118,47 @@ func (uc *OrganizerUseCase) PatchOrganizer(ctx context.Context, organizerID doma
 	}
 
 	return organizer, nil
+}
+
+func (uc *OrganizerUseCase) LeaveOrganizer(ctx context.Context, organizerID domain.OrganizerID) error {
+	authentication, err := uc.Authorizer.GetAuthentication(ctx)
+	if err != nil {
+		return errors.Wrap(err, 0)
+	}
+	if authentication.Username == "" {
+		return errors.Wrap(domain.ErrNotAuthenticated, 0)
+	}
+
+	user, err := uc.Repo.GetUserByUsername(ctx, nil, authentication.Username)
+	if err != nil {
+		return errors.Wrap(err, 0)
+	}
+
+	tx, err := uc.Repo.Begin()
+	if err != nil {
+		return errors.Wrap(err, 0)
+	}
+	defer tx.Rollback()
+
+	memberIDs, err := uc.Repo.GetOrganizerMemberIDsForUpdate(ctx, tx, organizerID)
+	if err != nil {
+		return errors.Wrap(err, 0)
+	}
+	if !slices.Contains(memberIDs, user.ID) {
+		return errors.Wrap(domain.ErrNoOwnership, 0)
+	}
+	if len(memberIDs) == 1 {
+		return errors.Wrap(domain.ErrLastOrganizerMember, 0)
+	}
+
+	if err := uc.Repo.RemoveUserFromOrganizer(ctx, tx, user.ID, organizerID); err != nil {
+		return errors.Wrap(err, 0)
+	}
+	if err := tx.Commit(); err != nil {
+		return errors.Wrap(err, 0)
+	}
+
+	return nil
 }
 
 func (uc *OrganizerUseCase) GetOrganizerInvitesByOrganizer(ctx context.Context, organizerID domain.OrganizerID) ([]domain.OrganizerInvite, error) {

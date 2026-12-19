@@ -259,6 +259,16 @@ func (m *repositoryMock) AddUserToOrganizer(ctx context.Context, tx domain.Trans
 	return args.Error(0)
 }
 
+func (m *repositoryMock) GetOrganizerMemberIDsForUpdate(ctx context.Context, tx domain.Transaction, organizerID domain.OrganizerID) ([]domain.UserID, error) {
+	args := m.Called(ctx, tx, organizerID)
+	return args.Get(0).([]domain.UserID), args.Error(1)
+}
+
+func (m *repositoryMock) RemoveUserFromOrganizer(ctx context.Context, tx domain.Transaction, userID domain.UserID, organizerID domain.OrganizerID) error {
+	args := m.Called(ctx, tx, userID, organizerID)
+	return args.Error(0)
+}
+
 func (m *repositoryMock) DeleteOrganizerInvite(ctx context.Context, tx domain.Transaction, inviteID domain.OrganizerInviteID) error {
 	args := m.Called(ctx, tx, inviteID)
 	return args.Error(0)

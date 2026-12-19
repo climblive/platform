@@ -810,6 +810,66 @@ func (q *Queries) GetOrganizerInvitesByOrganizer(ctx context.Context, organizerI
 	return items, nil
 }
 
+const getOrganizerMemberIDsForUpdate = `-- name: GetOrganizerMemberIDsForUpdate :many
+SELECT user_id
+FROM user_organizer
+WHERE organizer_id = ?
+FOR UPDATE
+`
+
+func (q *Queries) GetOrganizerMemberIDsForUpdate(ctx context.Context, organizerID int32) ([]int32, error) {
+	rows, err := q.db.QueryContext(ctx, getOrganizerMemberIDsForUpdate, organizerID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []int32
+	for rows.Next() {
+		var user_id int32
+		if err := rows.Scan(&user_id); err != nil {
+			return nil, err
+		}
+		items = append(items, user_id)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getOrganizersByUser = `-- name: GetOrganizersByUser :many
+SELECT organizer.id, organizer.name
+FROM organizer
+JOIN user_organizer uo ON uo.organizer_id = organizer.id
+WHERE uo.user_id = ?
+`
+
+func (q *Queries) GetOrganizersByUser(ctx context.Context, userID int32) ([]Organizer, error) {
+	rows, err := q.db.QueryContext(ctx, getOrganizersByUser, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Organizer
+	for rows.Next() {
+		var i Organizer
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getProblem = `-- name: GetProblem :one
 SELECT id, organizer_id, competition_id, label, hold_color_primary, hold_color_secondary, zone_1_enabled, zone_2_enabled, description, points_zone_1, points_zone_2, points_top, flash_bonus
 FROM problem
@@ -1246,46 +1306,17 @@ func (q *Queries) GetTicksByProblem(ctx context.Context, problemID int32) ([]Tic
 	return items, nil
 }
 
-const getUserByUsername = `-- name: GetUserByUsername :many
-SELECT user.id, user.username, user.admin, organizer.id, organizer.name
+const getUserByUsername = `-- name: GetUserByUsername :one
+SELECT id, username, admin
 FROM user
-LEFT JOIN user_organizer uo ON uo.user_id = user.id
-LEFT JOIN organizer ON organizer.id = uo.organizer_id
 WHERE username = ?
 `
 
-type GetUserByUsernameRow struct {
-	User      User
-	Organizer Organizer
-}
-
-func (q *Queries) GetUserByUsername(ctx context.Context, username string) ([]GetUserByUsernameRow, error) {
-	rows, err := q.db.QueryContext(ctx, getUserByUsername, username)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []GetUserByUsernameRow
-	for rows.Next() {
-		var i GetUserByUsernameRow
-		if err := rows.Scan(
-			&i.User.ID,
-			&i.User.Username,
-			&i.User.Admin,
-			&i.Organizer.ID,
-			&i.Organizer.Name,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+func (q *Queries) GetUserByUsername(ctx context.Context, username string) (User, error) {
+	row := q.db.QueryRowContext(ctx, getUserByUsername, username)
+	var i User
+	err := row.Scan(&i.ID, &i.Username, &i.Admin)
+	return i, err
 }
 
 const getUsersByOrganizer = `-- name: GetUsersByOrganizer :many
@@ -1333,6 +1364,21 @@ type InsertOrganizerInviteParams struct {
 
 func (q *Queries) InsertOrganizerInvite(ctx context.Context, arg InsertOrganizerInviteParams) error {
 	_, err := q.db.ExecContext(ctx, insertOrganizerInvite, arg.ID, arg.OrganizerID, arg.ExpiresAt)
+	return err
+}
+
+const removeUserFromOrganizer = `-- name: RemoveUserFromOrganizer :exec
+DELETE FROM user_organizer
+WHERE user_id = ? AND organizer_id = ?
+`
+
+type RemoveUserFromOrganizerParams struct {
+	UserID      int32
+	OrganizerID int32
+}
+
+func (q *Queries) RemoveUserFromOrganizer(ctx context.Context, arg RemoveUserFromOrganizerParams) error {
+	_, err := q.db.ExecContext(ctx, removeUserFromOrganizer, arg.UserID, arg.OrganizerID)
 	return err
 }
 

@@ -262,12 +262,16 @@ ON DUPLICATE KEY UPDATE
     username = VALUES(username),
     admin = VALUES(admin);
 
--- name: GetUserByUsername :many
-SELECT sqlc.embed(user), sqlc.embed(organizer)
+-- name: GetUserByUsername :one
+SELECT *
 FROM user
-LEFT JOIN user_organizer uo ON uo.user_id = user.id
-LEFT JOIN organizer ON organizer.id = uo.organizer_id
 WHERE username = ?;
+
+-- name: GetOrganizersByUser :many
+SELECT organizer.*
+FROM organizer
+JOIN user_organizer uo ON uo.organizer_id = organizer.id
+WHERE uo.user_id = ?;
 
 -- name: GetUsersByOrganizer :many
 SELECT user.*
@@ -280,6 +284,16 @@ INSERT INTO
     user_organizer (user_id, organizer_id)
 VALUES
     (?, ?);
+
+-- name: GetOrganizerMemberIDsForUpdate :many
+SELECT user_id
+FROM user_organizer
+WHERE organizer_id = ?
+FOR UPDATE;
+
+-- name: RemoveUserFromOrganizer :exec
+DELETE FROM user_organizer
+WHERE user_id = ? AND organizer_id = ?;
 
 -- name: GetOrganizer :one
 SELECT *
