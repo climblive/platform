@@ -38,6 +38,36 @@ export const getOrganizerQuery = (organizerId: number) =>
     queryFn: async () => ApiClient.getInstance().getOrganizer(organizerId),
   }));
 
+export const leaveOrganizerMutation = (organizerId: number) => {
+  const client = useQueryClient();
+
+  return createMutation(() => ({
+    mutationFn: () => ApiClient.getInstance().leaveOrganizer(organizerId),
+    onSuccess: async () => {
+      await client.cancelQueries({ queryKey: ["self"] });
+      client.setQueryData<User>(["self"], (current) => {
+        if (!current || current.admin) {
+          return current;
+        }
+
+        return {
+          ...current,
+          organizers: current.organizers.filter(({ id }) => id !== organizerId),
+        };
+      });
+      await client.invalidateQueries({ queryKey: ["self"] });
+      client.invalidateQueries({
+        queryKey: ["users", { organizerId }],
+        refetchType: "none",
+      });
+      client.invalidateQueries({
+        queryKey: ["competitions"],
+        refetchType: "none",
+      });
+    },
+  }));
+};
+
 export const patchOrganizerMutation = (organizerId: number) => {
   const client = useQueryClient();
 

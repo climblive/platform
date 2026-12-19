@@ -12,6 +12,7 @@ type organizerUseCase interface {
 	CreateOrganizer(ctx context.Context, template domain.OrganizerTemplate) (domain.Organizer, error)
 	GetOrganizer(ctx context.Context, organizerID domain.OrganizerID) (domain.Organizer, error)
 	PatchOrganizer(ctx context.Context, organizerID domain.OrganizerID, patch domain.OrganizerPatch) (domain.Organizer, error)
+	LeaveOrganizer(ctx context.Context, organizerID domain.OrganizerID) error
 	GetOrganizerInvitesByOrganizer(ctx context.Context, organizerID domain.OrganizerID) ([]domain.OrganizerInvite, error)
 	GetOrganizerInvite(ctx context.Context, inviteID domain.OrganizerInviteID) (domain.OrganizerInvite, error)
 	CreateOrganizerInvite(ctx context.Context, organizerID domain.OrganizerID) (domain.OrganizerInvite, error)
@@ -31,6 +32,7 @@ func InstallOrganizerHandler(mux *Mux, organizerUseCase organizerUseCase) {
 	mux.HandleFunc("POST", "/organizers", handler.CreateOrganizer)
 	mux.HandleFunc("GET", "/organizers/{organizerID}", handler.GetOrganizer)
 	mux.HandleFunc("PATCH", "/organizers/{organizerID}", handler.PatchOrganizer)
+	mux.HandleFunc("POST", "/organizers/{organizerID}:leave", handler.LeaveOrganizer)
 	mux.HandleFunc("GET", "/organizers/{organizerID}/invites", handler.GetOrganizerInvites)
 	mux.HandleFunc("POST", "/organizers/{organizerID}/invites", handler.CreateOrganizerInvite)
 	mux.HandleFunc("GET", "/invites/{inviteID}", handler.GetOrganizerInvite)
@@ -88,6 +90,21 @@ func (hdlr *organizerHandler) PatchOrganizer(w http.ResponseWriter, r *http.Requ
 	}
 
 	writeResponse(w, http.StatusOK, updatedOrganizer)
+}
+
+func (hdlr *organizerHandler) LeaveOrganizer(w http.ResponseWriter, r *http.Request) {
+	organizerID, err := parseResourceID[domain.OrganizerID](r.PathValue("organizerID"))
+	if err != nil {
+		w.WriteHeader(http.StatusBadRequest)
+		return
+	}
+
+	if err := hdlr.organizerUseCase.LeaveOrganizer(r.Context(), organizerID); err != nil {
+		handleError(w, err)
+		return
+	}
+
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (hdlr *organizerHandler) GetOrganizerInvites(w http.ResponseWriter, r *http.Request) {

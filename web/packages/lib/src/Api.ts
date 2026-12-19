@@ -554,6 +554,14 @@ export class ApiClient {
     return organizerSchema.parse(result.data);
   };
 
+  leaveOrganizer = async (organizerId: number) => {
+    const endpoint = `/organizers/${organizerId}:leave`;
+
+    await this.axiosInstance.post(endpoint, undefined, {
+      headers: this.credentialsProvider?.getAuthHeaders(),
+    });
+  };
+
   getOrganizerInvites = async (organizerId: number) => {
     const endpoint = `/organizers/${organizerId}/invites`;
 
