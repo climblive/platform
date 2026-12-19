@@ -44,6 +44,10 @@ section:nth-child(odd of section:not([hidden])) {
     font-weight: var(--wa-font-weight-light);
   }
 
+  .cta {
+    --min-column-size: 18rem;
+  }
+
   @media (max-width: 768px) {
     padding-block: var(--wa-space-3xl);
 
@@ -85,6 +89,79 @@ section:nth-child(odd of section:not([hidden])) {
       font-variant-numeric: tabular-nums;
       line-height: var(--wa-line-height-condensed);
       overflow-wrap: anywhere;
+    }
+  }
+}
+
+.product-preview {
+  --device-edge-color: #62646b;
+  --device-frame-color: #17181c;
+  --device-screen-color: white;
+
+  container-type: inline-size;
+  display: grid;
+  align-items: end;
+  margin: var(--wa-space-3xl) 0 0;
+
+  .device {
+    grid-area: 1 / 1;
+    box-sizing: border-box;
+    border: 2px solid var(--device-edge-color);
+    background: var(--device-frame-color);
+    box-shadow: var(--wa-shadow-l);
+
+    img {
+      display: block;
+      width: 100%;
+      height: auto;
+    }
+  }
+
+  .ipad {
+    width: 88%;
+    margin-block-end: 6%;
+    border-radius: clamp(14px, 3cqw, 36px);
+    padding: 2.2%;
+
+    img {
+      border-radius: clamp(5px, 1cqw, 12px);
+    }
+  }
+
+  .iphone {
+    position: relative;
+    justify-self: end;
+    width: 26%;
+    padding: 0.7%;
+    border-radius: clamp(15px, 3.9cqw, 44px);
+
+    img {
+      padding-block: 9% 4%;
+      background: var(--device-screen-color);
+      border-radius: clamp(11px, 3cqw, 34px);
+    }
+
+    &::before {
+      content: "";
+      position: absolute;
+      background: var(--device-frame-color);
+      border-radius: 100px;
+      top: 2.5%;
+      left: 34%;
+      width: 32%;
+      height: 2.5%;
+    }
+  }
+
+  @media (max-width: 600px) {
+    .ipad {
+      width: 100%;
+      margin-block-end: 32%;
+    }
+
+    .iphone {
+      width: 38%;
+      padding: 1%;
     }
   }
 }
