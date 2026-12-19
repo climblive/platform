@@ -6,6 +6,7 @@
   import RelativeTime from "@/components/RelativeTime.svelte";
   import "@awesome.me/webawesome/dist/components/badge/badge.js";
   import "@awesome.me/webawesome/dist/components/button/button.js";
+  import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/copy-button/copy-button.js";
   import {
     EmptyState,
@@ -128,81 +129,85 @@
   </wa-button>
 {/snippet}
 
-<section>
-  {#if invites === undefined || users === undefined || organizer === undefined}
-    <Loader />
-  {:else}
-    <div class="header">
-      <wa-breadcrumb>
-        <wa-breadcrumb-item onclick={() => navigate("./")}>
-          <wa-icon name="home"></wa-icon>
-        </wa-breadcrumb-item>
-        <wa-breadcrumb-item
-          onclick={() => navigate(`./organizers/${organizerId}`)}
+{#if invites === undefined || users === undefined || organizer === undefined}
+  <Loader />
+{:else}
+  <div class="header">
+    <wa-breadcrumb>
+      <wa-breadcrumb-item onclick={() => navigate("./")}>
+        <wa-icon name="home"></wa-icon>
+      </wa-breadcrumb-item>
+      <wa-breadcrumb-item
+        onclick={() => navigate(`./organizers/${organizerId}`)}
+      >
+        {organizer.name}
+      </wa-breadcrumb-item>
+    </wa-breadcrumb>
+
+    <EditOrganizer {organizerId} currentName={organizer.name}>
+      {#snippet children({ editOrganizer })}
+        <wa-button
+          variant="neutral"
+          appearance="plain"
+          size="s"
+          onclick={editOrganizer}
         >
-          {organizer.name}
-        </wa-breadcrumb-item>
-      </wa-breadcrumb>
+          <wa-icon name="pencil" label="Edit name"></wa-icon>
+        </wa-button>
+      {/snippet}
+    </EditOrganizer>
+  </div>
 
-      <EditOrganizer {organizerId} currentName={organizer.name}>
-        {#snippet children({ editOrganizer })}
-          <wa-button
-            variant="neutral"
-            appearance="plain"
-            size="s"
-            onclick={editOrganizer}
-          >
-            <wa-icon name="pencil" label="Edit name"></wa-icon>
-          </wa-button>
-        {/snippet}
-      </EditOrganizer>
-    </div>
+  <h2>Co-organizers</h2>
+  <Table columns={userColumns} data={users} getId={({ id }) => id}></Table>
 
-    <h2>Co-organizers</h2>
-    <Table columns={userColumns} data={users} getId={({ id }) => id}></Table>
-
-    <h2>Invites</h2>
-    {#if invites.length > 0}
+  <h2>Invites</h2>
+  {#if invites.length > 0}
+    <section>
       {@render createButton()}
-    {/if}
-
-    {#if invites.length > 0}
       <Table columns={inviteColumns} data={invites} getId={({ id }) => id}
       ></Table>
-    {:else}
-      <EmptyState
-        title="No invites yet"
-        description="Create invites to allow other users to join as co-organizers."
-      >
-        {#snippet actions()}
-          {@render createButton()}
-        {/snippet}
-      </EmptyState>
-    {/if}
-
-    {#if users.some(({ id }) => id === self?.id)}
-      <h2>Leave organizer</h2>
-      {#if users.length === 1}
-        <p>You cannot leave as the last member. Invite a co-organizer first.</p>
-      {/if}
-      <LeaveOrganizer {organizerId} organizerName={organizer.name}>
-        {#snippet children({ leaveOrganizer })}
-          <wa-button
-            variant="danger"
-            appearance="outlined"
-            disabled={users.length === 1}
-            onclick={leaveOrganizer}
-          >
-            <wa-icon slot="start" name="right-from-bracket"></wa-icon>
-            Leave organizer
-          </wa-button>
-        {/snippet}
-      </LeaveOrganizer>
-    {/if}
+    </section>
+  {:else}
+    <EmptyState
+      title="No invites yet"
+      description="Create invites to allow other users to join as co-organizers."
+    >
+      {#snippet actions()}
+        {@render createButton()}
+      {/snippet}
+    </EmptyState>
   {/if}
-</section>
+
+  {#if users.some(({ id }) => id === self?.id)}
+    <h2>Leave organizer</h2>
+    {#if users.length === 1}
+      <wa-callout variant="warning">
+        <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+        You cannot leave as the last member. Invite a co-organizer first.
+      </wa-callout>
+    {/if}
+    <LeaveOrganizer {organizerId} organizerName={organizer.name}>
+      {#snippet children({ leaveOrganizer })}
+        <wa-button
+          variant="danger"
+          appearance="outlined"
+          disabled={users.length === 1}
+          onclick={leaveOrganizer}
+        >
+          <wa-icon slot="start" name="right-from-bracket"></wa-icon>
+          Leave organizer
+        </wa-button>
+      {/snippet}
+    </LeaveOrganizer>
+  {/if}
+{/if}
 
 <style>
+  h2 {
+    margin-block-start: var(--wa-space-xl);
+  }
+
   section {
     display: flex;
     flex-direction: column;
@@ -215,10 +220,13 @@
     align-items: center;
     justify-content: space-between;
     gap: var(--wa-space-xs);
-    width: 100%;
   }
 
   .expired {
     color: var(--wa-color-danger);
+  }
+
+  wa-callout {
+    margin-block-end: var(--wa-space-m);
   }
 </style>
