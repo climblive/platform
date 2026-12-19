@@ -163,6 +163,7 @@ func (d *Database) StoreCompetition(ctx context.Context, tx domain.Transaction, 
 		GracePeriod:        int32(competition.GracePeriod / time.Minute),
 		NameRetentionTime:  int32(competition.NameRetentionTime / time.Minute),
 		Created:            competition.Created,
+		CreatedBy:          makeNullInt32(int32(competition.CreatedBy)),
 		DuplicatedFrom:     makeNullUUID(competition.DuplicatedFrom),
 	}
 

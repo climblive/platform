@@ -105,9 +105,9 @@ GROUP BY competition.id;
 
 -- name: UpsertCompetition :exec
 INSERT INTO 
-	competition (id, organizer_id, archived_at, series_id, name, description, location, country, qualifying_problems, finalists, use_points, pooled_points, max_attempts, point_deduction, info, grace_period, name_retention_time, created, duplicated_from)
+	competition (id, organizer_id, archived_at, series_id, name, description, location, country, qualifying_problems, finalists, use_points, pooled_points, max_attempts, point_deduction, info, grace_period, name_retention_time, created, created_by, duplicated_from)
 VALUES 
-	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
     organizer_id = VALUES(organizer_id),
     archived_at = VALUES(archived_at),
@@ -126,6 +126,7 @@ ON DUPLICATE KEY UPDATE
     grace_period = VALUES(grace_period),
     name_retention_time = VALUES(name_retention_time),
     created = VALUES(created),
+    created_by = VALUES(created_by),
     duplicated_from = VALUES(duplicated_from);
 
 -- name: DeleteCompetition :exec
