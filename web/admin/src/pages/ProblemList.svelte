@@ -31,7 +31,7 @@
   import CopyProblems from "./CopyProblems.svelte";
   import DeleteProblem from "./DeleteProblem.svelte";
 
-  const maxProblems = 100;
+  const maxProblems = 200;
   const createButtonId = $props.id();
 
   interface Props {

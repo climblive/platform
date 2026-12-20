@@ -221,7 +221,7 @@ func TestCreateCategory(t *testing.T) {
 			On("HasOwnership", mock.Anything, fakedOwnership).
 			Return(domain.OrganizerRole, nil)
 
-		categories := make([]domain.Category, 20)
+		categories := make([]domain.Category, 50)
 		mockedRepo.
 			On("GetCategoriesByCompetition", mock.Anything, nil, fakedCompetitionID).
 			Return(categories, nil)

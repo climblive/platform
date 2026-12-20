@@ -86,7 +86,7 @@ func TestCreateRaffle(t *testing.T) {
 			On("HasOwnership", mock.Anything, fakedOwnership).
 			Return(domain.OrganizerRole, nil)
 
-		raffles := make([]domain.Raffle, 10)
+		raffles := make([]domain.Raffle, 50)
 		mockedRepo.
 			On("GetRafflesByCompetition", mock.Anything, nil, fakedCompetitionID).
 			Return(raffles, nil)

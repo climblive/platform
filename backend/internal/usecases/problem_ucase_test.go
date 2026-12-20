@@ -558,7 +558,7 @@ func TestCreateProblem(t *testing.T) {
 			On("HasOwnership", mock.Anything, fakedOwnership).
 			Return(domain.OrganizerRole, nil)
 
-		problems := make([]domain.Problem, 100)
+		problems := make([]domain.Problem, 200)
 		mockedRepo.
 			On("GetProblemsByCompetition", mock.Anything, nil, fakedCompetitionID).
 			Return(problems, nil)
