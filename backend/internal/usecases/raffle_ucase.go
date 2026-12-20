@@ -10,7 +10,7 @@ import (
 	"github.com/go-errors/errors"
 )
 
-const maxRafflesPerCompetition = 10
+const maxRafflesPerCompetition = 50
 
 type raffleUseCaseRepository interface {
 	domain.Transactor

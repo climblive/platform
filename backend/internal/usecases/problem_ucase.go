@@ -9,7 +9,7 @@ import (
 	"github.com/go-errors/errors"
 )
 
-const maxProblemsPerCompetition = 100
+const maxProblemsPerCompetition = 200
 
 type problemUseCaseRepository interface {
 	domain.Transactor
