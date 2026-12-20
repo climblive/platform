@@ -528,6 +528,8 @@
                     counted={competition.qualifyingProblems === 0 ||
                       (!!tick && countedTickIds.has(tick.id))}
                     enablePoints={competition.usePoints}
+                    showOriginalPoints={competition.pooledPoints ||
+                      competition.pointDeduction > 0}
                     enableAttempts={!competition.usePoints ||
                       competition.maxAttempts > 0 ||
                       competition.pointDeduction > 0}
@@ -663,7 +665,9 @@
 
   .problems-list {
     display: grid;
-    grid-template-columns: max-content max-content 1fr 1fr 2.5rem;
+    grid-template-columns:
+      max-content max-content minmax(0, 1fr)
+      max-content 2.5rem;
     gap: var(--wa-space-xs);
   }
 
