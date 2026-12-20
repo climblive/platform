@@ -4,6 +4,7 @@
   "description": "",
   "main": "index.js",
   "scripts": {
+    "screenshots:www": "node scripts/generate-www-screenshots.mjs",
     "format": "prettier --write .",
     "format:check": "prettier --check ."
   },
