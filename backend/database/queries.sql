@@ -88,39 +88,23 @@ ON DUPLICATE KEY UPDATE
     time_end = VALUES(time_end);
 
 -- name: GetCompetition :one
-SELECT sqlc.embed(competition), cc.time_begin, cc.time_end, COALESCE(c.registered_competitors, 0) AS registered_competitors
+SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
-LEFT JOIN (
-    SELECT competition_id, MIN(time_begin) AS time_begin, MAX(time_end) AS time_end
-    FROM category
-    GROUP BY competition_id
-) cc ON cc.competition_id = competition.id
-LEFT JOIN (
-    SELECT competition_id, COUNT(*) AS registered_competitors
-    FROM competitor
-    WHERE entered IS NOT NULL
-    GROUP BY competition_id
-) c ON c.competition_id = competition.id
-WHERE competition.id = ?;
+LEFT JOIN category cc ON cc.competition_id = competition.id
+LEFT JOIN competitor c ON c.competition_id = competition.id
+WHERE competition.id = ?
+GROUP BY competition.id;
 
 -- name: GetAllCompetitions :many
-SELECT sqlc.embed(competition), cc.time_begin, cc.time_end, COALESCE(c.registered_competitors, 0) AS registered_competitors
+SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
-LEFT JOIN (
-    SELECT competition_id, MIN(time_begin) AS time_begin, MAX(time_end) AS time_end
-    FROM category
-    GROUP BY competition_id
-) cc ON cc.competition_id = competition.id
-LEFT JOIN (
-    SELECT competition_id, COUNT(*) AS registered_competitors
-    FROM competitor
-    WHERE entered IS NOT NULL
-    GROUP BY competition_id
-) c ON c.competition_id = competition.id;
+LEFT JOIN category cc ON cc.competition_id = competition.id
+LEFT JOIN competitor c ON c.competition_id = competition.id
+GROUP BY competition.id;
 
 -- name: UpsertCompetition :exec
 INSERT INTO 
-	competition (id, organizer_id, archived_at, name, description, location, country, qualifying_problems, finalists, use_points, pooled_points, max_attempts, point_deduction_tenths, info, grace_period, name_retention_time, created, created_by, duplicated_from)
+	competition (id, organizer_id, archived_at, name, description, location, country, qualifying_problems, finalists, use_points, pooled_points, max_attempts, point_deduction, info, grace_period, name_retention_time, created, created_by, duplicated_from)
 VALUES 
 	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
@@ -135,7 +119,7 @@ ON DUPLICATE KEY UPDATE
     use_points = VALUES(use_points),
     pooled_points = VALUES(pooled_points),
     max_attempts = VALUES(max_attempts),
-    point_deduction_tenths = VALUES(point_deduction_tenths),
+    point_deduction = VALUES(point_deduction),
     info = VALUES(info),
     grace_period = VALUES(grace_period),
     name_retention_time = VALUES(name_retention_time),
@@ -148,37 +132,21 @@ DELETE FROM competition
 WHERE id = ?;
 
 -- name: GetCompetitionsByOrganizer :many
-SELECT sqlc.embed(competition), cc.time_begin, cc.time_end, COALESCE(c.registered_competitors, 0) AS registered_competitors
+SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
-LEFT JOIN (
-    SELECT competition_id, MIN(time_begin) AS time_begin, MAX(time_end) AS time_end
-    FROM category
-    GROUP BY competition_id
-) cc ON cc.competition_id = competition.id
-LEFT JOIN (
-    SELECT competition_id, COUNT(*) AS registered_competitors
-    FROM competitor
-    WHERE entered IS NOT NULL
-    GROUP BY competition_id
-) c ON c.competition_id = competition.id
-WHERE competition.organizer_id = ?;
+LEFT JOIN category cc ON cc.competition_id = competition.id
+LEFT JOIN competitor c ON c.competition_id = competition.id
+WHERE competition.organizer_id = ?
+GROUP BY competition.id;
 
 -- name: GetCompetitionsByUser :many
-SELECT sqlc.embed(competition), cc.time_begin, cc.time_end, COALESCE(c.registered_competitors, 0) AS registered_competitors
+SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
 JOIN user_organizer uo ON uo.organizer_id = competition.organizer_id
-LEFT JOIN (
-    SELECT competition_id, MIN(time_begin) AS time_begin, MAX(time_end) AS time_end
-    FROM category
-    GROUP BY competition_id
-) cc ON cc.competition_id = competition.id
-LEFT JOIN (
-    SELECT competition_id, COUNT(*) AS registered_competitors
-    FROM competitor
-    WHERE entered IS NOT NULL
-    GROUP BY competition_id
-) c ON c.competition_id = competition.id
-WHERE uo.user_id = ?;
+LEFT JOIN category cc ON cc.competition_id = competition.id
+LEFT JOIN competitor c ON c.competition_id = competition.id
+WHERE uo.user_id = ?
+GROUP BY competition.id;
 
 -- name: GetCompetitionsCurrentlyRunningOrByStartTime :many
 SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end

@@ -20,25 +20,25 @@ type Category struct {
 }
 
 type Competition struct {
-	ID                   string
-	OrganizerID          int32
-	ArchivedAt           sql.NullTime
-	Name                 string
-	Description          sql.NullString
-	Location             sql.NullString
-	Country              string
-	QualifyingProblems   int32
-	Finalists            int32
-	UsePoints            bool
-	PooledPoints         bool
-	MaxAttempts          int32
-	PointDeductionTenths int64
-	Info                 sql.NullString
-	GracePeriod          int32
-	NameRetentionTime    int32
-	Created              time.Time
-	CreatedBy            sql.NullInt32
-	DuplicatedFrom       sql.NullString
+	ID                 string
+	OrganizerID        int32
+	ArchivedAt         sql.NullTime
+	Name               string
+	Description        sql.NullString
+	Location           sql.NullString
+	Country            string
+	QualifyingProblems int32
+	Finalists          int32
+	UsePoints          bool
+	PooledPoints       bool
+	MaxAttempts        int32
+	PointDeduction     float64
+	Info               sql.NullString
+	GracePeriod        int32
+	NameRetentionTime  int32
+	Created            time.Time
+	CreatedBy          sql.NullInt32
+	DuplicatedFrom     sql.NullString
 }
 
 type Competitor struct {
