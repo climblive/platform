@@ -77,7 +77,7 @@ CREATE TABLE IF NOT EXISTS `competition` (
   `use_points` TINYINT(1) NOT NULL DEFAULT 1,
   `pooled_points` TINYINT(1) NOT NULL DEFAULT 0,
   `max_attempts` INT NOT NULL DEFAULT 0,
-  `point_deduction` DOUBLE NOT NULL DEFAULT 0,
+  `point_deduction_tenths` BIGINT NOT NULL DEFAULT 0,
   `info` TEXT NULL,
   `grace_period` INT NOT NULL DEFAULT 300,
   `name_retention_time` INT NOT NULL DEFAULT 20160,
@@ -99,7 +99,8 @@ CREATE TABLE IF NOT EXISTS `competition` (
     FOREIGN KEY (`created_by`)
     REFERENCES `user` (`id`)
     ON DELETE RESTRICT
-    ON UPDATE RESTRICT)
+    ON UPDATE RESTRICT,
+  CONSTRAINT `ck_competition_point_deduction_tenths` CHECK (point_deduction_tenths BETWEEN 0 AND 21474836470))
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb4
 COLLATE = utf8mb4_unicode_ci;

@@ -81,7 +81,7 @@ func competitionToDomain(record database.Competition) domain.Competition {
 		UsePoints:             record.UsePoints,
 		PooledPoints:          record.PooledPoints,
 		MaxAttempts:           int(record.MaxAttempts),
-		PointDeduction:        domain.TenthsFromFloat64(record.PointDeduction),
+		PointDeduction:        domain.Tenths(record.PointDeductionTenths),
 		Info:                  record.Info.String,
 		GracePeriod:           time.Duration(record.GracePeriod) * time.Minute,
 		NameRetentionTime:     time.Duration(record.NameRetentionTime) * time.Minute,
