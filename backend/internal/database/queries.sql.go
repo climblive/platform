@@ -123,11 +123,19 @@ func (q *Queries) DeleteTick(ctx context.Context, id int32) error {
 }
 
 const getAllCompetitions = `-- name: GetAllCompetitions :many
-SELECT competition.id, competition.organizer_id, competition.archived_at, competition.series_id, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
+SELECT competition.id, competition.organizer_id, competition.archived_at, competition.series_id, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, cc.time_begin, cc.time_end, COALESCE(c.registered_competitors, 0) AS registered_competitors
 FROM competition
-LEFT JOIN category cc ON cc.competition_id = competition.id
-LEFT JOIN competitor c ON c.competition_id = competition.id
-GROUP BY competition.id
+LEFT JOIN (
+    SELECT competition_id, MIN(time_begin) AS time_begin, MAX(time_end) AS time_end
+    FROM category
+    GROUP BY competition_id
+) cc ON cc.competition_id = competition.id
+LEFT JOIN (
+    SELECT competition_id, COUNT(*) AS registered_competitors
+    FROM competitor
+    WHERE entered IS NOT NULL
+    GROUP BY competition_id
+) c ON c.competition_id = competition.id
 `
 
 type GetAllCompetitionsRow struct {
@@ -273,12 +281,20 @@ func (q *Queries) GetCategory(ctx context.Context, id int32) (Category, error) {
 }
 
 const getCompetition = `-- name: GetCompetition :one
-SELECT competition.id, competition.organizer_id, competition.archived_at, competition.series_id, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
+SELECT competition.id, competition.organizer_id, competition.archived_at, competition.series_id, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, cc.time_begin, cc.time_end, COALESCE(c.registered_competitors, 0) AS registered_competitors
 FROM competition
-LEFT JOIN category cc ON cc.competition_id = competition.id
-LEFT JOIN competitor c ON c.competition_id = competition.id
+LEFT JOIN (
+    SELECT competition_id, MIN(time_begin) AS time_begin, MAX(time_end) AS time_end
+    FROM category
+    GROUP BY competition_id
+) cc ON cc.competition_id = competition.id
+LEFT JOIN (
+    SELECT competition_id, COUNT(*) AS registered_competitors
+    FROM competitor
+    WHERE entered IS NOT NULL
+    GROUP BY competition_id
+) c ON c.competition_id = competition.id
 WHERE competition.id = ?
-GROUP BY competition.id
 `
 
 type GetCompetitionRow struct {
@@ -320,12 +336,20 @@ func (q *Queries) GetCompetition(ctx context.Context, id string) (GetCompetition
 }
 
 const getCompetitionsByOrganizer = `-- name: GetCompetitionsByOrganizer :many
-SELECT competition.id, competition.organizer_id, competition.archived_at, competition.series_id, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
+SELECT competition.id, competition.organizer_id, competition.archived_at, competition.series_id, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, cc.time_begin, cc.time_end, COALESCE(c.registered_competitors, 0) AS registered_competitors
 FROM competition
-LEFT JOIN category cc ON cc.competition_id = competition.id
-LEFT JOIN competitor c ON c.competition_id = competition.id
+LEFT JOIN (
+    SELECT competition_id, MIN(time_begin) AS time_begin, MAX(time_end) AS time_end
+    FROM category
+    GROUP BY competition_id
+) cc ON cc.competition_id = competition.id
+LEFT JOIN (
+    SELECT competition_id, COUNT(*) AS registered_competitors
+    FROM competitor
+    WHERE entered IS NOT NULL
+    GROUP BY competition_id
+) c ON c.competition_id = competition.id
 WHERE competition.organizer_id = ?
-GROUP BY competition.id
 `
 
 type GetCompetitionsByOrganizerRow struct {
@@ -383,13 +407,21 @@ func (q *Queries) GetCompetitionsByOrganizer(ctx context.Context, organizerID in
 }
 
 const getCompetitionsByUser = `-- name: GetCompetitionsByUser :many
-SELECT competition.id, competition.organizer_id, competition.archived_at, competition.series_id, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
+SELECT competition.id, competition.organizer_id, competition.archived_at, competition.series_id, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, cc.time_begin, cc.time_end, COALESCE(c.registered_competitors, 0) AS registered_competitors
 FROM competition
 JOIN user_organizer uo ON uo.organizer_id = competition.organizer_id
-LEFT JOIN category cc ON cc.competition_id = competition.id
-LEFT JOIN competitor c ON c.competition_id = competition.id
+LEFT JOIN (
+    SELECT competition_id, MIN(time_begin) AS time_begin, MAX(time_end) AS time_end
+    FROM category
+    GROUP BY competition_id
+) cc ON cc.competition_id = competition.id
+LEFT JOIN (
+    SELECT competition_id, COUNT(*) AS registered_competitors
+    FROM competitor
+    WHERE entered IS NOT NULL
+    GROUP BY competition_id
+) c ON c.competition_id = competition.id
 WHERE uo.user_id = ?
-GROUP BY competition.id
 `
 
 type GetCompetitionsByUserRow struct {
