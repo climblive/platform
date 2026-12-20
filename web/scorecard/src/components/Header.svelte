@@ -94,7 +94,7 @@
     margin: 0;
     font-size: var(--wa-font-size-xl);
     font-weight: var(--wa-font-weight-bold);
-    line-height: var(--wa-line-height-condensed);
+    line-height: var(--wa-line-height-normal);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

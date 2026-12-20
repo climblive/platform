@@ -8,7 +8,7 @@ import (
 	"github.com/go-errors/errors"
 )
 
-const maxCategoriesPerCompetition = 20
+const maxCategoriesPerCompetition = 50
 
 type categoryUseCaseRepository interface {
 	domain.Transactor

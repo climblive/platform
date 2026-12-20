@@ -17,7 +17,7 @@
   import { navigate } from "svelte-routing";
   import DeleteCategory from "./DeleteCategory.svelte";
 
-  const maxCategories = 20;
+  const maxCategories = 50;
   const createButtonId = $props.id();
 
   interface Props {
