@@ -64,6 +64,7 @@ func upSchemaCleanup(ctx context.Context, db *sql.DB) error {
 			DROP COLUMN point_deduction,
 			ALTER COLUMN grace_period SET DEFAULT 15,
 			RENAME INDEX fk_competition_2_idx TO ix_competition_organizer,
+			RENAME INDEX fk_competition_created_by_idx TO ix_competition_created_by,
 			RENAME INDEX index5 TO ix_competition_id_organizer,
 			ADD INDEX ix_competition_archived_at (archived_at),
 			DROP FOREIGN KEY fk_competition_2,

@@ -22,6 +22,21 @@ COLLATE = utf8mb4_unicode_ci;
 
 
 -- -----------------------------------------------------
+-- Table `user`
+-- -----------------------------------------------------
+CREATE TABLE IF NOT EXISTS `user` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `username` VARCHAR(64) NOT NULL,
+  `admin` TINYINT(1) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`id`))
+ENGINE = InnoDB
+DEFAULT CHARACTER SET = utf8mb4
+COLLATE = utf8mb4_unicode_ci;
+
+CREATE UNIQUE INDEX `uq_user_username` ON `user` (`username` ASC);
+
+
+-- -----------------------------------------------------
 -- Table `competition`
 -- -----------------------------------------------------
 CREATE TABLE IF NOT EXISTS `competition` (
@@ -42,8 +57,14 @@ CREATE TABLE IF NOT EXISTS `competition` (
   `grace_period` INT NOT NULL DEFAULT 15,
   `name_retention_time` INT NOT NULL DEFAULT 20160,
   `created` TIMESTAMP NOT NULL DEFAULT '1970-01-01 00:00:01',
+  `created_by` INT NULL DEFAULT NULL,
   `duplicated_from` VARCHAR(36) NULL DEFAULT NULL,
   PRIMARY KEY (`id`),
+  CONSTRAINT `fk_competition_created_by`
+    FOREIGN KEY (`created_by`)
+    REFERENCES `user` (`id`)
+    ON DELETE RESTRICT
+    ON UPDATE RESTRICT,
   CONSTRAINT `fk_competition_organizer`
     FOREIGN KEY (`organizer_id`)
     REFERENCES `organizer` (`id`)
@@ -57,6 +78,8 @@ COLLATE = utf8mb4_unicode_ci;
 CREATE INDEX `ix_competition_organizer` ON `competition` (`organizer_id` ASC);
 
 CREATE INDEX `ix_competition_id_organizer` ON `competition` (`id` ASC, `organizer_id` ASC);
+
+CREATE INDEX `ix_competition_created_by` ON `competition` (`created_by` ASC);
 
 CREATE INDEX `ix_competition_archived_at` ON `competition` (`archived_at` ASC);
 
@@ -205,21 +228,6 @@ CREATE INDEX `ix_tick_competitor_organizer_competition` ON `tick` (`competitor_i
 CREATE UNIQUE INDEX `uq_tick_competitor_problem` ON `tick` (`competitor_id` ASC, `problem_id` ASC);
 
 CREATE INDEX `ix_tick_competition` ON `tick` (`competition_id` ASC);
-
-
--- -----------------------------------------------------
--- Table `user`
--- -----------------------------------------------------
-CREATE TABLE IF NOT EXISTS `user` (
-  `id` INT NOT NULL AUTO_INCREMENT,
-  `username` VARCHAR(64) NOT NULL,
-  `admin` TINYINT(1) NOT NULL DEFAULT 0,
-  PRIMARY KEY (`id`))
-ENGINE = InnoDB
-DEFAULT CHARACTER SET = utf8mb4
-COLLATE = utf8mb4_unicode_ci;
-
-CREATE UNIQUE INDEX `uq_user_username` ON `user` (`username` ASC);
 
 
 -- -----------------------------------------------------

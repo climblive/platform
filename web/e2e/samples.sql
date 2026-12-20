@@ -2,7 +2,7 @@ SET @first_competition_id = 'bf58a1a0-6c15-4fca-afb8-337e26cb637b';
 SET @second_competition_id = '8c6fab3a-0f29-4aaf-9f06-a387b2ec8cce';
 
 INSERT INTO organizer VALUES (NULL, 'Test Organizer');
-INSERT INTO competition VALUES (@first_competition_id, 1, NULL, 'World Testing Championships', 'The world\'s number one competition for testing', 'On the web', "AQ", 10, 7, TRUE, FALSE, 0, 0, '<strong>Lorem ipsum</strong> dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.', 5, 20160, NOW(), NULL);
+INSERT INTO competition VALUES (@first_competition_id, 1, NULL, 'World Testing Championships', 'The world\'s number one competition for testing', 'On the web', "AQ", 10, 7, TRUE, FALSE, 0, 0, '<strong>Lorem ipsum</strong> dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.', 5, 20160, NOW(), NULL, NULL);
 INSERT INTO category VALUES (NULL, 1, @first_competition_id, 'Males', '16 years and older', '2024-01-01 00:00:00', '2026-12-31 23:59:59');
 INSERT INTO category VALUES (NULL, 1, @first_competition_id, 'Females', '16 years and older', '2024-01-01 00:00:00', '2026-12-31 23:59:59');
 INSERT INTO competitor VALUES (NULL, 1, @first_competition_id, 'ABCD0001', 'Albert Einstein', 1, '2024-01-01 00:00:00', FALSE, FALSE, NULL, NULL);
@@ -17,7 +17,7 @@ INSERT INTO problem (id, organizer_id, competition_id, label, hold_color_primary
 INSERT INTO problem (id, organizer_id, competition_id, label, hold_color_primary, hold_color_secondary, zone_1_enabled, zone_2_enabled, description, points_zone_1, points_zone_2, points_top, flash_bonus) VALUES (NULL, 1, @first_competition_id, '5', '#8b5cf6', NULL, TRUE, TRUE, NULL, 50, 100, 500, NULL);
 INSERT INTO tick VALUES (NULL, 1, @first_competition_id, 1, 1, '2024-01-01 00:00:00', 1, TRUE, 999, TRUE, 999, TRUE, 999);
 
-INSERT INTO competition VALUES (@second_competition_id, 1, NULL, 'World Attempts Championships', 'A competition scored by tops, zones and attempts', 'On the web', 'AQ', 0, 0, FALSE, FALSE, 0, 0, NULL, 5, 20160, NOW(), NULL);
+INSERT INTO competition VALUES (@second_competition_id, 1, NULL, 'World Attempts Championships', 'A competition scored by tops, zones and attempts', 'On the web', 'AQ', 0, 0, FALSE, FALSE, 0, 0, NULL, 5, 20160, NOW(), NULL, NULL);
 INSERT INTO category VALUES (NULL, 1, @second_competition_id, 'Open', NULL, '2024-01-01 00:00:00', '2026-12-31 23:59:59');
 INSERT INTO competitor VALUES (NULL, 1, @second_competition_id, 'ABCD0006', 'Jim Halpert', 3, '2024-01-01 00:00:00', FALSE, FALSE, NULL, NULL);
 INSERT INTO problem (id, organizer_id, competition_id, label, hold_color_primary, hold_color_secondary, zone_1_enabled, zone_2_enabled, description, points_zone_1, points_zone_2, points_top, flash_bonus) VALUES (NULL, 1, @second_competition_id, '1', '#ef4444', NULL, TRUE, TRUE, NULL, 0, 0, 0, NULL);
@@ -30,4 +30,4 @@ CREATE TABLE `goose_db_version` (
   PRIMARY KEY (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
-INSERT INTO goose_db_version SELECT NULL, seq, 1, NOW() FROM seq_1_to_51;
+INSERT INTO goose_db_version SELECT NULL, seq, 1, NOW() FROM seq_1_to_52;
