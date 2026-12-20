@@ -8,7 +8,6 @@ export const competitionSchema: z.ZodType<Competition> = z.object({
   archivedAt: z.coerce.date().optional(),
   location: z.string().optional(),
   country: z.string(),
-  seriesId: z.number().optional(),
   name: z.string(),
   description: z.string().optional(),
   qualifyingProblems: z.number(),

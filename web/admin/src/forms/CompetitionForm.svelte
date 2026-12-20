@@ -6,7 +6,6 @@
   export const editFormSchema = z.object({
     location: z.string().trim().max(1024).optional(),
     country: z.string(),
-    seriesId: z.coerce.number().optional(),
     name: z.string().trim().min(1).max(64),
     description: z
       .string()
