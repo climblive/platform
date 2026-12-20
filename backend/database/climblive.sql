@@ -69,8 +69,7 @@ CREATE TABLE IF NOT EXISTS `competition` (
     FOREIGN KEY (`organizer_id`)
     REFERENCES `organizer` (`id`)
     ON DELETE RESTRICT
-    ON UPDATE RESTRICT,
-  CONSTRAINT `ck_competition_rules` CHECK (qualifying_problems >= 0 AND finalists >= 0 AND max_attempts >= 0 AND grace_period >= 0 AND name_retention_time >= 0))
+    ON UPDATE RESTRICT)
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb4
 COLLATE = utf8mb4_unicode_ci;
@@ -100,8 +99,7 @@ CREATE TABLE IF NOT EXISTS `category` (
     FOREIGN KEY (`competition_id` , `organizer_id`)
     REFERENCES `competition` (`id` , `organizer_id`)
     ON DELETE CASCADE
-    ON UPDATE RESTRICT,
-  CONSTRAINT `ck_category_time_range` CHECK (time_end > time_begin))
+    ON UPDATE RESTRICT)
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb4
 COLLATE = utf8mb4_unicode_ci;
@@ -174,8 +172,7 @@ CREATE TABLE IF NOT EXISTS `problem` (
     FOREIGN KEY (`competition_id` , `organizer_id`)
     REFERENCES `competition` (`id` , `organizer_id`)
     ON DELETE RESTRICT
-    ON UPDATE RESTRICT,
-  CONSTRAINT `ck_problem_points` CHECK (points_top >= 0 AND points_zone_1 >= 0 AND points_zone_2 >= 0 AND flash_bonus >= 0))
+    ON UPDATE RESTRICT)
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb4
 COLLATE = utf8mb4_unicode_ci;
@@ -214,9 +211,7 @@ CREATE TABLE IF NOT EXISTS `tick` (
     FOREIGN KEY (`competitor_id` , `organizer_id` , `competition_id`)
     REFERENCES `competitor` (`id` , `organizer_id` , `competition_id`)
     ON DELETE RESTRICT
-    ON UPDATE RESTRICT,
-  CONSTRAINT `ck_tick_revision` CHECK (revision >= 1),
-  CONSTRAINT `ck_tick_attempts` CHECK (attempts_top >= 0 AND attempts_zone_1 >= 0 AND attempts_zone_2 >= 0))
+    ON UPDATE RESTRICT)
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb4
 COLLATE = utf8mb4_unicode_ci;
