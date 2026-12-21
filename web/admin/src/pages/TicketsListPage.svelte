@@ -215,7 +215,12 @@
 {/snippet}
 
 {#snippet createButton()}
-  <ResourceUsage count={competitors?.length} limit={maxTickets} label="Tickets">
+  <ResourceUsage
+    count={competitors?.length}
+    limit={maxTickets}
+    label="Tickets"
+    size="s"
+  >
     <wa-button
       size="s"
       variant="neutral"

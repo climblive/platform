@@ -289,7 +289,7 @@
     <ResourceUsage
       count={self?.admin ? undefined : recentCompetitionCount}
       limit={maxCompetitionsPerWeek}
-      label="Competitions created this week"
+      label="This week"
     >
       <wa-button
         id={createButtonId}
