@@ -4,10 +4,7 @@ ALTER TABLE competition
     ADD COLUMN point_deduction_tenths BIGINT NOT NULL DEFAULT 0 AFTER max_attempts;
 
 UPDATE competition
-SET point_deduction_tenths = SIGN(point_deduction) * (
-    FLOOR(ABS(point_deduction) * 10)
-    + (ABS(point_deduction) * 10 - FLOOR(ABS(point_deduction) * 10) >= 0.5)
-);
+SET point_deduction_tenths = ROUND(point_deduction * 10);
 
 ALTER TABLE competition DROP COLUMN point_deduction;
 
