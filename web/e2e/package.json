@@ -11,10 +11,10 @@
   "keywords": [],
   "author": "",
   "devDependencies": {
-    "@playwright/test": "^1.65.2",
-    "@testcontainers/mariadb": "^12.2.2",
-    "@types/node": "^26.6.11",
+    "@playwright/test": "^1.66.1",
+    "@testcontainers/mariadb": "^12.2.3",
+    "@types/node": "^26.6.12",
     "axios": "^1.22.0",
-    "testcontainers": "^12.2.2"
+    "testcontainers": "^12.2.3"
   }
 }
