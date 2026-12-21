@@ -76,15 +76,14 @@ WHERE id = ?;
 
 -- name: UpsertCategory :execlastid
 INSERT INTO 
-	category (id, organizer_id, competition_id, name, description, color, time_begin, time_end)
+	category (id, organizer_id, competition_id, name, description, time_begin, time_end)
 VALUES 
-	(?, ?, ?, ?, ?, ?, ?, ?)
+	(?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
     organizer_id = VALUES(organizer_id),
     competition_id = VALUES(competition_id),
     name = VALUES(name),
     description = VALUES(description),
-    color = VALUES(color),
     time_begin = VALUES(time_begin),
     time_end = VALUES(time_end);
 
@@ -105,13 +104,12 @@ GROUP BY competition.id;
 
 -- name: UpsertCompetition :exec
 INSERT INTO 
-	competition (id, organizer_id, archived_at, series_id, name, description, location, country, qualifying_problems, finalists, use_points, pooled_points, max_attempts, point_deduction_tenths, info, grace_period, name_retention_time, created, created_by, duplicated_from)
+	competition (id, organizer_id, archived_at, name, description, location, country, qualifying_problems, finalists, use_points, pooled_points, max_attempts, point_deduction_tenths, info, grace_period, name_retention_time, created, created_by, duplicated_from)
 VALUES 
-	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
     organizer_id = VALUES(organizer_id),
     archived_at = VALUES(archived_at),
-    series_id = VALUES(series_id),
     name = VALUES(name),
     description = VALUES(description),
     location = VALUES(location),
@@ -362,7 +360,7 @@ SELECT sqlc.embed(competitor), result.*
 FROM competitor
 LEFT JOIN result ON result.competitor_id = id
 WHERE competitor.name != ''
-  AND competitor.scrub_before IS NOT NULL
+  AND competitor.scrubbed_at IS NULL
   AND competitor.scrub_before < ?;
 
 -- name: GetGlobalStats :one

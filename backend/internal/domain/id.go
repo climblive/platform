@@ -10,7 +10,6 @@ type OrganizerID ResourceID
 type ProblemID ResourceID
 type RaffleID ResourceID
 type RaffleWinnerID ResourceID
-type SeriesID ResourceID
 type UserID ResourceID
 type TickID ResourceID
 
@@ -24,7 +23,6 @@ type ResourceIDType interface {
 		ProblemID |
 		RaffleID |
 		RaffleWinnerID |
-		SeriesID |
 		UserID |
 		TickID
 }

@@ -73,7 +73,6 @@ func competitionToDomain(record database.Competition) domain.Competition {
 		ArchivedAt:            record.ArchivedAt.Time,
 		Location:              record.Location.String,
 		Country:               record.Country,
-		SeriesID:              domain.SeriesID(record.SeriesID.Int32),
 		Name:                  record.Name,
 		Description:           record.Description.String,
 		QualifyingProblems:    int(record.QualifyingProblems),

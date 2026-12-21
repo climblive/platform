@@ -15,7 +15,6 @@ type Category struct {
 	CompetitionID string
 	Name          string
 	Description   sql.NullString
-	Color         sql.NullString
 	TimeBegin     time.Time
 	TimeEnd       time.Time
 }
@@ -24,7 +23,6 @@ type Competition struct {
 	ID                   string
 	OrganizerID          int32
 	ArchivedAt           sql.NullTime
-	SeriesID             sql.NullInt32
 	Name                 string
 	Description          sql.NullString
 	Location             sql.NullString
@@ -105,12 +103,6 @@ type Result struct {
 	Placement    int32
 	Finalist     bool
 	RankOrder    int32
-}
-
-type Series struct {
-	ID          int32
-	OrganizerID int32
-	Name        string
 }
 
 type Tick struct {

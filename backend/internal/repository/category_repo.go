@@ -43,7 +43,6 @@ func (d *Database) StoreCategory(ctx context.Context, tx domain.Transaction, cat
 		CompetitionID: category.CompetitionID.String(),
 		Name:          category.Name,
 		Description:   makeNullString(category.Description),
-		Color:         sql.NullString{String: "", Valid: false},
 		TimeBegin:     category.TimeBegin,
 		TimeEnd:       category.TimeEnd,
 	}
