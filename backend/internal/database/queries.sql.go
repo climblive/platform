@@ -123,7 +123,7 @@ func (q *Queries) DeleteTick(ctx context.Context, id int32) error {
 }
 
 const getAllCompetitions = `-- name: GetAllCompetitions :many
-SELECT competition.id, competition.organizer_id, competition.archived_at, competition.series_id, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
+SELECT competition.id, competition.organizer_id, competition.archived_at, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
 LEFT JOIN category cc ON cc.competition_id = competition.id
 LEFT JOIN competitor c ON c.competition_id = competition.id
@@ -150,7 +150,6 @@ func (q *Queries) GetAllCompetitions(ctx context.Context) ([]GetAllCompetitionsR
 			&i.Competition.ID,
 			&i.Competition.OrganizerID,
 			&i.Competition.ArchivedAt,
-			&i.Competition.SeriesID,
 			&i.Competition.Name,
 			&i.Competition.Description,
 			&i.Competition.Location,
@@ -213,7 +212,7 @@ func (q *Queries) GetAllOrganizers(ctx context.Context) ([]Organizer, error) {
 }
 
 const getCategoriesByCompetition = `-- name: GetCategoriesByCompetition :many
-SELECT id, organizer_id, competition_id, name, description, color, time_begin, time_end
+SELECT id, organizer_id, competition_id, name, description, time_begin, time_end
 FROM category
 WHERE competition_id = ?
 `
@@ -233,7 +232,6 @@ func (q *Queries) GetCategoriesByCompetition(ctx context.Context, competitionID 
 			&i.CompetitionID,
 			&i.Name,
 			&i.Description,
-			&i.Color,
 			&i.TimeBegin,
 			&i.TimeEnd,
 		); err != nil {
@@ -251,7 +249,7 @@ func (q *Queries) GetCategoriesByCompetition(ctx context.Context, competitionID 
 }
 
 const getCategory = `-- name: GetCategory :one
-SELECT id, organizer_id, competition_id, name, description, color, time_begin, time_end
+SELECT id, organizer_id, competition_id, name, description, time_begin, time_end
 FROM category
 WHERE id = ?
 `
@@ -265,7 +263,6 @@ func (q *Queries) GetCategory(ctx context.Context, id int32) (Category, error) {
 		&i.CompetitionID,
 		&i.Name,
 		&i.Description,
-		&i.Color,
 		&i.TimeBegin,
 		&i.TimeEnd,
 	)
@@ -273,7 +270,7 @@ func (q *Queries) GetCategory(ctx context.Context, id int32) (Category, error) {
 }
 
 const getCompetition = `-- name: GetCompetition :one
-SELECT competition.id, competition.organizer_id, competition.archived_at, competition.series_id, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
+SELECT competition.id, competition.organizer_id, competition.archived_at, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
 LEFT JOIN category cc ON cc.competition_id = competition.id
 LEFT JOIN competitor c ON c.competition_id = competition.id
@@ -295,7 +292,6 @@ func (q *Queries) GetCompetition(ctx context.Context, id string) (GetCompetition
 		&i.Competition.ID,
 		&i.Competition.OrganizerID,
 		&i.Competition.ArchivedAt,
-		&i.Competition.SeriesID,
 		&i.Competition.Name,
 		&i.Competition.Description,
 		&i.Competition.Location,
@@ -320,7 +316,7 @@ func (q *Queries) GetCompetition(ctx context.Context, id string) (GetCompetition
 }
 
 const getCompetitionsByOrganizer = `-- name: GetCompetitionsByOrganizer :many
-SELECT competition.id, competition.organizer_id, competition.archived_at, competition.series_id, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
+SELECT competition.id, competition.organizer_id, competition.archived_at, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
 LEFT JOIN category cc ON cc.competition_id = competition.id
 LEFT JOIN competitor c ON c.competition_id = competition.id
@@ -348,7 +344,6 @@ func (q *Queries) GetCompetitionsByOrganizer(ctx context.Context, organizerID in
 			&i.Competition.ID,
 			&i.Competition.OrganizerID,
 			&i.Competition.ArchivedAt,
-			&i.Competition.SeriesID,
 			&i.Competition.Name,
 			&i.Competition.Description,
 			&i.Competition.Location,
@@ -383,7 +378,7 @@ func (q *Queries) GetCompetitionsByOrganizer(ctx context.Context, organizerID in
 }
 
 const getCompetitionsByUser = `-- name: GetCompetitionsByUser :many
-SELECT competition.id, competition.organizer_id, competition.archived_at, competition.series_id, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
+SELECT competition.id, competition.organizer_id, competition.archived_at, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
 JOIN user_organizer uo ON uo.organizer_id = competition.organizer_id
 LEFT JOIN category cc ON cc.competition_id = competition.id
@@ -412,7 +407,6 @@ func (q *Queries) GetCompetitionsByUser(ctx context.Context, userID int32) ([]Ge
 			&i.Competition.ID,
 			&i.Competition.OrganizerID,
 			&i.Competition.ArchivedAt,
-			&i.Competition.SeriesID,
 			&i.Competition.Name,
 			&i.Competition.Description,
 			&i.Competition.Location,
@@ -447,7 +441,7 @@ func (q *Queries) GetCompetitionsByUser(ctx context.Context, userID int32) ([]Ge
 }
 
 const getCompetitionsCurrentlyRunningOrByStartTime = `-- name: GetCompetitionsCurrentlyRunningOrByStartTime :many
-SELECT competition.id, competition.organizer_id, competition.archived_at, competition.series_id, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end
+SELECT competition.id, competition.organizer_id, competition.archived_at, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end
 FROM competition
 JOIN category cc ON cc.competition_id = competition.id
 WHERE archived_at IS NULL
@@ -480,7 +474,6 @@ func (q *Queries) GetCompetitionsCurrentlyRunningOrByStartTime(ctx context.Conte
 			&i.Competition.ID,
 			&i.Competition.OrganizerID,
 			&i.Competition.ArchivedAt,
-			&i.Competition.SeriesID,
 			&i.Competition.Name,
 			&i.Competition.Description,
 			&i.Competition.Location,
@@ -1008,7 +1001,7 @@ SELECT competitor.id, competitor.organizer_id, competitor.competition_id, compet
 FROM competitor
 LEFT JOIN result ON result.competitor_id = id
 WHERE competitor.name != ''
-  AND competitor.scrub_before IS NOT NULL
+  AND competitor.scrubbed_at IS NULL
   AND competitor.scrub_before < ?
 `
 
@@ -1343,15 +1336,14 @@ func (q *Queries) InsertOrganizerInvite(ctx context.Context, arg InsertOrganizer
 
 const upsertCategory = `-- name: UpsertCategory :execlastid
 INSERT INTO 
-	category (id, organizer_id, competition_id, name, description, color, time_begin, time_end)
+	category (id, organizer_id, competition_id, name, description, time_begin, time_end)
 VALUES 
-	(?, ?, ?, ?, ?, ?, ?, ?)
+	(?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
     organizer_id = VALUES(organizer_id),
     competition_id = VALUES(competition_id),
     name = VALUES(name),
     description = VALUES(description),
-    color = VALUES(color),
     time_begin = VALUES(time_begin),
     time_end = VALUES(time_end)
 `
@@ -1362,7 +1354,6 @@ type UpsertCategoryParams struct {
 	CompetitionID string
 	Name          string
 	Description   sql.NullString
-	Color         sql.NullString
 	TimeBegin     time.Time
 	TimeEnd       time.Time
 }
@@ -1374,7 +1365,6 @@ func (q *Queries) UpsertCategory(ctx context.Context, arg UpsertCategoryParams) 
 		arg.CompetitionID,
 		arg.Name,
 		arg.Description,
-		arg.Color,
 		arg.TimeBegin,
 		arg.TimeEnd,
 	)
@@ -1386,13 +1376,12 @@ func (q *Queries) UpsertCategory(ctx context.Context, arg UpsertCategoryParams) 
 
 const upsertCompetition = `-- name: UpsertCompetition :exec
 INSERT INTO 
-	competition (id, organizer_id, archived_at, series_id, name, description, location, country, qualifying_problems, finalists, use_points, pooled_points, max_attempts, point_deduction, info, grace_period, name_retention_time, created, created_by, duplicated_from)
+	competition (id, organizer_id, archived_at, name, description, location, country, qualifying_problems, finalists, use_points, pooled_points, max_attempts, point_deduction, info, grace_period, name_retention_time, created, created_by, duplicated_from)
 VALUES 
-	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
     organizer_id = VALUES(organizer_id),
     archived_at = VALUES(archived_at),
-    series_id = VALUES(series_id),
     name = VALUES(name),
     description = VALUES(description),
     location = VALUES(location),
@@ -1415,7 +1404,6 @@ type UpsertCompetitionParams struct {
 	ID                 string
 	OrganizerID        int32
 	ArchivedAt         sql.NullTime
-	SeriesID           sql.NullInt32
 	Name               string
 	Description        sql.NullString
 	Location           sql.NullString
@@ -1439,7 +1427,6 @@ func (q *Queries) UpsertCompetition(ctx context.Context, arg UpsertCompetitionPa
 		arg.ID,
 		arg.OrganizerID,
 		arg.ArchivedAt,
-		arg.SeriesID,
 		arg.Name,
 		arg.Description,
 		arg.Location,
