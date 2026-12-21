@@ -99,8 +99,7 @@ CREATE TABLE IF NOT EXISTS `competition` (
     FOREIGN KEY (`created_by`)
     REFERENCES `user` (`id`)
     ON DELETE RESTRICT
-    ON UPDATE RESTRICT,
-  CONSTRAINT `ck_competition_point_deduction_tenths` CHECK (point_deduction_tenths BETWEEN 0 AND 21474836470))
+    ON UPDATE RESTRICT)
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb4
 COLLATE = utf8mb4_unicode_ci;

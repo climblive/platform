@@ -100,7 +100,7 @@ jobs:
       - run: chmod +x backend/climblive
 
       - name: Install system dependencies
-        run: apt-get update && apt-get install -y docker.io make openssl
+        run: apt-get update && apt-get install -y docker.io make
 
       - run: pnpm i
         working-directory: web/e2e
@@ -110,8 +110,10 @@ jobs:
         working-directory: web/e2e
         env:
           HOME: /root
-          BASE_URL: https://host.docker.internal:8443
+          BASE_URL: http://host.docker.internal:8090
           TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+          E2E_ADMIN_USERNAME: ${{ secrets.E2E_ADMIN_USERNAME }}
+          E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
