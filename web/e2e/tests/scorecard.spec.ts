@@ -14,7 +14,7 @@ import { createSamples } from "../samples";
 let startedDbContainer: StartedMariaDbContainer | undefined;
 let startedAppContainer: StartedTestContainer | undefined;
 let samples: Awaited<ReturnType<typeof createSamples>>;
-let codes: Record<keyof typeof samples.competitors, string>;
+let codes: typeof samples.codes;
 
 test.describe.configure({ mode: "serial" });
 
@@ -49,12 +49,7 @@ test.beforeAll(async ({ baseURL }) => {
 
   startedAppContainer = await appContainer.start();
   samples = await createSamples(baseURL);
-  codes = Object.fromEntries(
-    Object.entries(samples.competitors).map(([name, competitor]) => [
-      name,
-      competitor.registrationCode,
-    ]),
-  ) as typeof codes;
+  codes = samples.codes;
 });
 
 test.afterAll(async () => {
@@ -123,12 +118,7 @@ test("the three most recently used registration codes can be restored", async ({
 }) => {
   await page.clock.install({ time: new Date() });
 
-  for (const code of [
-    codes.albert,
-    codes.dwight,
-    codes.michael,
-    codes.unregistered,
-  ]) {
+  for (const code of [codes.albert, codes.dwight, codes.michael, codes.pam]) {
     await page.goto(`/${code}`);
     await expect
       .poll(() =>
@@ -156,7 +146,7 @@ test("the three most recently used registration codes can be restored", async ({
     page.getByRole("region", { name: `Saved session ${codes.michael}` }),
   ).toBeVisible();
   await expect(
-    page.getByRole("region", { name: `Saved session ${codes.unregistered}` }),
+    page.getByRole("region", { name: `Saved session ${codes.pam}` }),
   ).toBeVisible();
 });
 
@@ -683,7 +673,7 @@ test.describe("failsafe mode", () => {
       "Andy Bernard",
     );
     await expect(page.getByRole("combobox", { name: "Category" })).toHaveValue(
-      String(samples.females.id),
+      String(samples.categories.females.id),
     );
   });
 

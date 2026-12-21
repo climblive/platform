@@ -13,14 +13,6 @@ export async function createSamples(baseURL: string) {
     timeout: 30_000,
     headers: { Authorization: `Bearer ${process.env.E2E_ADMIN_ACCESS_TOKEN}` },
   });
-  api.interceptors.response.use(undefined, (error: unknown) => {
-    if (axios.isAxiosError(error)) {
-      throw new Error(
-        `${error.config?.method} ${error.config?.url}: ${error.response?.status ?? error.code} ${JSON.stringify(error.response?.data)}`,
-      );
-    }
-    throw error;
-  });
   const post = async <T>(endpoint: string, data: unknown): Promise<T> => {
     const response = await api.post<T>(endpoint, data);
     return response.data;
@@ -66,9 +58,10 @@ export async function createSamples(baseURL: string) {
     `/competitions/${competition.id}/categories`,
     { ...categoryDefaults, name: "Females", description: "16 years and older" },
   );
-  const [albert, dwight, michael, unregistered, andy] = await post<
-    Competitor[]
-  >(`/competitions/${competition.id}:create-competitors`, { number: 5 });
+  const [albert, dwight, michael, pam, andy] = await post<Competitor[]>(
+    `/competitions/${competition.id}:create-competitors`,
+    { number: 5 },
+  );
   for (const [competitor, name] of [
     [albert, "Albert Einstein"],
     [michael, "Michael Scott"],
@@ -87,10 +80,6 @@ export async function createSamples(baseURL: string) {
       await post<Problem>(`/competitions/${competition.id}/problems`, {
         label: String(index + 1),
         holdColorPrimary: color,
-        ...(index === 0 && {
-          holdColorSecondary: "#eab308",
-          description: "Very slippery",
-        }),
         zone1Enabled: true,
         zone2Enabled: true,
         pointsZone1: (index + 1) * 10,
@@ -147,7 +136,14 @@ export async function createSamples(baseURL: string) {
   }
 
   return {
-    competitors: { albert, dwight, michael, unregistered, andy, jim },
-    females,
+    codes: {
+      albert: albert.registrationCode,
+      dwight: dwight.registrationCode,
+      michael: michael.registrationCode,
+      pam: pam.registrationCode,
+      andy: andy.registrationCode,
+      jim: jim.registrationCode,
+    },
+    categories: { males, females, open },
   };
 }
