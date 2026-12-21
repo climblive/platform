@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getHoldShape } from "@/utils/holdShape";
   import { HoldColorIndicator } from "@climblive/lib/components";
   import type { Problem, Tick } from "@climblive/lib/models";
   import { renderLabel } from "@climblive/lib/utils";
@@ -33,8 +34,9 @@
 <section aria-label={`Problem ${problem.label}`} data-tick={tickType}>
   <span class="label">
     <HoldColorIndicator
-      --height="1.25rem"
-      --width="1.25rem"
+      shape={getHoldShape(problem.id)}
+      --height="1.75rem"
+      --width="1.75rem"
       primary={problem.holdColorPrimary}
       secondary={problem.holdColorSecondary}
     />
