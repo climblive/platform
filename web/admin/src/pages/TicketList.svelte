@@ -1,5 +1,6 @@
 <script lang="ts">
   import CreateTicketsDialog from "@/components/CreateTicketsDialog.svelte";
+  import ResourceUsage from "@/components/ResourceUsage.svelte";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { getCompetitorsByCompetitionQuery } from "@climblive/lib/queries";
@@ -38,16 +39,18 @@
 />
 
 <div class="actions">
-  <wa-button
-    size="s"
-    variant="neutral"
-    appearance="accent"
-    onclick={() => createTicketsDialog?.open()}
-    disabled={remainingCodes === undefined || remainingCodes === 0}
-  >
-    <wa-icon slot="start" name="plus"></wa-icon>
-    Create tickets
-  </wa-button>
+  <ResourceUsage count={competitors?.length} limit={maxTickets} label="Tickets">
+    <wa-button
+      size="s"
+      variant="neutral"
+      appearance="accent"
+      onclick={() => createTicketsDialog?.open()}
+      disabled={remainingCodes === undefined || remainingCodes <= 0}
+    >
+      <wa-icon slot="start" name="plus"></wa-icon>
+      Create tickets
+    </wa-button>
+  </ResourceUsage>
   {#if competitors && competitors.length > 0}
     <Link to={`/admin/competitions/${competitionId}/tickets`}>
       <wa-button appearance="outlined" size="s">
@@ -57,14 +60,6 @@
     </Link>
   {/if}
 </div>
-
-<p>
-  {#if remainingCodes === maxTickets}
-    You may create up to {maxTickets} tickets.
-  {:else}
-    You may create {remainingCodes} more tickets.
-  {/if}
-</p>
 
 <style>
   .actions {

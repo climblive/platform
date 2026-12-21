@@ -1,6 +1,7 @@
 <script lang="ts">
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import Loader from "@/components/Loader.svelte";
+  import ResourceUsage from "@/components/ResourceUsage.svelte";
   import { type WaSelectEvent } from "@awesome.me/webawesome";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import WaDropdownItem from "@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js";
@@ -87,20 +88,22 @@
 {/snippet}
 
 {#snippet createButton()}
-  <wa-button
-    id={createButtonId}
-    variant="neutral"
-    appearance="accent"
-    disabled={limitReached}
-    onclick={handleCreateRaffle}
-  >
-    Start new raffle
-  </wa-button>
-  {#if limitReached}
-    <wa-tooltip for={createButtonId} placement="top-start">
-      Limit of {maxRaffles} raffles per competition reached.
-    </wa-tooltip>
-  {/if}
+  <ResourceUsage count={raffles?.length} limit={maxRaffles} label="Raffles">
+    <wa-button
+      id={createButtonId}
+      variant="neutral"
+      appearance="accent"
+      disabled={limitReached}
+      onclick={handleCreateRaffle}
+    >
+      Start new raffle
+    </wa-button>
+    {#if limitReached}
+      <wa-tooltip for={createButtonId} placement="top-start">
+        Limit of {maxRaffles} raffles per competition reached.
+      </wa-tooltip>
+    {/if}
+  </ResourceUsage>
 {/snippet}
 
 <p class="copy">

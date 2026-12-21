@@ -1,5 +1,6 @@
 <script lang="ts">
   import Loader from "@/components/Loader.svelte";
+  import ResourceUsage from "@/components/ResourceUsage.svelte";
   import { type WaSelectEvent } from "@awesome.me/webawesome";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import WaDropdownItem from "@awesome.me/webawesome/dist/components/dropdown-item/dropdown-item.js";
@@ -230,20 +231,26 @@
 {/snippet}
 
 {#snippet createButton()}
-  <wa-button
-    id={createButtonId}
-    variant="neutral"
-    appearance="accent"
-    disabled={limitReached}
-    onclick={() => navigate(`competitions/${competitionId}/new-problem`)}
+  <ResourceUsage
+    count={problemsQuery.data?.length}
+    limit={maxProblems}
+    label="Problems"
   >
-    Create problem
-  </wa-button>
-  {#if limitReached}
-    <wa-tooltip for={createButtonId} placement="top-start">
-      Limit of {maxProblems} problems per competition reached.
-    </wa-tooltip>
-  {/if}
+    <wa-button
+      id={createButtonId}
+      variant="neutral"
+      appearance="accent"
+      disabled={limitReached}
+      onclick={() => navigate(`competitions/${competitionId}/new-problem`)}
+    >
+      Create problem
+    </wa-button>
+    {#if limitReached}
+      <wa-tooltip for={createButtonId} placement="top-start">
+        Limit of {maxProblems} problems per competition reached.
+      </wa-tooltip>
+    {/if}
+  </ResourceUsage>
 {/snippet}
 
 <p class="copy">

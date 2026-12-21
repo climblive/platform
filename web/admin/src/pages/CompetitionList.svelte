@@ -1,6 +1,7 @@
 <script lang="ts">
   import Loader from "@/components/Loader.svelte";
   import RelativeTime from "@/components/RelativeTime.svelte";
+  import ResourceUsage from "@/components/ResourceUsage.svelte";
   import { type WaSelectEvent } from "@awesome.me/webawesome";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/divider/divider.js";
@@ -179,22 +180,22 @@
     ),
   );
 
-  const limitReached = $derived.by(() => {
+  const recentCompetitionCount = $derived.by(() => {
     if (!competitions) {
-      return false;
+      return undefined;
     }
 
-    if (self?.admin) {
-      return false;
-    }
-
-    const oneWeekAgo = sub(new Date(), { weeks: 1 });
-    const recentCount = competitions.filter(
+    const oneWeekAgo = sub(time.current, { weeks: 1 });
+    return competitions.filter(
       (c) => c.archivedAt == null && c.created > oneWeekAgo,
     ).length;
-
-    return recentCount >= maxCompetitionsPerWeek;
   });
+
+  const limitReached = $derived(
+    !self?.admin &&
+      recentCompetitionCount !== undefined &&
+      recentCompetitionCount >= maxCompetitionsPerWeek,
+  );
 </script>
 
 {#snippet renderFlag({ id, country }: Competition)}
@@ -283,28 +284,35 @@
   {/if}
 {/snippet}
 
-{#snippet createButton(className?: string)}
+{#snippet createButton()}
   {#if organizerId}
-    <wa-button
-      id={createButtonId}
-      class={className}
-      variant="neutral"
-      disabled={limitReached}
-      onclick={() => navigate(`organizers/${organizerId}/competitions/new`)}
+    <ResourceUsage
+      count={self?.admin ? undefined : recentCompetitionCount}
+      limit={maxCompetitionsPerWeek}
+      label="Competitions created this week"
     >
-      Create new competition
-    </wa-button>
-    {#if limitReached}
-      <wa-tooltip for={createButtonId} placement="top-start">
-        Limit of {maxCompetitionsPerWeek} competitions per week reached.
-      </wa-tooltip>
-    {/if}
+      <wa-button
+        id={createButtonId}
+        variant="neutral"
+        disabled={limitReached}
+        onclick={() => navigate(`organizers/${organizerId}/competitions/new`)}
+      >
+        Create new competition
+      </wa-button>
+      {#if limitReached}
+        <wa-tooltip for={createButtonId} placement="top-start">
+          Limit of {maxCompetitionsPerWeek} competitions per week reached.
+        </wa-tooltip>
+      {/if}
+    </ResourceUsage>
   {/if}
 {/snippet}
 
 <h2>Competitions</h2>
 {#if numberOfUnarchivedCompetitions > 0}
-  {@render createButton("create-competition-button")}
+  <div class="create-competition-button">
+    {@render createButton()}
+  </div>
 {/if}
 
 {#snippet listing(

@@ -1,6 +1,7 @@
 <script lang="ts">
   import CreateTicketsDialog from "@/components/CreateTicketsDialog.svelte";
   import Loader from "@/components/Loader.svelte";
+  import ResourceUsage from "@/components/ResourceUsage.svelte";
   import "@awesome.me/webawesome/dist/components/badge/badge.js";
   import "@awesome.me/webawesome/dist/components/breadcrumb-item/breadcrumb-item.js";
   import "@awesome.me/webawesome/dist/components/breadcrumb/breadcrumb.js";
@@ -214,16 +215,18 @@
 {/snippet}
 
 {#snippet createButton()}
-  <wa-button
-    size="s"
-    variant="neutral"
-    appearance="accent"
-    onclick={() => createTicketsDialog?.open()}
-    disabled={remainingCodes === undefined || remainingCodes === 0}
-  >
-    <wa-icon slot="start" name="plus"></wa-icon>
-    Create tickets
-  </wa-button>
+  <ResourceUsage count={competitors?.length} limit={maxTickets} label="Tickets">
+    <wa-button
+      size="s"
+      variant="neutral"
+      appearance="accent"
+      onclick={() => createTicketsDialog?.open()}
+      disabled={remainingCodes === undefined || remainingCodes <= 0}
+    >
+      <wa-icon slot="start" name="plus"></wa-icon>
+      Create tickets
+    </wa-button>
+  </ResourceUsage>
 {/snippet}
 
 {#if competition}
@@ -325,6 +328,7 @@
 
   .selection-actions {
     display: flex;
+    flex-wrap: wrap;
     gap: var(--wa-space-xs);
     align-items: center;
   }
