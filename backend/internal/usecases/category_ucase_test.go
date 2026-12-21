@@ -81,7 +81,7 @@ func TestGetCategory(t *testing.T) {
 func TestGetCategoriesByCompetition(t *testing.T) {
 	t.Parallel()
 
-	fakedCompetitionID := testutils.RandomResourceID[domain.CompetitionID]()
+	fakedCompetitionID := testutils.RandomCompetitionID()
 
 	fakedCategories := []domain.Category{{
 		ID:            testutils.RandomResourceID[domain.CategoryID](),
@@ -112,7 +112,7 @@ func TestCreateCategory(t *testing.T) {
 	fakedOwnership := domain.OwnershipData{
 		OrganizerID: fakedOrganizerID,
 	}
-	fakedCompetitionID := testutils.RandomResourceID[domain.CompetitionID]()
+	fakedCompetitionID := testutils.RandomCompetitionID()
 	fakedCategoryID := testutils.RandomResourceID[domain.CategoryID]()
 
 	now := time.Now()
@@ -221,7 +221,7 @@ func TestCreateCategory(t *testing.T) {
 			On("HasOwnership", mock.Anything, fakedOwnership).
 			Return(domain.OrganizerRole, nil)
 
-		categories := make([]domain.Category, 20)
+		categories := make([]domain.Category, 50)
 		mockedRepo.
 			On("GetCategoriesByCompetition", mock.Anything, nil, fakedCompetitionID).
 			Return(categories, nil)

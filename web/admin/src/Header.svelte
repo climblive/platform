@@ -40,7 +40,7 @@
           onclick={() => navigate("./help")}
           size="s"
           variant="neutral"
-          appearance="outlined"
+          appearance="plain"
         >
           <wa-icon name="headset"></wa-icon>
         </wa-button>
@@ -48,7 +48,7 @@
           <wa-button
             onclick={() => navigate("./health")}
             size="s"
-            appearance="outlined"
+            appearance="plain"
             variant={issues > 0 ? "danger" : "success"}
           >
             <wa-icon name="heart-pulse"></wa-icon>
@@ -56,7 +56,7 @@
         {/if}
         <wa-button
           size="s"
-          appearance="outlined"
+          appearance="plain"
           onclick={() => navigate("/admin/profile")}
         >
           <wa-icon name="circle-user" label="Account profile"></wa-icon>
@@ -93,8 +93,9 @@
   }
 
   .right-actions {
-    display: flex;
-    gap: var(--wa-space-xs);
+    display: grid;
+    grid-template-columns: repeat(3, max-content);
+    gap: var(--wa-space-2xs);
   }
 
   @media print {

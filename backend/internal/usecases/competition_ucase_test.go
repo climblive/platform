@@ -20,7 +20,7 @@ import (
 )
 
 func TestGetCompetition(t *testing.T) {
-	fakedCompetitionID := testutils.RandomResourceID[domain.CompetitionID]()
+	fakedCompetitionID := testutils.RandomCompetitionID()
 
 	fakedCompetition := domain.Competition{
 		ID: fakedCompetitionID,
@@ -45,7 +45,7 @@ func TestGetCompetition(t *testing.T) {
 }
 
 func TestGetScoreboard(t *testing.T) {
-	fakedCompetitionID := testutils.RandomResourceID[domain.CompetitionID]()
+	fakedCompetitionID := testutils.RandomCompetitionID()
 	fakedCategoryID := testutils.RandomResourceID[domain.CategoryID]()
 
 	mockedRepo := new(repositoryMock)
@@ -141,7 +141,7 @@ func TestGetScoreboard(t *testing.T) {
 }
 
 func TestGetScoreboard_Empty(t *testing.T) {
-	fakedCompetitionID := testutils.RandomResourceID[domain.CompetitionID]()
+	fakedCompetitionID := testutils.RandomCompetitionID()
 
 	mockedRepo := new(repositoryMock)
 
@@ -170,13 +170,13 @@ func TestGetCompetitionsByUser(t *testing.T) {
 	}
 	fakedCompetitions := []domain.Competition{
 		{
-			ID: testutils.RandomResourceID[domain.CompetitionID](),
+			ID: testutils.RandomCompetitionID(),
 			Ownership: domain.OwnershipData{
 				OrganizerID: testutils.RandomResourceID[domain.OrganizerID](),
 			},
 		},
 		{
-			ID: testutils.RandomResourceID[domain.CompetitionID](),
+			ID: testutils.RandomCompetitionID(),
 			Ownership: domain.OwnershipData{
 				OrganizerID: testutils.RandomResourceID[domain.OrganizerID](),
 			},
@@ -281,13 +281,14 @@ func TestGetCompetitionsByUser(t *testing.T) {
 }
 
 func TestCreateCompetition(t *testing.T) {
+	fakedUserID := testutils.RandomResourceID[domain.UserID]()
 	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
 	fakedOwnership := domain.OwnershipData{
 		OrganizerID: fakedOrganizerID,
 	}
-	fakedCompetitionID := testutils.RandomResourceID[domain.CompetitionID]()
+	fakedCompetitionID := testutils.RandomCompetitionID()
 
-	makeMocks := func() (*repositoryMock, *authorizerMock) {
+	makeMocks := func() (*repositoryMock, *authorizerMock, *uuidGeneratorMock) {
 		mockedRepo := new(repositoryMock)
 
 		mockedRepo.
@@ -298,13 +299,24 @@ func TestCreateCompetition(t *testing.T) {
 			}, nil)
 
 		mockedAuthorizer := new(authorizerMock)
+		mockedUUIDGenerator := new(uuidGeneratorMock)
 
-		return mockedRepo, mockedAuthorizer
+		mockedAuthorizer.
+			On("GetAuthentication", mock.Anything).
+			Return(domain.Authentication{Username: "creator"}, nil).
+			Maybe()
+		mockedRepo.
+			On("GetUserByUsername", mock.Anything, nil, "creator").
+			Return(domain.User{ID: fakedUserID}, nil).
+			Maybe()
+
+		return mockedRepo, mockedAuthorizer, mockedUUIDGenerator
 	}
 
 	t.Run("HappyCase", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			mockedRepo, mockedAuthorizer := makeMocks()
+			mockedRepo, mockedAuthorizer, mockedUUIDGenerator := makeMocks()
+			mockedUUIDGenerator.On("Generate").Return(fakedCompetitionID).Once()
 
 			mockedAuthorizer.
 				On("HasOwnership", mock.Anything, fakedOwnership).
@@ -317,10 +329,10 @@ func TestCreateCompetition(t *testing.T) {
 			mockedRepo.
 				On("StoreCompetition", mock.Anything, nil,
 					domain.Competition{
+						ID:                 fakedCompetitionID,
 						Ownership:          fakedOwnership,
 						Location:           "The garage",
 						Country:            "SE",
-						SeriesID:           0,
 						Name:               "Swedish Championships",
 						Description:        "Who is the best climber in Sweden?",
 						QualifyingProblems: 10,
@@ -332,6 +344,7 @@ func TestCreateCompetition(t *testing.T) {
 						Info:               "No rules!",
 						GracePeriod:        time.Hour,
 						Created:            time.Now(),
+						CreatedBy:          fakedUserID,
 						NameRetentionTime:  14 * 24 * time.Hour,
 					},
 				).
@@ -340,7 +353,6 @@ func TestCreateCompetition(t *testing.T) {
 					Ownership:          fakedOwnership,
 					Location:           "The garage",
 					Country:            "SE",
-					SeriesID:           0,
 					Name:               "Swedish Championships",
 					Description:        "Who is the best climber in Sweden?",
 					QualifyingProblems: 10,
@@ -352,12 +364,14 @@ func TestCreateCompetition(t *testing.T) {
 					Info:               "No rules!",
 					GracePeriod:        time.Hour,
 					Created:            time.Now(),
+					CreatedBy:          fakedUserID,
 					NameRetentionTime:  14 * 24 * time.Hour,
 				}, nil)
 
 			ucase := usecases.CompetitionUseCase{
-				Repo:       mockedRepo,
-				Authorizer: mockedAuthorizer,
+				UUIDGenerator: mockedUUIDGenerator,
+				Repo:          mockedRepo,
+				Authorizer:    mockedAuthorizer,
 			}
 
 			competition, err := ucase.CreateCompetition(context.Background(), fakedOrganizerID, domain.CompetitionTemplate{
@@ -395,15 +409,18 @@ func TestCreateCompetition(t *testing.T) {
 			assert.Empty(t, competition.TimeBegin)
 			assert.Empty(t, competition.TimeEnd)
 			assert.Equal(t, time.Now(), competition.Created)
+			assert.Equal(t, fakedUserID, competition.CreatedBy)
 			assert.Equal(t, 14*24*time.Hour, competition.NameRetentionTime)
 
 			mockedRepo.AssertExpectations(t)
 			mockedAuthorizer.AssertExpectations(t)
+			mockedUUIDGenerator.AssertExpectations(t)
 		})
 	})
 
 	t.Run("ValidatorIsInvoked", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks()
+		mockedRepo, mockedAuthorizer, mockedUUIDGenerator := makeMocks()
+		mockedUUIDGenerator.On("Generate").Return(fakedCompetitionID).Once()
 
 		mockedAuthorizer.
 			On("HasOwnership", mock.Anything, fakedOwnership).
@@ -414,8 +431,9 @@ func TestCreateCompetition(t *testing.T) {
 			Return([]domain.Competition{}, nil)
 
 		ucase := usecases.CompetitionUseCase{
-			Repo:       mockedRepo,
-			Authorizer: mockedAuthorizer,
+			UUIDGenerator: mockedUUIDGenerator,
+			Repo:          mockedRepo,
+			Authorizer:    mockedAuthorizer,
 		}
 
 		_, err := ucase.CreateCompetition(context.Background(), fakedOrganizerID, domain.CompetitionTemplate{})
@@ -425,11 +443,13 @@ func TestCreateCompetition(t *testing.T) {
 
 		mockedRepo.AssertExpectations(t)
 		mockedAuthorizer.AssertExpectations(t)
+		mockedUUIDGenerator.AssertExpectations(t)
 	})
 
 	t.Run("InfoIsSanitized", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			mockedRepo, mockedAuthorizer := makeMocks()
+			mockedRepo, mockedAuthorizer, mockedUUIDGenerator := makeMocks()
+			mockedUUIDGenerator.On("Generate").Return(fakedCompetitionID).Once()
 
 			mockedAuthorizer.
 				On("HasOwnership", mock.Anything, fakedOwnership).
@@ -442,6 +462,7 @@ func TestCreateCompetition(t *testing.T) {
 			mockedRepo.
 				On("StoreCompetition", mock.Anything, nil,
 					domain.Competition{
+						ID:                 fakedCompetitionID,
 						Ownership:          fakedOwnership,
 						Location:           "The garage",
 						Country:            "SE",
@@ -454,9 +475,11 @@ func TestCreateCompetition(t *testing.T) {
 						GracePeriod:        time.Hour,
 						NameRetentionTime:  14 * 24 * time.Hour,
 						Created:            time.Now(),
+						CreatedBy:          fakedUserID,
 					},
 				).
 				Return(domain.Competition{
+					ID:                 fakedCompetitionID,
 					Ownership:          fakedOwnership,
 					Location:           "The garage",
 					Country:            "SE",
@@ -469,11 +492,13 @@ func TestCreateCompetition(t *testing.T) {
 					GracePeriod:        time.Hour,
 					NameRetentionTime:  14 * 24 * time.Hour,
 					Created:            time.Now(),
+					CreatedBy:          fakedUserID,
 				}, nil)
 
 			ucase := usecases.CompetitionUseCase{
-				Repo:       mockedRepo,
-				Authorizer: mockedAuthorizer,
+				UUIDGenerator: mockedUUIDGenerator,
+				Repo:          mockedRepo,
+				Authorizer:    mockedAuthorizer,
 			}
 
 			competition, err := ucase.CreateCompetition(context.Background(), fakedOrganizerID, domain.CompetitionTemplate{
@@ -494,12 +519,13 @@ func TestCreateCompetition(t *testing.T) {
 
 			mockedRepo.AssertExpectations(t)
 			mockedAuthorizer.AssertExpectations(t)
+			mockedUUIDGenerator.AssertExpectations(t)
 		})
 	})
 
 	t.Run("LimitExceeded", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			mockedRepo, mockedAuthorizer := makeMocks()
+			mockedRepo, mockedAuthorizer, mockedUUIDGenerator := makeMocks()
 
 			mockedAuthorizer.
 				On("HasOwnership", mock.Anything, fakedOwnership).
@@ -516,8 +542,9 @@ func TestCreateCompetition(t *testing.T) {
 				Return(recentCompetitions, nil)
 
 			ucase := usecases.CompetitionUseCase{
-				Repo:       mockedRepo,
-				Authorizer: mockedAuthorizer,
+				UUIDGenerator: mockedUUIDGenerator,
+				Repo:          mockedRepo,
+				Authorizer:    mockedAuthorizer,
 			}
 
 			_, err := ucase.CreateCompetition(context.Background(), fakedOrganizerID, domain.CompetitionTemplate{})
@@ -526,12 +553,14 @@ func TestCreateCompetition(t *testing.T) {
 
 			mockedRepo.AssertExpectations(t)
 			mockedAuthorizer.AssertExpectations(t)
+			mockedUUIDGenerator.AssertExpectations(t)
 		})
 	})
 
 	t.Run("ArchivedCompetitionsDoNotCountTowardsLimit", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			mockedRepo, mockedAuthorizer := makeMocks()
+			mockedRepo, mockedAuthorizer, mockedUUIDGenerator := makeMocks()
+			mockedUUIDGenerator.On("Generate").Return(fakedCompetitionID).Once()
 
 			mockedAuthorizer.
 				On("HasOwnership", mock.Anything, fakedOwnership).
@@ -549,6 +578,7 @@ func TestCreateCompetition(t *testing.T) {
 				Return(competitions, nil)
 
 			storedCompetition := domain.Competition{
+				ID: fakedCompetitionID,
 				Ownership: domain.OwnershipData{
 					OrganizerID: fakedOrganizerID,
 				},
@@ -561,6 +591,7 @@ func TestCreateCompetition(t *testing.T) {
 				GracePeriod:        time.Hour,
 				NameRetentionTime:  14 * 24 * time.Hour,
 				Created:            time.Now(),
+				CreatedBy:          fakedUserID,
 			}
 
 			mockedRepo.
@@ -568,8 +599,9 @@ func TestCreateCompetition(t *testing.T) {
 				Return(storedCompetition, nil)
 
 			ucase := usecases.CompetitionUseCase{
-				Repo:       mockedRepo,
-				Authorizer: mockedAuthorizer,
+				UUIDGenerator: mockedUUIDGenerator,
+				Repo:          mockedRepo,
+				Authorizer:    mockedAuthorizer,
 			}
 
 			_, err := ucase.CreateCompetition(context.Background(), fakedOrganizerID, domain.CompetitionTemplate{
@@ -587,19 +619,21 @@ func TestCreateCompetition(t *testing.T) {
 
 			mockedRepo.AssertExpectations(t)
 			mockedAuthorizer.AssertExpectations(t)
+			mockedUUIDGenerator.AssertExpectations(t)
 		})
 	})
 
 	t.Run("BadCredentials", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks()
+		mockedRepo, mockedAuthorizer, mockedUUIDGenerator := makeMocks()
 
 		mockedAuthorizer.
 			On("HasOwnership", mock.Anything, fakedOwnership).
 			Return(domain.NilRole, domain.ErrNoOwnership)
 
 		ucase := usecases.CompetitionUseCase{
-			Repo:       mockedRepo,
-			Authorizer: mockedAuthorizer,
+			UUIDGenerator: mockedUUIDGenerator,
+			Repo:          mockedRepo,
+			Authorizer:    mockedAuthorizer,
 		}
 
 		_, err := ucase.CreateCompetition(context.Background(), fakedOrganizerID, domain.CompetitionTemplate{})
@@ -608,12 +642,14 @@ func TestCreateCompetition(t *testing.T) {
 
 		mockedRepo.AssertExpectations(t)
 		mockedAuthorizer.AssertExpectations(t)
+		mockedUUIDGenerator.AssertExpectations(t)
 	})
 }
 
 func TestDuplicateCompetition(t *testing.T) {
-	fakedCompetitionID := testutils.RandomResourceID[domain.CompetitionID]()
-	fakedDuplicatedCompetitionID := testutils.RandomResourceID[domain.CompetitionID]()
+	fakedUserID := testutils.RandomResourceID[domain.UserID]()
+	fakedCompetitionID := testutils.RandomCompetitionID()
+	fakedDuplicatedCompetitionID := testutils.RandomCompetitionID()
 	fakedCategoryID := testutils.RandomResourceID[domain.CategoryID]()
 	fakedProblemID := testutils.RandomResourceID[domain.ProblemID]()
 	fakedOwnership := domain.OwnershipData{
@@ -627,9 +663,9 @@ func TestDuplicateCompetition(t *testing.T) {
 		ID:                 fakedCompetitionID,
 		Ownership:          fakedOwnership,
 		Location:           "The garage",
-		SeriesID:           testutils.RandomResourceID[domain.SeriesID](),
 		Name:               "Original Competition",
 		Created:            timeBegin.Add(-24 * time.Hour),
+		CreatedBy:          testutils.RandomResourceID[domain.UserID](),
 		Country:            "SE",
 		Description:        "Who is the best climber in Sweden?",
 		QualifyingProblems: 10,
@@ -673,23 +709,35 @@ func TestDuplicateCompetition(t *testing.T) {
 		},
 	}
 
-	makeMocks := func() (*repositoryMock, *authorizerMock) {
+	makeMocks := func() (*repositoryMock, *authorizerMock, *uuidGeneratorMock) {
 		mockedRepo := new(repositoryMock)
 		mockedAuthorizer := new(authorizerMock)
+		mockedUUIDGenerator := new(uuidGeneratorMock)
 
-		return mockedRepo, mockedAuthorizer
+		return mockedRepo, mockedAuthorizer, mockedUUIDGenerator
 	}
 
 	t.Run("HappyCase", func(t *testing.T) {
 		synctest.Test(t, func(t *testing.T) {
-			mockedRepo, mockedAuthorizer := makeMocks()
+			mockedRepo, mockedAuthorizer, mockedUUIDGenerator := makeMocks()
+			mockedUUIDGenerator.On("Generate").Return(fakedDuplicatedCompetitionID).Once()
 
 			fakedDuplicatedCompetition := fakedCompetition
 			fakedDuplicatedCompetition.ID = fakedDuplicatedCompetitionID
 			fakedDuplicatedCompetition.Name = "Original Competition (Copy)"
 			fakedDuplicatedCompetition.Created = time.Now()
+			fakedDuplicatedCompetition.CreatedBy = fakedUserID
 			fakedDuplicatedCompetition.DuplicatedFrom = fakedCompetitionID
 			fakedDuplicatedCompetition.NameRetentionTime = 30 * 24 * time.Hour
+
+			mockedAuthorizer.
+				On("GetAuthentication", mock.Anything).
+				Return(domain.Authentication{Username: "duplicator"}, nil).
+				Once()
+			mockedRepo.
+				On("GetUserByUsername", mock.Anything, nil, "duplicator").
+				Return(domain.User{ID: fakedUserID}, nil).
+				Once()
 
 			mockedRepo.
 				On("GetCompetitionsByOrganizer", mock.Anything, nil, fakedOwnership.OrganizerID).
@@ -720,7 +768,6 @@ func TestDuplicateCompetition(t *testing.T) {
 			mockedRepo.
 				On("StoreCompetition", mock.Anything, mockedTx, mock.MatchedBy(func(competition domain.Competition) bool {
 					expected := fakedDuplicatedCompetition
-					expected.ID = 0
 
 					return competition == expected
 				})).
@@ -751,8 +798,9 @@ func TestDuplicateCompetition(t *testing.T) {
 				Return(nil)
 
 			ucase := usecases.CompetitionUseCase{
-				Repo:       mockedRepo,
-				Authorizer: mockedAuthorizer,
+				Repo:          mockedRepo,
+				Authorizer:    mockedAuthorizer,
+				UUIDGenerator: mockedUUIDGenerator,
 			}
 
 			duplicatedCompetition, err := ucase.DuplicateCompetition(context.Background(), fakedCompetitionID, domain.CompetitionDuplicationRequest{
@@ -766,7 +814,6 @@ func TestDuplicateCompetition(t *testing.T) {
 			assert.Equal(t, "Original Competition (Copy)", duplicatedCompetition.Name)
 			assert.Equal(t, fakedOwnership, duplicatedCompetition.Ownership)
 			assert.Equal(t, "The garage", duplicatedCompetition.Location)
-			assert.Equal(t, fakedCompetition.SeriesID, duplicatedCompetition.SeriesID)
 			assert.Equal(t, "Who is the best climber in Sweden?", duplicatedCompetition.Description)
 			assert.Equal(t, 10, duplicatedCompetition.QualifyingProblems)
 			assert.Equal(t, 7, duplicatedCompetition.Finalists)
@@ -781,15 +828,17 @@ func TestDuplicateCompetition(t *testing.T) {
 			assert.NotZero(t, timeEnd, duplicatedCompetition.TimeEnd)
 			assert.Equal(t, time.Now(), duplicatedCompetition.Created)
 			assert.NotEqual(t, fakedCompetition.Created, duplicatedCompetition.Created)
+			assert.Equal(t, fakedUserID, duplicatedCompetition.CreatedBy)
 			assert.Equal(t, fakedCompetitionID, duplicatedCompetition.DuplicatedFrom)
 
 			mockedRepo.AssertExpectations(t)
 			mockedAuthorizer.AssertExpectations(t)
+			mockedUUIDGenerator.AssertExpectations(t)
 		})
 	})
 
 	t.Run("BadCredentials", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks()
+		mockedRepo, mockedAuthorizer, mockedUUIDGenerator := makeMocks()
 
 		mockedAuthorizer.
 			On("HasOwnership", mock.Anything, fakedOwnership).
@@ -800,8 +849,9 @@ func TestDuplicateCompetition(t *testing.T) {
 			Return(fakedCompetition, nil)
 
 		ucase := usecases.CompetitionUseCase{
-			Repo:       mockedRepo,
-			Authorizer: mockedAuthorizer,
+			Repo:          mockedRepo,
+			Authorizer:    mockedAuthorizer,
+			UUIDGenerator: mockedUUIDGenerator,
 		}
 
 		_, err := ucase.DuplicateCompetition(context.Background(), fakedCompetitionID, domain.CompetitionDuplicationRequest{})
@@ -810,10 +860,11 @@ func TestDuplicateCompetition(t *testing.T) {
 
 		mockedRepo.AssertExpectations(t)
 		mockedAuthorizer.AssertExpectations(t)
+		mockedUUIDGenerator.AssertExpectations(t)
 	})
 
 	t.Run("CompetitionArchived", func(t *testing.T) {
-		mockedRepo, mockedAuthorizer := makeMocks()
+		mockedRepo, mockedAuthorizer, mockedUUIDGenerator := makeMocks()
 
 		mockedAuthorizer.
 			On("HasOwnership", mock.Anything, fakedOwnership).
@@ -828,8 +879,9 @@ func TestDuplicateCompetition(t *testing.T) {
 			}, nil)
 
 		ucase := usecases.CompetitionUseCase{
-			Repo:       mockedRepo,
-			Authorizer: mockedAuthorizer,
+			Repo:          mockedRepo,
+			Authorizer:    mockedAuthorizer,
+			UUIDGenerator: mockedUUIDGenerator,
 		}
 
 		_, err := ucase.DuplicateCompetition(context.Background(), fakedCompetitionID, domain.CompetitionDuplicationRequest{})
@@ -838,11 +890,12 @@ func TestDuplicateCompetition(t *testing.T) {
 
 		mockedRepo.AssertExpectations(t)
 		mockedAuthorizer.AssertExpectations(t)
+		mockedUUIDGenerator.AssertExpectations(t)
 	})
 }
 
 func TestTransferCompetition(t *testing.T) {
-	fakedCompetitionID := testutils.RandomResourceID[domain.CompetitionID]()
+	fakedCompetitionID := testutils.RandomCompetitionID()
 	fakedOldOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
 	fakedNewOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
 	fakedCategoryID := testutils.RandomResourceID[domain.CategoryID]()
@@ -851,7 +904,6 @@ func TestTransferCompetition(t *testing.T) {
 	fakedRaffleID := testutils.RandomResourceID[domain.RaffleID]()
 	fakedRaffleWinnerID := testutils.RandomResourceID[domain.RaffleWinnerID]()
 	fakedTickID := testutils.RandomResourceID[domain.TickID]()
-	fakedSeriesID := testutils.RandomResourceID[domain.SeriesID]()
 
 	now := time.Now()
 
@@ -865,8 +917,8 @@ func TestTransferCompetition(t *testing.T) {
 		ID:                 fakedCompetitionID,
 		Ownership:          fakedOldOwnership,
 		Location:           "Stockholm Climbing Center",
-		SeriesID:           fakedSeriesID,
 		Name:               "Swedish Open 2025",
+		CreatedBy:          testutils.RandomResourceID[domain.UserID](),
 		Description:        "National bouldering championship",
 		QualifyingProblems: 8,
 		Finalists:          6,
@@ -1020,7 +1072,6 @@ func TestTransferCompetition(t *testing.T) {
 				ID:                 fakedCompetitionID,
 				Ownership:          fakedNewOwnership,
 				Location:           "Stockholm Climbing Center",
-				SeriesID:           fakedSeriesID,
 				Name:               "Swedish Open 2025",
 				Description:        "National bouldering championship",
 				QualifyingProblems: 8,
@@ -1034,6 +1085,7 @@ func TestTransferCompetition(t *testing.T) {
 				TimeBegin:          fakedCompetition.TimeBegin,
 				TimeEnd:            fakedCompetition.TimeEnd,
 				Created:            fakedCompetition.Created,
+				CreatedBy:          fakedCompetition.CreatedBy,
 			}).
 			Return(domain.Competition{}, nil)
 
@@ -1224,7 +1276,7 @@ func TestTransferCompetition(t *testing.T) {
 func TestPatchCompetition(t *testing.T) {
 	t.Parallel()
 
-	fakedCompetitionID := testutils.RandomResourceID[domain.CompetitionID]()
+	fakedCompetitionID := testutils.RandomCompetitionID()
 	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
 	fakedOwnership := domain.OwnershipData{
 		OrganizerID: fakedOrganizerID,
@@ -1262,7 +1314,6 @@ func TestPatchCompetition(t *testing.T) {
 					Ownership:          fakedOwnership,
 					Location:           "The garage",
 					Country:            "SE",
-					SeriesID:           domain.SeriesID(1),
 					Name:               "Swedish Championships",
 					Description:        "Who is the best climber in Sweden?",
 					QualifyingProblems: 20,
@@ -1281,7 +1332,6 @@ func TestPatchCompetition(t *testing.T) {
 				Ownership:          fakedOwnership,
 				Location:           "The garage",
 				Country:            "SE",
-				SeriesID:           domain.SeriesID(1),
 				Name:               "Swedish Championships",
 				Description:        "Who is the best climber in Sweden?",
 				QualifyingProblems: 20,
@@ -1316,7 +1366,6 @@ func TestPatchCompetition(t *testing.T) {
 		patch := domain.CompetitionPatch{
 			Location:           domain.NewPatch("The garage"),
 			Country:            domain.NewPatch("SE"),
-			SeriesID:           domain.NewPatch(domain.SeriesID(1)),
 			Name:               domain.NewPatch("Swedish Championships"),
 			Description:        domain.NewPatch("Who is the best climber in Sweden?"),
 			QualifyingProblems: domain.NewPatch(20),
@@ -1334,7 +1383,6 @@ func TestPatchCompetition(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "The garage", competition.Location)
 		assert.Equal(t, "SE", competition.Country)
-		assert.Equal(t, domain.SeriesID(1), competition.SeriesID)
 		assert.Equal(t, "Swedish Championships", competition.Name)
 		assert.Equal(t, "Who is the best climber in Sweden?", competition.Description)
 		assert.Equal(t, 20, competition.QualifyingProblems)
@@ -1439,7 +1487,7 @@ func TestPatchCompetition(t *testing.T) {
 }
 
 func TestArchiveCompetition(t *testing.T) {
-	fakedCompetitionID := testutils.RandomResourceID[domain.CompetitionID]()
+	fakedCompetitionID := testutils.RandomCompetitionID()
 	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
 	fakedOwnership := domain.OwnershipData{
 		OrganizerID: fakedOrganizerID,
@@ -1546,7 +1594,7 @@ func TestArchiveCompetition(t *testing.T) {
 }
 
 func TestRestoreCompetition(t *testing.T) {
-	fakedCompetitionID := testutils.RandomResourceID[domain.CompetitionID]()
+	fakedCompetitionID := testutils.RandomCompetitionID()
 	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
 	fakedOwnership := domain.OwnershipData{
 		OrganizerID: fakedOrganizerID,

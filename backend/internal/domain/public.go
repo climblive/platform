@@ -83,7 +83,6 @@ type Competition struct {
 	ArchivedAt            time.Time     `json:"archivedAt,omitzero"`
 	Location              string        `json:"location,omitzero"`
 	Country               string        `json:"country"`
-	SeriesID              SeriesID      `json:"seriesId,omitzero"`
 	Name                  string        `json:"name"`
 	Description           string        `json:"description,omitzero"`
 	QualifyingProblems    int           `json:"qualifyingProblems"`
@@ -98,6 +97,7 @@ type Competition struct {
 	TimeBegin             time.Time     `json:"timeBegin,omitzero"`
 	TimeEnd               time.Time     `json:"timeEnd,omitzero"`
 	Created               time.Time     `json:"created"`
+	CreatedBy             UserID        `json:"-"`
 	DuplicatedFrom        CompetitionID `json:"duplicatedFrom,omitzero"`
 	RegisteredCompetitors int           `json:"registeredCompetitors"`
 }
@@ -105,7 +105,6 @@ type Competition struct {
 type CompetitionTemplate struct {
 	Location           string        `json:"location,omitzero"`
 	Country            string        `json:"country"`
-	SeriesID           SeriesID      `json:"seriesId,omitzero"`
 	Name               string        `json:"name"`
 	Description        string        `json:"description,omitzero"`
 	QualifyingProblems int           `json:"qualifyingProblems"`
@@ -122,7 +121,6 @@ type CompetitionTemplate struct {
 type CompetitionPatch struct {
 	Location           Patch[string]        `json:"location,omitzero" tstype:"string"`
 	Country            Patch[string]        `json:"country,omitzero" tstype:"string"`
-	SeriesID           Patch[SeriesID]      `json:"seriesId,omitzero" tstype:"number"`
 	Name               Patch[string]        `json:"name,omitzero" tstype:"string"`
 	Description        Patch[string]        `json:"description,omitzero" tstype:"string"`
 	QualifyingProblems Patch[int]           `json:"qualifyingProblems,omitzero" tstype:"number"`
@@ -244,12 +242,6 @@ type Result struct {
 	Placement    int          `json:"placement"`
 	Finalist     bool         `json:"finalist"`
 	RankOrder    int          `json:"rankOrder"`
-}
-
-type Series struct {
-	ID        SeriesID      `json:"id"`
-	Ownership OwnershipData `json:"-"`
-	Name      string        `json:"name"`
 }
 
 type ScoreboardEntry struct {

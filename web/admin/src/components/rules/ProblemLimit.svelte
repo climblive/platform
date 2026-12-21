@@ -1,8 +1,6 @@
 <script lang="ts">
-  import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/checkbox/checkbox.js";
   import WaCheckbox from "@awesome.me/webawesome/dist/components/checkbox/checkbox.js";
-  import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/number-input/number-input.js";
   import { SaveIndicator } from "@climblive/lib/components";
   import { GenericForm, name } from "@climblive/lib/forms";
@@ -63,29 +61,19 @@
         {/if}
       {/snippet}
       {#snippet footer()}
-        <div class="controls">
-          {#if enabled}
-            {#if competition.pooledPoints}
-              <wa-callout variant="warning" size="small">
-                <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
-                This setting in combination with pooled points may lead to unintuitive
-                scoring results.
-              </wa-callout>
-            {/if}
-
-            <wa-number-input
-              size="s"
-              disabled={!competition.usePoints}
-              {@attach name("qualifyingProblems")}
-              label="Limit"
-              required
-              min={0}
-              max={65536}
-              defaultValue={competition.qualifyingProblems || 10}
-              oninput={() => debouncedSubmit(form)}
-            ></wa-number-input>
-          {/if}
-        </div>
+        {#if enabled}
+          <wa-number-input
+            size="s"
+            disabled={!competition.usePoints}
+            {@attach name("qualifyingProblems")}
+            label="Limit"
+            required
+            min={0}
+            max={65536}
+            defaultValue={competition.qualifyingProblems || 10}
+            oninput={() => debouncedSubmit(form)}
+          ></wa-number-input>
+        {/if}
       {/snippet}
     </RuleOptionCard>
   {/snippet}
@@ -94,17 +82,5 @@
 <style>
   wa-number-input {
     width: 100%;
-  }
-
-  wa-callout {
-    width: 100%;
-    margin-bottom: var(--wa-space-xs);
-  }
-
-  .controls {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wa-space-xs);
-    align-items: end;
   }
 </style>

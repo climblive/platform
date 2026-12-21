@@ -12,19 +12,17 @@ import (
 type Category struct {
 	ID            int32
 	OrganizerID   int32
-	CompetitionID int32
+	CompetitionID string
 	Name          string
 	Description   sql.NullString
-	Color         sql.NullString
 	TimeBegin     time.Time
 	TimeEnd       time.Time
 }
 
 type Competition struct {
-	ID                 int32
+	ID                 string
 	OrganizerID        int32
 	ArchivedAt         sql.NullTime
-	SeriesID           sql.NullInt32
 	Name               string
 	Description        sql.NullString
 	Location           sql.NullString
@@ -39,13 +37,14 @@ type Competition struct {
 	GracePeriod        int32
 	NameRetentionTime  int32
 	Created            time.Time
-	DuplicatedFrom     sql.NullInt32
+	CreatedBy          sql.NullInt32
+	DuplicatedFrom     sql.NullString
 }
 
 type Competitor struct {
 	ID                  int32
 	OrganizerID         int32
-	CompetitionID       int32
+	CompetitionID       string
 	RegistrationCode    string
 	Name                sql.NullString
 	CategoryID          sql.NullInt32
@@ -70,7 +69,7 @@ type OrganizerInvite struct {
 type Problem struct {
 	ID                 int32
 	OrganizerID        int32
-	CompetitionID      int32
+	CompetitionID      string
 	Label              string
 	HoldColorPrimary   string
 	HoldColorSecondary sql.NullString
@@ -86,7 +85,7 @@ type Problem struct {
 type Raffle struct {
 	ID            int32
 	OrganizerID   int32
-	CompetitionID int32
+	CompetitionID string
 }
 
 type RaffleWinner struct {
@@ -106,16 +105,10 @@ type Result struct {
 	RankOrder    int32
 }
 
-type Series struct {
-	ID          int32
-	OrganizerID int32
-	Name        string
-}
-
 type Tick struct {
 	ID            int32
 	OrganizerID   int32
-	CompetitionID int32
+	CompetitionID string
 	CompetitorID  int32
 	ProblemID     int32
 	Timestamp     time.Time

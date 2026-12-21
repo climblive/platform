@@ -1,47 +1,47 @@
 -- name: GetCompetitor :one
-SELECT sqlc.embed(contender), result.*
-FROM contender
-LEFT JOIN result ON result.contender_id = id
+SELECT sqlc.embed(competitor), result.*
+FROM competitor
+LEFT JOIN result ON result.competitor_id = id
 WHERE id = ?;
 
 -- name: GetCompetitorByCode :one
-SELECT sqlc.embed(contender), result.*
-FROM contender
-LEFT JOIN result ON result.contender_id = id
+SELECT sqlc.embed(competitor), result.*
+FROM competitor
+LEFT JOIN result ON result.competitor_id = id
 WHERE registration_code = ?;
 
 -- name: GetCompetitorsByCategory :many
-SELECT sqlc.embed(contender), result.*
-FROM contender
-LEFT JOIN result ON result.contender_id = id
-WHERE class_id = sqlc.arg(category_id);
+SELECT sqlc.embed(competitor), result.*
+FROM competitor
+LEFT JOIN result ON result.competitor_id = id
+WHERE category_id = sqlc.arg(category_id);
 
 -- name: GetCompetitorsByCompetition :many
-SELECT sqlc.embed(contender), result.*
-FROM contender
-LEFT JOIN result ON result.contender_id = id
-WHERE contest_id = sqlc.arg(competition_id);
+SELECT sqlc.embed(competitor), result.*
+FROM competitor
+LEFT JOIN result ON result.competitor_id = id
+WHERE competition_id = sqlc.arg(competition_id);
 
 -- name: DeleteCompetitor :exec
-DELETE FROM contender
+DELETE FROM competitor
 WHERE id = ?;
 
 -- name: CountCompetitors :one
 SELECT COUNT(*)
-FROM contender
-WHERE contest_id = sqlc.arg(competition_id);
+FROM competitor
+WHERE competition_id = sqlc.arg(competition_id);
 
 -- name: UpsertCompetitor :execlastid
 INSERT INTO
-	contender (id, organizer_id, contest_id, registration_code, name, class_id, entered, disqualified, withdrawn_from_finals, scrubbed_at, scrub_before)
+	competitor (id, organizer_id, competition_id, registration_code, name, category_id, entered, disqualified, withdrawn_from_finals, scrubbed_at, scrub_before)
 VALUES
 	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
     organizer_id = VALUES(organizer_id),
-    contest_id = VALUES(contest_id),
+    competition_id = VALUES(competition_id),
     registration_code = VALUES(registration_code),
     name = VALUES(name),
-    class_id = VALUES(class_id),
+    category_id = VALUES(category_id),
     entered = VALUES(entered),
     disqualified = VALUES(disqualified),
     withdrawn_from_finals = VALUES(withdrawn_from_finals),
@@ -50,7 +50,7 @@ ON DUPLICATE KEY UPDATE
 
 -- name: UpsertResult :exec
 INSERT INTO
-    result (contender_id, timestamp, score, placement, finalist, rank_order)
+    result (competitor_id, timestamp, score, placement, finalist, rank_order)
 VALUES
     (?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
@@ -62,56 +62,54 @@ ON DUPLICATE KEY UPDATE
 
 -- name: GetCategory :one
 SELECT *
-FROM comp_class
+FROM category
 WHERE id = ?;
 
 -- name: GetCategoriesByCompetition :many
 SELECT *
-FROM comp_class
-WHERE contest_id = sqlc.arg(competition_id);
+FROM category
+WHERE competition_id = sqlc.arg(competition_id);
 
 -- name: DeleteCategory :exec
-DELETE FROM comp_class
+DELETE FROM category
 WHERE id = ?;
 
 -- name: UpsertCategory :execlastid
 INSERT INTO 
-	comp_class (id, organizer_id, contest_id, name, description, color, time_begin, time_end)
+	category (id, organizer_id, competition_id, name, description, time_begin, time_end)
 VALUES 
-	(?, ?, ?, ?, ?, ?, ?, ?)
+	(?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
     organizer_id = VALUES(organizer_id),
-    contest_id = VALUES(contest_id),
+    competition_id = VALUES(competition_id),
     name = VALUES(name),
     description = VALUES(description),
-    color = VALUES(color),
     time_begin = VALUES(time_begin),
     time_end = VALUES(time_end);
 
 -- name: GetCompetition :one
-SELECT sqlc.embed(contest), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
-FROM contest
-LEFT JOIN comp_class cc ON cc.contest_id = contest.id
-LEFT JOIN contender c ON c.contest_id = contest.id
-WHERE contest.id = ?
-GROUP BY contest.id;
+SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
+FROM competition
+LEFT JOIN category cc ON cc.competition_id = competition.id
+LEFT JOIN competitor c ON c.competition_id = competition.id
+WHERE competition.id = ?
+GROUP BY competition.id;
 
 -- name: GetAllCompetitions :many
-SELECT sqlc.embed(contest), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
-FROM contest
-LEFT JOIN comp_class cc ON cc.contest_id = contest.id
-LEFT JOIN contender c ON c.contest_id = contest.id
-GROUP BY contest.id;
+SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
+FROM competition
+LEFT JOIN category cc ON cc.competition_id = competition.id
+LEFT JOIN competitor c ON c.competition_id = competition.id
+GROUP BY competition.id;
 
--- name: UpsertCompetition :execlastid
+-- name: UpsertCompetition :exec
 INSERT INTO 
-	contest (id, organizer_id, archived_at, series_id, name, description, location, country, qualifying_problems, finalists, use_points, pooled_points, max_attempts, point_deduction, info, grace_period, name_retention_time, created, duplicated_from)
+	competition (id, organizer_id, archived_at, name, description, location, country, qualifying_problems, finalists, use_points, pooled_points, max_attempts, point_deduction, info, grace_period, name_retention_time, created, created_by, duplicated_from)
 VALUES 
 	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
     organizer_id = VALUES(organizer_id),
     archived_at = VALUES(archived_at),
-    series_id = VALUES(series_id),
     name = VALUES(name),
     description = VALUES(description),
     location = VALUES(location),
@@ -126,36 +124,37 @@ ON DUPLICATE KEY UPDATE
     grace_period = VALUES(grace_period),
     name_retention_time = VALUES(name_retention_time),
     created = VALUES(created),
+    created_by = VALUES(created_by),
     duplicated_from = VALUES(duplicated_from);
 
 -- name: DeleteCompetition :exec
-DELETE FROM contest
+DELETE FROM competition
 WHERE id = ?;
 
 -- name: GetCompetitionsByOrganizer :many
-SELECT sqlc.embed(contest), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
-FROM contest
-LEFT JOIN comp_class cc ON cc.contest_id = contest.id
-LEFT JOIN contender c ON c.contest_id = contest.id
-WHERE contest.organizer_id = ?
-GROUP BY contest.id;
+SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
+FROM competition
+LEFT JOIN category cc ON cc.competition_id = competition.id
+LEFT JOIN competitor c ON c.competition_id = competition.id
+WHERE competition.organizer_id = ?
+GROUP BY competition.id;
 
 -- name: GetCompetitionsByUser :many
-SELECT sqlc.embed(contest), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
-FROM contest
-JOIN user_organizer uo ON uo.organizer_id = contest.organizer_id
-LEFT JOIN comp_class cc ON cc.contest_id = contest.id
-LEFT JOIN contender c ON c.contest_id = contest.id
+SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
+FROM competition
+JOIN user_organizer uo ON uo.organizer_id = competition.organizer_id
+LEFT JOIN category cc ON cc.competition_id = competition.id
+LEFT JOIN competitor c ON c.competition_id = competition.id
 WHERE uo.user_id = ?
-GROUP BY contest.id;
+GROUP BY competition.id;
 
 -- name: GetCompetitionsCurrentlyRunningOrByStartTime :many
-SELECT sqlc.embed(contest), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end
-FROM contest
-JOIN comp_class cc ON cc.contest_id = contest.id
+SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end
+FROM competition
+JOIN category cc ON cc.competition_id = competition.id
 WHERE archived_at IS NULL
-GROUP BY contest.id
-HAVING NOW() BETWEEN time_begin AND DATE_ADD(time_end, INTERVAL (contest.grace_period + 15) MINUTE)
+GROUP BY competition.id
+HAVING NOW() BETWEEN time_begin AND DATE_ADD(time_end, INTERVAL (competition.grace_period + 15) MINUTE)
     OR time_begin BETWEEN sqlc.arg(earliest_start_time) AND sqlc.arg(latest_start_time);
 
 -- name: GetProblem :one
@@ -166,12 +165,12 @@ WHERE id = ?;
 -- name: GetProblemByLabel :one
 SELECT *
 FROM problem
-WHERE contest_id = sqlc.arg(competition_id) AND label = ?;
+WHERE competition_id = sqlc.arg(competition_id) AND label = ?;
 
 -- name: GetProblemsByCompetition :many
 SELECT *
 FROM problem
-WHERE contest_id = sqlc.arg(competition_id);
+WHERE competition_id = sqlc.arg(competition_id);
 
 -- name: DeleteProblem :exec
 DELETE FROM problem
@@ -179,12 +178,12 @@ WHERE id = ?;
 
 -- name: UpsertProblem :execlastid
 INSERT INTO 
-	problem (id, organizer_id, contest_id, label, hold_color_primary, hold_color_secondary, zone_1_enabled, zone_2_enabled, description, points_zone_1, points_zone_2, points_top, flash_bonus)
+	problem (id, organizer_id, competition_id, label, hold_color_primary, hold_color_secondary, zone_1_enabled, zone_2_enabled, description, points_zone_1, points_zone_2, points_top, flash_bonus)
 VALUES 
 	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
     organizer_id = VALUES(organizer_id),
-    contest_id = VALUES(contest_id),
+    competition_id = VALUES(competition_id),
     label = VALUES(label),
     hold_color_primary = VALUES(hold_color_primary),
     hold_color_secondary = VALUES(hold_color_secondary),
@@ -204,17 +203,17 @@ WHERE id = ?;
 -- name: GetTickByCompetitorAndProblem :one
 SELECT *
 FROM tick
-WHERE contender_id = sqlc.arg(competitor_id) AND problem_id = ?;
+WHERE competitor_id = sqlc.arg(competitor_id) AND problem_id = ?;
 
 -- name: GetTicksByCompetitor :many
 SELECT *
 FROM tick
-WHERE contender_id = sqlc.arg(competitor_id);
+WHERE competitor_id = sqlc.arg(competitor_id);
 
 -- name: GetTicksByCompetition :many
 SELECT *
 FROM tick
-WHERE contest_id = sqlc.arg(competition_id);
+WHERE competition_id = sqlc.arg(competition_id);
 
 -- name: GetTicksByProblem :many
 SELECT *
@@ -228,13 +227,13 @@ WHERE id = ?;
 
 -- name: UpsertTick :execresult
 INSERT INTO
-    tick (id, organizer_id, contest_id, contender_id, problem_id, timestamp, revision, top, attempts_top, zone_1, attempts_zone_1, zone_2, attempts_zone_2)
+    tick (id, organizer_id, competition_id, competitor_id, problem_id, timestamp, revision, top, attempts_top, zone_1, attempts_zone_1, zone_2, attempts_zone_2)
 VALUES
     (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
     organizer_id = IF(VALUES(revision) > revision, VALUES(organizer_id), organizer_id),
-    contest_id = IF(VALUES(revision) > revision, VALUES(contest_id), contest_id),
-    contender_id = IF(VALUES(revision) > revision, VALUES(contender_id), contender_id),
+    competition_id = IF(VALUES(revision) > revision, VALUES(competition_id), competition_id),
+    competitor_id = IF(VALUES(revision) > revision, VALUES(competitor_id), competitor_id),
     problem_id = IF(VALUES(revision) > revision, VALUES(problem_id), problem_id),
     timestamp = IF(VALUES(revision) > revision, VALUES(timestamp), timestamp),
     top = IF(VALUES(revision) > revision, VALUES(top), top),
@@ -298,36 +297,36 @@ WHERE id = ?;
 -- name: GetRafflesByCompetition :many
 SELECT *
 FROM raffle
-WHERE contest_id = sqlc.arg(competition_id);
+WHERE competition_id = sqlc.arg(competition_id);
 
 -- name: UpsertRaffle :execlastid
 INSERT INTO
-    raffle (id, organizer_id, contest_id)
+    raffle (id, organizer_id, competition_id)
 VALUES
     (?, ?, ?)
 ON DUPLICATE KEY UPDATE
     organizer_id = VALUES(organizer_id),
-    contest_id = VALUES(contest_id);
+    competition_id = VALUES(competition_id);
 
 -- name: DeleteRaffle :exec
 DELETE FROM raffle
 WHERE id = ?;
 
 -- name: GetRaffleWinners :many
-SELECT sqlc.embed(raffle_winner), contender.name, contender.scrubbed_at
+SELECT sqlc.embed(raffle_winner), competitor.name, competitor.scrubbed_at
 FROM raffle_winner
-JOIN contender ON contender.id = raffle_winner.contender_id
+JOIN competitor ON competitor.id = raffle_winner.competitor_id
 WHERE raffle_id = ?;
 
 -- name: UpsertRaffleWinner :execlastid
 INSERT INTO
-    raffle_winner (id, organizer_id, raffle_id, contender_id, timestamp)
+    raffle_winner (id, organizer_id, raffle_id, competitor_id, timestamp)
 VALUES
     (?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
     organizer_id = VALUES(organizer_id),
     raffle_id = VALUES(raffle_id),
-    contender_id = VALUES(contender_id),
+    competitor_id = VALUES(competitor_id),
     timestamp = VALUES(timestamp); 
 
 -- name: DeleteRaffleWinner :exec
@@ -357,20 +356,20 @@ DELETE FROM organizer_invite
 WHERE id = ?;
 
 -- name: GetScrubEligibleCompetitors :many
-SELECT sqlc.embed(contender), result.*
-FROM contender
-LEFT JOIN result ON result.contender_id = id
-WHERE contender.name != ''
-  AND contender.scrub_before IS NOT NULL
-  AND contender.scrub_before < ?;
+SELECT sqlc.embed(competitor), result.*
+FROM competitor
+LEFT JOIN result ON result.competitor_id = id
+WHERE competitor.name != ''
+  AND competitor.scrubbed_at IS NULL
+  AND competitor.scrub_before < ?;
 
 -- name: GetGlobalStats :one
 SELECT
     COUNT(DISTINCT competition.id) AS competitions,
     COUNT(DISTINCT CASE WHEN competitor.entered IS NOT NULL THEN competitor.id END) AS competitors,
     COUNT(tick.id) AS ticks
-FROM contest AS competition
-LEFT JOIN contender AS competitor
-    ON competitor.contest_id = competition.id AND competitor.disqualified = FALSE
-LEFT JOIN tick ON tick.contender_id = competitor.id AND tick.contest_id = competition.id
+FROM competition
+LEFT JOIN competitor
+    ON competitor.competition_id = competition.id AND competitor.disqualified = FALSE
+LEFT JOIN tick ON tick.competitor_id = competitor.id AND tick.competition_id = competition.id
 WHERE competition.archived_at IS NULL;

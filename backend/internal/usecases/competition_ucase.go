@@ -52,6 +52,7 @@ type CompetitionUseCase struct {
 	ResultKeeper       domain.ResultKeeper
 	ScoreEngineManager scoreEngineManager
 	EventBroker        domain.EventBroker
+	UUIDGenerator      domain.UUIDGenerator
 }
 
 var sanitizationPolicy = bluemonday.UGCPolicy()
@@ -163,10 +164,6 @@ func (uc *CompetitionUseCase) PatchCompetition(ctx context.Context, competitionI
 
 	if patch.Country.Present {
 		competition.Country = strings.TrimSpace(patch.Country.Value)
-	}
-
-	if patch.SeriesID.Present {
-		competition.SeriesID = patch.SeriesID.Value
 	}
 
 	if patch.Name.Present {
@@ -300,14 +297,18 @@ func (uc *CompetitionUseCase) CreateCompetition(ctx context.Context, organizerID
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
+	createdBy, err := uc.getCreatorUserID(ctx)
+	if err != nil {
+		return domain.Competition{}, errors.Wrap(err, 0)
+	}
+
 	competition := domain.Competition{
-		ID: 0,
+		ID: uc.UUIDGenerator.Generate(),
 		Ownership: domain.OwnershipData{
 			OrganizerID:  organizerID,
 			CompetitorID: nil,
 		},
 		ArchivedAt:            time.Time{},
-		SeriesID:              0,
 		TimeBegin:             time.Time{},
 		TimeEnd:               time.Time{},
 		RegisteredCompetitors: 0,
@@ -325,7 +326,8 @@ func (uc *CompetitionUseCase) CreateCompetition(ctx context.Context, organizerID
 		GracePeriod:           tmpl.GracePeriod,
 		NameRetentionTime:     tmpl.NameRetentionTime,
 		Created:               time.Now(),
-		DuplicatedFrom:        0,
+		CreatedBy:             createdBy,
+		DuplicatedFrom:        domain.CompetitionID{},
 	}
 
 	if err := (validators.CompetitionValidator{}).Validate(competition); err != nil {
@@ -359,11 +361,17 @@ func (uc *CompetitionUseCase) DuplicateCompetition(ctx context.Context, competit
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
+	createdBy, err := uc.getCreatorUserID(ctx)
+	if err != nil {
+		return domain.Competition{}, errors.Wrap(err, 0)
+	}
+
 	duplicatedCompetition := competition
-	duplicatedCompetition.ID = 0
+	duplicatedCompetition.ID = uc.UUIDGenerator.Generate()
 	const suffix = " (Copy)"
 	duplicatedCompetition.Name = utils.TruncateString(competition.Name, 64-len(suffix)) + suffix
 	duplicatedCompetition.Created = time.Now()
+	duplicatedCompetition.CreatedBy = createdBy
 	duplicatedCompetition.DuplicatedFrom = competitionID
 	duplicatedCompetition.NameRetentionTime = request.NameRetentionTime
 
@@ -433,6 +441,24 @@ func (uc *CompetitionUseCase) DuplicateCompetition(ctx context.Context, competit
 	}
 
 	return createdCompetition, nil
+}
+
+func (uc *CompetitionUseCase) getCreatorUserID(ctx context.Context) (domain.UserID, error) {
+	authentication, err := uc.Authorizer.GetAuthentication(ctx)
+	if err != nil {
+		return 0, errors.Wrap(err, 0)
+	}
+
+	if authentication.Username == "" {
+		return 0, errors.Wrap(domain.ErrNotAuthenticated, 0)
+	}
+
+	user, err := uc.Repo.GetUserByUsername(ctx, nil, authentication.Username)
+	if err != nil {
+		return 0, errors.Wrap(err, 0)
+	}
+
+	return user.ID, nil
 }
 
 func (uc *CompetitionUseCase) checkCreationQuota(ctx context.Context, organizerID domain.OrganizerID, role domain.AuthRole) error {

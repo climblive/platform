@@ -58,7 +58,6 @@
 2. Create a new Goose migration in `backend/cmd/api/migrations/`.
 3. Update `backend/database/queries.sql` with new queries.
 4. Run `sqlc generate` after any database model or query changes.
-5. Always bump `seq_1_to_<version>` in `web/e2e/samples.sql` to the latest migration number when adding a migration, and keep sample inserts compatible with the updated schema.
 
 ### Modify domain models
 
@@ -72,6 +71,8 @@
 3. Make sure that `pnpm check` and `pnpm lint` pass.
 4. Make sure to format front-end code using `pnpm format`.
 5. Always commit and push completed work unless the prompt explicitly instructs otherwise or prohibits it.
+
+When changes are expected to affect the appearance of the scorecard or admin results page (including shared components, themes, or screenshot sample data), always regenerate the website screenshots with `pnpm --filter e2e screenshots:www` from `web` and commit any updated images. Follow `web/e2e/README.md` for setup. Review the landing page at desktop and mobile widths after screenshot or device-preview layout changes.
 
 For questions about specific subsystems, examine existing tests and implementation files in the relevant package.
 

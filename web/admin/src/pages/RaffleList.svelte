@@ -20,11 +20,11 @@
   import { Link, navigate } from "svelte-routing";
   import DeleteRaffle from "./DeleteRaffle.svelte";
 
-  const maxRaffles = 10;
+  const maxRaffles = 50;
   const createButtonId = $props.id();
 
   interface Props {
-    competitionId: number;
+    competitionId: string;
   }
 
   let { competitionId }: Props = $props();

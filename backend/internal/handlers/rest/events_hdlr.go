@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/climblive/platform/backend/internal/domain"
 	"github.com/climblive/platform/backend/internal/events"
@@ -157,7 +158,7 @@ func sanitize(filters []domain.EventFilter) bool {
 	}
 
 	for _, filter := range filters {
-		if filter.CompetitionID <= 0 {
+		if filter.CompetitionID == uuid.Nil() {
 			return false
 		}
 

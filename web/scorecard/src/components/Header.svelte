@@ -6,6 +6,7 @@
 
   interface Props {
     registrationCode: string;
+    competitionId: string;
     competitionName: string;
     categoryName: string | undefined;
     competitorId: number;
@@ -15,12 +16,23 @@
 
   const {
     registrationCode,
+    competitionId,
     competitionName,
     categoryName,
     competitorId,
     competitorName,
     competitorScrubbedAt,
   }: Props = $props();
+
+  function shareScoreboard() {
+    navigator
+      .share({
+        title: competitionName,
+        text: `Follow my results in ${competitionName}!`,
+        url: `${location.origin}/scoreboard/${competitionId}`,
+      })
+      .catch(() => {});
+  }
 </script>
 
 <header>
@@ -29,6 +41,11 @@
       <FullLogo />
     </div>
 
+    {#if typeof navigator.share === "function"}
+      <wa-button size="small" appearance="plain" onclick={shareScoreboard}>
+        <wa-icon name="share-nodes" label="Share scoreboard"></wa-icon>
+      </wa-button>
+    {/if}
     <wa-button
       size="small"
       onclick={() => navigate(`/${registrationCode}/edit`)}
@@ -62,12 +79,13 @@
 
   .logo {
     height: var(--wa-font-size-l);
+    margin-inline-end: auto;
   }
 
   .top {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: var(--wa-space-xs);
     overflow-y: visible;
     height: var(--wa-font-size-l);
   }
@@ -76,7 +94,7 @@
     margin: 0;
     font-size: var(--wa-font-size-xl);
     font-weight: var(--wa-font-weight-bold);
-    line-height: var(--wa-line-height-condensed);
+    line-height: var(--wa-line-height-normal);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;

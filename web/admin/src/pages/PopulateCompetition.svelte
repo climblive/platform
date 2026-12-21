@@ -89,7 +89,7 @@
   ] as const;
 
   type Props = {
-    competitionId: number;
+    competitionId: string;
   };
 
   const { competitionId }: Props = $props();
@@ -315,7 +315,7 @@
           {@attach name("problemCount")}
           label="Number of problems"
           min="0"
-          max="100"
+          max="200"
           value="50"
           required
         ></wa-number-input>

@@ -21,7 +21,7 @@ func TestTickValidator(t *testing.T) {
 			Ownership: domain.OwnershipData{
 				OrganizerID: domain.OrganizerID(1),
 			},
-			CompetitionID: domain.CompetitionID(1),
+		CompetitionID: testutils.RandomCompetitionID(),
 			ProblemID:     domain.ProblemID(1),
 			Revision:      1,
 			Zone1:         true,

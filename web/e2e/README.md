@@ -8,6 +8,48 @@ pnpm exec playwright install --with-deps
 
 ## Run tests
 
+Set `E2E_ADMIN_USERNAME` and `E2E_ADMIN_PASSWORD` to the Cognito test account's
+credentials before running the tests. GitHub Actions reads these from repository
+secrets with the same names.
+
+The shared sample data is created through the API in `beforeAll`, after the API
+runs its database migrations. Tests remain serial and share this data.
+
+The local API container runs with `NO_TLS=true` at `http://localhost:8090`.
+Cognito authentication still uses HTTPS with normal certificate validation.
+
+Global setup signs in through Cognito once and exchanges the
+authorization code for an access token. It captures the request to the registered
+`http://localhost:5173/admin` callback, so no local server is needed on port 5173.
+The access token is kept in memory. Seeding uses Axios so bearer
+tokens are not recorded in Playwright traces, and login runs outside test tracing.
+
 ```bash
 make test
 ```
+
+## Refresh the website screenshots
+
+The landing page uses real app screenshots with fictional, deterministic data
+(24 competitors and 24 colored problems). No backend or sign-in is needed.
+The number of tops per problem is specified in `scripts/www-sample-data.mjs`
+to make the chart varied and reproducible. Scores are calculated from those ascents.
+
+From `web`, start the two apps in separate terminals:
+
+```bash
+pnpm --filter admin dev --port 4174
+pnpm --filter scorecard dev --port 4175
+```
+
+Then generate the images:
+
+```bash
+pnpm --filter e2e screenshots:www
+```
+
+Install Chromium with `pnpm --filter e2e exec playwright install chromium` first
+if needed. `ADMIN_URL` and `SCORECARD_URL` can override the default server URLs.
+The script intercepts API calls locally; demo credentials never reach a backend.
+It writes the JPEGs to `web/www/public/screenshots/`. Review both images and the
+landing page at desktop and mobile widths before committing them.

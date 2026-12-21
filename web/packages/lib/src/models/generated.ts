@@ -6,24 +6,21 @@
 export type ResourceID = number; /* int32 */
 export type CategoryID = ResourceID;
 export type CompetitorID = ResourceID;
-export type CompetitionID = ResourceID;
 export type OrganizerID = ResourceID;
 export type ProblemID = ResourceID;
 export type RaffleID = ResourceID;
 export type RaffleWinnerID = ResourceID;
-export type SeriesID = ResourceID;
 export type UserID = ResourceID;
 export type TickID = ResourceID;
 export type OrganizerInviteID = string;
+export type CompetitionID = string;
 export type ResourceIDType =
   | CategoryID
   | CompetitorID
-  | CompetitionID
   | OrganizerID
   | ProblemID
   | RaffleID
   | RaffleWinnerID
-  | SeriesID
   | UserID
   | TickID;
 export type ScoreEngineInstanceID = string;
@@ -96,7 +93,6 @@ export interface Competition {
   archivedAt?: Date;
   location?: string;
   country: string;
-  seriesId?: SeriesID;
   name: string;
   description?: string;
   qualifyingProblems: number /* int */;
@@ -117,7 +113,6 @@ export interface Competition {
 export interface CompetitionTemplate {
   location?: string;
   country: string;
-  seriesId?: SeriesID;
   name: string;
   description?: string;
   qualifyingProblems: number /* int */;
@@ -133,7 +128,6 @@ export interface CompetitionTemplate {
 export interface CompetitionPatch {
   location?: string;
   country?: string;
-  seriesId?: number;
   name?: string;
   description?: string;
   qualifyingProblems?: number;
@@ -233,10 +227,6 @@ export interface Result {
   placement: number /* int */;
   finalist: boolean;
   rankOrder: number /* int */;
-}
-export interface Series {
-  id: SeriesID;
-  name: string;
 }
 export interface ScoreboardEntry {
   competitorId: CompetitorID;
