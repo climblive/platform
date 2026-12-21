@@ -166,10 +166,6 @@ func (uc *CompetitionUseCase) PatchCompetition(ctx context.Context, competitionI
 		competition.Country = strings.TrimSpace(patch.Country.Value)
 	}
 
-	if patch.SeriesID.Present {
-		competition.SeriesID = patch.SeriesID.Value
-	}
-
 	if patch.Name.Present {
 		competition.Name = strings.TrimSpace(patch.Name.Value)
 	}
@@ -313,7 +309,6 @@ func (uc *CompetitionUseCase) CreateCompetition(ctx context.Context, organizerID
 			CompetitorID: nil,
 		},
 		ArchivedAt:            time.Time{},
-		SeriesID:              0,
 		TimeBegin:             time.Time{},
 		TimeEnd:               time.Time{},
 		RegisteredCompetitors: 0,
