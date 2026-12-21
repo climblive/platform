@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getHoldShape } from "@/utils/holdShape";
   import { getProblemPoints } from "@/utils/problemPoints";
   import {
     HoldColorIndicator,
@@ -40,10 +41,11 @@
   aria-label={`Problem ${problem.label}`}
 >
   <HoldColorIndicator
+    shape={getHoldShape(problem.id)}
     primary={problem.holdColorPrimary}
     secondary={problem.holdColorSecondary}
-    --height="1.25rem"
-    --width="1.25rem"
+    --height="1.75rem"
+    --width="1.75rem"
   />
   <span class="number">{renderLabel(problem.label)}</span>
   <span class="points">

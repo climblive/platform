@@ -1,27 +1,35 @@
 <script lang="ts">
+  import ClimbingHold from "./ClimbingHold.svelte";
+  import type { HoldShape } from "./holdShapes";
+
   interface Props {
     primary: string | undefined;
     secondary?: string | undefined;
     outlined?: boolean;
+    shape?: HoldShape;
   }
 
-  let { primary, secondary, outlined = false }: Props = $props();
+  let { primary, secondary, outlined = false, shape }: Props = $props();
 </script>
 
-<div class="indicator" class:outlined>
-  <div class="fill" class:checkerboard={primary === undefined}>
-    {#if primary || secondary}
-      <svg viewBox="0 0 100 100">
-        {#if primary}
-          <circle cx="50" cy="50" r="50" fill={primary} />
-        {/if}
-        {#if secondary}
-          <path d="M0,50 a1,1 0 0,0 100,0" fill={secondary} />
-        {/if}
-      </svg>
-    {/if}
+{#if shape}
+  <ClimbingHold {shape} {primary} {secondary} />
+{:else}
+  <div class="indicator" class:outlined>
+    <div class="fill" class:checkerboard={primary === undefined}>
+      {#if primary || secondary}
+        <svg viewBox="0 0 100 100">
+          {#if primary}
+            <circle cx="50" cy="50" r="50" fill={primary} />
+          {/if}
+          {#if secondary}
+            <path d="M0,50 a1,1 0 0,0 100,0" fill={secondary} />
+          {/if}
+        </svg>
+      {/if}
+    </div>
   </div>
-</div>
+{/if}
 
 <style>
   .indicator {

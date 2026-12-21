@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { ScorecardSession } from "@/types";
+  import { getHoldShape } from "@/utils/holdShape";
   import { getProblemPoints } from "@/utils/problemPoints";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
@@ -112,8 +113,9 @@
   >
     <div class="label" slot="label">
       <HoldColorIndicator
-        --height="1.25em"
-        --width="1.25em"
+        shape={getHoldShape(problem.id)}
+        --height="1.5em"
+        --width="1.5em"
         primary={problem.holdColorPrimary}
         secondary={problem.holdColorSecondary}
       /> Problem {renderLabel(problem.label)}
