@@ -1,6 +1,7 @@
 <script lang="ts">
   import Loader from "@/components/Loader.svelte";
   import "@awesome.me/webawesome/dist/components/button/button.js";
+  import type WaButton from "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/tooltip/tooltip.js";
@@ -9,15 +10,16 @@
     getCompetitionsByUserQuery,
     getSelfQuery,
   } from "@climblive/lib/queries";
+  import { tick } from "svelte";
   import { navigate, useLocation } from "svelte-routing";
 
   const id = $props.id();
   const location = useLocation();
   let open = $state(false);
-  let tooltipOpen = $state(false);
   let search = $state("");
   let selectedIndex = $state(0);
   let input = $state<HTMLInputElement>();
+  let trigger = $state<WaButton>();
 
   const selfQuery = $derived(open ? getSelfQuery() : undefined);
   const competitionsQuery = $derived(
@@ -81,15 +83,15 @@
   const failed = $derived(queries.some((query) => query?.isError));
 
   const show = () => {
-    tooltipOpen = false;
     search = "";
     selectedIndex = 0;
     open = true;
   };
 
-  const close = () => {
-    tooltipOpen = false;
+  const close = async () => {
     open = false;
+    await tick();
+    trigger?.focus();
   };
 
   const handleShortcut = (event: KeyboardEvent) => {
@@ -137,17 +139,14 @@
 
 <svelte:window onkeydown={handleShortcut} />
 
-<wa-tooltip for="{id}-trigger" trigger="manual" open={tooltipOpen && !open}>
-  Search (Ctrl+K / ⌘K)
-</wa-tooltip>
+<wa-tooltip for="{id}-trigger"> Search (Ctrl+K / ⌘K) </wa-tooltip>
 <wa-button
+  bind:this={trigger}
   id="{id}-trigger"
   size="s"
   variant="neutral"
   appearance="plain"
   aria-keyshortcuts="Control+k Meta+k"
-  onpointermove={() => (tooltipOpen = true)}
-  onpointerleave={() => (tooltipOpen = false)}
   onclick={show}
 >
   <wa-icon name="magnifying-glass" label="Search"></wa-icon>
