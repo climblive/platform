@@ -139,7 +139,7 @@
 
 <svelte:window onkeydown={handleShortcut} />
 
-<wa-tooltip for="{id}-trigger"> Search (Ctrl+K / ⌘K) </wa-tooltip>
+<wa-tooltip for="{id}-trigger">Search (Ctrl+K / ⌘K)</wa-tooltip>
 <wa-button
   bind:this={trigger}
   id="{id}-trigger"
