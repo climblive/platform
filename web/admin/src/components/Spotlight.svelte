@@ -108,7 +108,7 @@
   };
 
   const select = (href: string) => {
-    close();
+    open = false;
     navigate(href);
   };
 
@@ -204,9 +204,8 @@
           <span>
             {result.name}
             {#if result.description}
-              <span>{result.description}</span>
+              <small>{result.description}</small>
             {/if}
-            <small>{result.href}</small>
           </span>
         </a>
       {/each}
@@ -320,15 +319,11 @@
       text-overflow: ellipsis;
     }
 
-    span > span,
     small {
       display: block;
       margin-block-start: var(--wa-space-3xs);
       font-weight: var(--wa-font-weight-normal);
       line-height: var(--wa-line-height-normal);
-    }
-
-    small {
       color: var(--wa-color-text-quiet);
       font-size: var(--wa-font-size-xs);
     }
