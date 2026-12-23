@@ -1,24 +1,29 @@
 <script lang="ts">
   import { ApiClient, CompetitorCredentialsProvider } from "@climblive/lib";
-  import type { Competitor } from "@climblive/lib/models";
+  import type { Competitor, Ticket } from "@climblive/lib/models";
   import { useQueryClient } from "@tanstack/svelte-query";
   import { onMount } from "svelte";
   import Scorecard from "./Scorecard.svelte";
+  import Register from "./Register.svelte";
 
   let code = $state<string>();
   let competitor = $state<Competitor>();
+  let ticket = $state<Ticket>();
 
   let form: HTMLFormElement | undefined = $state();
 
   const queryClient = useQueryClient();
 
   const authenticate = async (code: string) => {
-    const competitor = await ApiClient.getInstance().findCompetitor(code);
+    ticket = await ApiClient.getInstance().getTicketByCode(code);
 
     const provider = new CompetitorCredentialsProvider(code);
     ApiClient.getInstance().setCredentialsProvider(provider);
 
-    return competitor;
+    if (ticket.competitorId) {
+      return ApiClient.getInstance().getCompetitor(ticket.competitorId);
+    }
+    return undefined;
   };
 
   const handleEnter = async (event: SubmitEvent) => {
@@ -39,10 +44,12 @@
   const tryEnter = async (code: string) => {
     competitor = await authenticate(code);
 
-    queryClient.setQueryData(
-      ["competitor", { id: competitor.id }],
-      () => competitor,
-    );
+    if (competitor) {
+      queryClient.setQueryData(
+        ["competitor", { id: competitor.id }],
+        () => competitor,
+      );
+    }
 
     history.replaceState({}, "", `/failsafe/${code}`);
   };
@@ -68,6 +75,8 @@
     competitionId={competitor.competitionId}
     competitorId={competitor.id}
   />
+{:else if ticket}
+  <Register {ticket} onRegistered={(registered) => (competitor = registered)} />
 {:else}
   <h2>Welcome!</h2>
   <form bind:this={form} onsubmit={handleEnter}>

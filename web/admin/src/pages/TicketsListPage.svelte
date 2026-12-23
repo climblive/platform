@@ -16,9 +16,9 @@
     Table,
     type ColumnDefinition,
   } from "@climblive/lib/components";
-  import type { Competitor } from "@climblive/lib/models";
+  import type { Ticket } from "@climblive/lib/models";
   import {
-    getCompetitorsByCompetitionQuery,
+    getTicketsByCompetitionQuery,
     getCompetitionQuery,
   } from "@climblive/lib/queries";
   import { Link, navigate } from "svelte-routing";
@@ -33,7 +33,7 @@
 
   const competitionQuery = $derived(getCompetitionQuery(competitionId));
   const competitorsQuery = $derived(
-    getCompetitorsByCompetitionQuery(competitionId),
+    getTicketsByCompetitionQuery(competitionId),
   );
 
   const competition = $derived(competitionQuery.data);
@@ -57,7 +57,7 @@
     const sorted = [...competitors].sort((a, b) => a.id - b.id);
 
     if (showUnusedOnly) {
-      return sorted.filter(({ entered }) => entered === undefined);
+      return sorted.filter(({ claimedAt }) => claimedAt === undefined);
     }
 
     return sorted;
@@ -139,13 +139,13 @@
     return `/admin/competitions/${competitionId}/tickets/print?from=${selectionStartId}&to=${selectionEndId}`;
   });
 
-  const handleCreated = (newCompetitors: Competitor[]) => {
+  const handleCreated = (newCompetitors: Ticket[]) => {
     const ids = newCompetitors.map(({ id }) => id);
     selectionStartId = Math.min(...ids);
     selectionEndId = Math.max(...ids);
   };
 
-  const columns: ColumnDefinition<Competitor>[] = [
+  const columns: ColumnDefinition<Ticket>[] = [
     {
       label: renderSelectAll,
       mobile: true,
@@ -183,7 +183,7 @@
   ></wa-checkbox>
 {/snippet}
 
-{#snippet renderCheckbox(competitor: Competitor)}
+{#snippet renderCheckbox(competitor: Ticket)}
   <wa-checkbox
     size="s"
     checked={isSelected(competitor.id)}
@@ -192,19 +192,23 @@
   ></wa-checkbox>
 {/snippet}
 
-{#snippet renderTicketNumber({ id }: Competitor)}
+{#snippet renderTicketNumber({ id }: Ticket)}
   #{id.toString().padStart(6, "0")}
 {/snippet}
 
-{#snippet renderRegistrationCode({ id, registrationCode }: Competitor)}
-  <Link to={`/admin/competitors/${id}`}>
-    <wa-icon name="qrcode"></wa-icon>
+{#snippet renderRegistrationCode({ competitorId, registrationCode }: Ticket)}
+  {#if competitorId}
+    <Link to={`/admin/competitors/${competitorId}`}>
+      <wa-icon name="qrcode"></wa-icon>
+      <span class="regcode"><RegistrationCode code={registrationCode} /></span>
+    </Link>
+  {:else}
     <span class="regcode"><RegistrationCode code={registrationCode} /></span>
-  </Link>
+  {/if}
 {/snippet}
 
-{#snippet renderUsed({ entered }: Competitor)}
-  {#if entered}
+{#snippet renderUsed({ claimedAt }: Ticket)}
+  {#if claimedAt}
     <wa-badge variant="success">
       <wa-icon slot="start" name="user-check"></wa-icon>Registered
     </wa-badge>

@@ -2,7 +2,7 @@ package rest
 
 import "time"
 
-type CreateCompetitorsArguments struct {
+type CreateTicketsArguments struct {
 	Number int `json:"number"`
 }
 

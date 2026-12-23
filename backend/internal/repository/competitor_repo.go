@@ -87,7 +87,13 @@ func (d *Database) StoreCompetitor(ctx context.Context, tx domain.Transaction, c
 		ScrubBefore:         makeNullTime(competitor.ScrubBefore),
 	}
 
-	insertID, err := d.WithTx(tx).UpsertCompetitor(ctx, params)
+	var insertID int64
+	var err error
+	if competitor.ID == 0 {
+		insertID, err = d.WithTx(tx).InsertCompetitor(ctx, database.InsertCompetitorParams(params))
+	} else {
+		insertID, err = d.WithTx(tx).UpsertCompetitor(ctx, params)
+	}
 	if err != nil {
 		return domain.Competitor{}, errors.Wrap(err, 0)
 	}

@@ -5,6 +5,7 @@ import type {
   Competitor,
   Organizer,
   Problem,
+  Ticket,
 } from "../packages/lib/src/models/generated";
 
 export async function createSamples(baseURL: string) {
@@ -58,20 +59,26 @@ export async function createSamples(baseURL: string) {
     `/competitions/${competition.id}/categories`,
     { ...categoryDefaults, name: "Females", description: "16 years and older" },
   );
-  const [albert, dwight, michael, pam, andy] = await post<Competitor[]>(
-    `/competitions/${competition.id}:create-competitors`,
+  const [albertTicket, dwight, michaelTicket, pam, andy] = await post<Ticket[]>(
+    `/competitions/${competition.id}/tickets`,
     { number: 5 },
   );
-  for (const [competitor, name] of [
-    [albert, "Albert Einstein"],
-    [michael, "Michael Scott"],
-  ] as const) {
-    await post(`/competitors/${competitor.id}:register`, {
-      name,
+  const albert = await post<Competitor>(
+    `/competitions/${competition.id}/tickets/${albertTicket.registrationCode}:claim`,
+    {
+      name: "Albert Einstein",
       categoryId: males.id,
       withdrawnFromFinals: false,
-    });
-  }
+    },
+  );
+  const michael = await post<Competitor>(
+    `/competitions/${competition.id}/tickets/${michaelTicket.registrationCode}:claim`,
+    {
+      name: "Michael Scott",
+      categoryId: males.id,
+      withdrawnFromFinals: false,
+    },
+  );
 
   const colors = ["#ef4444", "#f97316", "#84cc16", "#0ea5e9", "#8b5cf6"];
   const problems: Problem[] = [];
@@ -112,15 +119,18 @@ export async function createSamples(baseURL: string) {
     `/competitions/${attemptsCompetition.id}/categories`,
     { ...categoryDefaults, name: "Open" },
   );
-  const [jim] = await post<Competitor[]>(
-    `/competitions/${attemptsCompetition.id}:create-competitors`,
+  const [jimTicket] = await post<Ticket[]>(
+    `/competitions/${attemptsCompetition.id}/tickets`,
     { number: 1 },
   );
-  await post(`/competitors/${jim.id}:register`, {
-    name: "Jim Halpert",
-    categoryId: open.id,
-    withdrawnFromFinals: false,
-  });
+  const jim = await post<Competitor>(
+    `/competitions/${attemptsCompetition.id}/tickets/${jimTicket.registrationCode}:claim`,
+    {
+      name: "Jim Halpert",
+      categoryId: open.id,
+      withdrawnFromFinals: false,
+    },
+  );
   await post(`/competitions/${attemptsCompetition.id}/problems`, {
     label: "1",
     holdColorPrimary: "#ef4444",

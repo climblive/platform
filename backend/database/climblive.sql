@@ -149,6 +149,28 @@ CREATE INDEX `index5` ON `competitor` (`id` ASC, `organizer_id` ASC, `competitio
 
 CREATE INDEX `index6` ON `competitor` (`scrubbed_at` ASC, `scrub_before` ASC);
 
+CREATE UNIQUE INDEX `uq_competitor_competition` ON `competitor` (`id` ASC, `competition_id` ASC);
+
+CREATE TABLE IF NOT EXISTS `ticket` (
+  `id` INT NOT NULL AUTO_INCREMENT,
+  `competition_id` VARCHAR(36) NOT NULL,
+  `registration_code` VARCHAR(16) NOT NULL,
+  `competitor_id` INT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `claimed_at` TIMESTAMP NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE INDEX `uq_ticket_code` (`registration_code` ASC),
+  UNIQUE INDEX `uq_ticket_competitor` (`competitor_id` ASC),
+  INDEX `ix_ticket_competition` (`competition_id` ASC),
+  INDEX `ix_ticket_competitor_scope` (`competitor_id` ASC, `competition_id` ASC),
+  CONSTRAINT `fk_ticket_competition` FOREIGN KEY (`competition_id`) REFERENCES `competition` (`id`)
+    ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT `fk_ticket_competitor` FOREIGN KEY (`competitor_id`, `competition_id`) REFERENCES `competitor` (`id`, `competition_id`)
+    ON DELETE CASCADE ON UPDATE RESTRICT)
+ENGINE = InnoDB
+DEFAULT CHARACTER SET = utf8mb4
+COLLATE = utf8mb4_unicode_ci;
+
 
 -- -----------------------------------------------------
 -- Table `problem`

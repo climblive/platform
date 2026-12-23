@@ -21,7 +21,6 @@ type competitorUseCaseRepository interface {
 	DeleteCompetitor(ctx context.Context, tx domain.Transaction, competitorID domain.CompetitorID) error
 	GetCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) (domain.Competition, error)
 	GetCategory(ctx context.Context, tx domain.Transaction, categoryID domain.CategoryID) (domain.Category, error)
-	GetNumberOfCompetitors(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) (int, error)
 	GetScrubEligibleCompetitors(ctx context.Context, deadline time.Time) ([]domain.Competitor, error)
 }
 
@@ -30,12 +29,11 @@ type pointValueKeeper interface {
 }
 
 type CompetitorUseCase struct {
-	Repo                      competitorUseCaseRepository
-	Authorizer                domain.Authorizer
-	EventBroker               domain.EventBroker
-	ResultKeeper              domain.ResultKeeper
-	PointValueKeeper          pointValueKeeper
-	RegistrationCodeGenerator domain.CodeGenerator
+	Repo             competitorUseCaseRepository
+	Authorizer       domain.Authorizer
+	EventBroker      domain.EventBroker
+	ResultKeeper     domain.ResultKeeper
+	PointValueKeeper pointValueKeeper
 }
 
 func (uc *CompetitorUseCase) GetCompetitor(ctx context.Context, competitorID domain.CompetitorID) (domain.Competitor, error) {
@@ -405,68 +403,6 @@ func (uc *CompetitorUseCase) DeleteCompetitor(ctx context.Context, competitorID 
 }
 
 const registrationCodeLength = 8
-
-func (uc *CompetitorUseCase) CreateCompetitors(ctx context.Context, competitionID domain.CompetitionID, number int) ([]domain.Competitor, error) {
-	if number < 1 || number > 500 {
-		return nil, errors.Wrap(domain.ErrInvalidData, 0)
-	}
-
-	competition, err := uc.Repo.GetCompetition(ctx, nil, competitionID)
-	if err != nil {
-		return nil, errors.Wrap(err, 0)
-	}
-
-	if _, err := uc.Authorizer.HasOwnership(ctx, competition.Ownership); err != nil {
-		return nil, errors.Wrap(err, 0)
-	}
-
-	numberOfCompetitors, err := uc.Repo.GetNumberOfCompetitors(ctx, nil, competitionID)
-	if err != nil {
-		return nil, errors.Wrap(err, 0)
-	}
-
-	if number > 500-numberOfCompetitors {
-		return nil, errors.New(domain.ErrLimitExceeded)
-	}
-
-	competitors := make([]domain.Competitor, 0)
-
-	tx, err := uc.Repo.Begin()
-	if err != nil {
-		return nil, errors.Wrap(err, 0)
-	}
-
-	for range number {
-		competitor := domain.Competitor{
-			ID:                  0,
-			CompetitionID:       competitionID,
-			Ownership:           competition.Ownership,
-			CategoryID:          0,
-			RegistrationCode:    uc.RegistrationCodeGenerator.Generate(registrationCodeLength),
-			Name:                "",
-			Entered:             time.Time{},
-			WithdrawnFromFinals: false,
-			Disqualified:        false,
-			ScrubbedAt:          time.Time{},
-			ScrubBefore:         time.Time{},
-			Result:              nil,
-		}
-
-		if competitor, err = uc.Repo.StoreCompetitor(ctx, tx, competitor); err != nil {
-			tx.Rollback()
-			return nil, errors.Wrap(err, 0)
-		}
-
-		competitors = append(competitors, competitor)
-	}
-
-	err = tx.Commit()
-	if err != nil {
-		return nil, errors.Wrap(err, 0)
-	}
-
-	return competitors, err
-}
 
 func (uc *CompetitorUseCase) ScrubCompetitors(ctx context.Context, deadline time.Time) (int, error) {
 	competitors, err := uc.Repo.GetScrubEligibleCompetitors(ctx, deadline)

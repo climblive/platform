@@ -222,10 +222,13 @@ func (r *CompetitorRunner) Run(requests int, wg *sync.WaitGroup, events chan<- S
 	r.events = events
 
 	r.sleep()
-	r.competitor = r.GetCompetitor()
+	ticket := r.GetTicket(context.Background())
+	if ticket.CompetitorID != 0 {
+		r.competitor = r.GetCompetitor()
+	}
 
 	r.sleep()
-	categories := r.GetCategories(r.competitor.CompetitionID)
+	categories := r.GetCategories(ticket.CompetitionID)
 
 	selectedCategory := categories[rand.Int()%len(categories)]
 	registration := domain.CompetitorRegistrationRequest{
@@ -244,8 +247,8 @@ func (r *CompetitorRunner) Run(requests int, wg *sync.WaitGroup, events chan<- S
 	}
 
 	r.sleep()
-	if r.competitor.Entered.IsZero() {
-		r.competitor = r.RegisterCompetitor(context.Background(), r.competitor.ID, registration)
+	if ticket.CompetitorID == 0 {
+		r.competitor = r.ClaimTicket(context.Background(), ticket.CompetitionID, registration)
 	} else {
 		patch := domain.CompetitorPatch{}
 		patch.Name = domain.NewPatch(registration.Name)
@@ -309,14 +312,33 @@ func (r *CompetitorRunner) GetCompetitor() domain.Competitor {
 	return competitor
 }
 
-func (r *CompetitorRunner) RegisterCompetitor(ctx context.Context, competitorID domain.CompetitorID, request domain.CompetitorRegistrationRequest) domain.Competitor {
+func (r *CompetitorRunner) GetTicket(ctx context.Context) domain.Ticket {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/codes/%s/ticket", r.apiURL, r.RegistrationCode), nil)
+	if err != nil {
+		panic(err)
+	}
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	r.events <- RequestSent
+	defer func() { _ = resp.Body.Close() }()
+	mustStatus(resp, http.StatusOK)
+	var ticket domain.Ticket
+	if err := json.UnmarshalRead(resp.Body, &ticket); err != nil {
+		panic(err)
+	}
+	return ticket
+}
+
+func (r *CompetitorRunner) ClaimTicket(ctx context.Context, competitionID domain.CompetitionID, request domain.CompetitorRegistrationRequest) domain.Competitor {
 	buf := new(bytes.Buffer)
 	err := json.MarshalWrite(buf, request)
 	if err != nil {
 		panic(err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/competitors/%d:register", r.apiURL, competitorID), buf)
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/competitions/%s/tickets/%s:claim", r.apiURL, competitionID, r.RegistrationCode), buf)
 	if err != nil {
 		panic(err)
 	}
@@ -331,7 +353,7 @@ func (r *CompetitorRunner) RegisterCompetitor(ctx context.Context, competitorID 
 
 	r.events <- RequestSent
 	defer func() { _ = resp.Body.Close() }()
-	mustStatus(resp, http.StatusOK)
+	mustStatus(resp, http.StatusCreated)
 
 	var competitor domain.Competitor
 	if err := json.UnmarshalRead(resp.Body, &competitor); err != nil {

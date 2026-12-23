@@ -1,0 +1,192 @@
+package usecases
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/climblive/platform/backend/internal/domain"
+	"github.com/climblive/platform/backend/internal/usecases/validators"
+	"github.com/go-errors/errors"
+)
+
+type ticketUseCaseRepository interface {
+	domain.Transactor
+	GetTicketByCode(ctx context.Context, tx domain.Transaction, code string, lock bool) (domain.Ticket, error)
+	GetTicketsByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) ([]domain.Ticket, error)
+	GetCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) (domain.Competition, error)
+	LockCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) error
+	CountTickets(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) (int, error)
+	InsertTicket(ctx context.Context, tx domain.Transaction, ticket domain.Ticket) (domain.Ticket, error)
+	ClaimTicket(ctx context.Context, tx domain.Transaction, ticket domain.Ticket) error
+	GetCategory(ctx context.Context, tx domain.Transaction, categoryID domain.CategoryID) (domain.Category, error)
+	StoreCompetitor(ctx context.Context, tx domain.Transaction, competitor domain.Competitor) (domain.Competitor, error)
+}
+
+type TicketUseCase struct {
+	Repo          ticketUseCaseRepository
+	Authorizer    domain.Authorizer
+	CodeGenerator domain.CodeGenerator
+	EventBroker   domain.EventBroker
+}
+
+func (uc *TicketUseCase) GetTicketByCode(ctx context.Context, code string) (domain.Ticket, error) {
+	if len(code) != registrationCodeLength {
+		return domain.Ticket{}, errors.Wrap(domain.ErrInvalidData, 0)
+	}
+	ticket, err := uc.Repo.GetTicketByCode(ctx, nil, strings.ToUpper(code), false)
+	if err != nil {
+		return domain.Ticket{}, errors.Wrap(err, 0)
+	}
+	return ticket, nil
+}
+
+func (uc *TicketUseCase) GetTicketsByCompetition(ctx context.Context, competitionID domain.CompetitionID) ([]domain.Ticket, error) {
+	competition, err := uc.Repo.GetCompetition(ctx, nil, competitionID)
+	if err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+	if _, err := uc.Authorizer.HasOwnership(ctx, competition.Ownership); err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+	tickets, err := uc.Repo.GetTicketsByCompetition(ctx, nil, competitionID)
+	if err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+	return tickets, nil
+}
+
+func (uc *TicketUseCase) CreateTickets(ctx context.Context, competitionID domain.CompetitionID, number int) ([]domain.Ticket, error) {
+	if number < 1 || number > 500 {
+		return nil, errors.Wrap(domain.ErrInvalidData, 0)
+	}
+	competition, err := uc.Repo.GetCompetition(ctx, nil, competitionID)
+	if err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+	if _, err := uc.Authorizer.HasOwnership(ctx, competition.Ownership); err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+	tx, err := uc.Repo.Begin()
+	if err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+	defer tx.Rollback()
+	if err := uc.Repo.LockCompetition(ctx, tx, competitionID); err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+	count, err := uc.Repo.CountTickets(ctx, tx, competitionID)
+	if err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+	if number > 500-count {
+		return nil, errors.Wrap(domain.ErrLimitExceeded, 0)
+	}
+	tickets := make([]domain.Ticket, 0, number)
+	for range number {
+		var ticket domain.Ticket
+		for attempt := range 10 {
+			ticket, err = uc.Repo.InsertTicket(ctx, tx, domain.Ticket{
+				ID:               0,
+				CompetitionID:    competitionID,
+				RegistrationCode: uc.CodeGenerator.Generate(registrationCodeLength),
+				CompetitorID:     0,
+				CreatedAt:        time.Now(),
+				ClaimedAt:        time.Time{},
+			})
+			if !errors.Is(err, domain.ErrDuplicate) || attempt == 9 {
+				break
+			}
+		}
+		if err != nil {
+			return nil, errors.Wrap(err, 0)
+		}
+		tickets = append(tickets, ticket)
+	}
+	if err := tx.Commit(); err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+	return tickets, nil
+}
+
+func (uc *TicketUseCase) ClaimTicket(ctx context.Context, competitionID domain.CompetitionID, code string, request domain.CompetitorRegistrationRequest) (domain.Competitor, error) {
+	if len(code) != registrationCodeLength {
+		return domain.Competitor{}, errors.Wrap(domain.ErrInvalidData, 0)
+	}
+	tx, err := uc.Repo.Begin()
+	if err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+	defer tx.Rollback()
+	ticket, err := uc.Repo.GetTicketByCode(ctx, tx, strings.ToUpper(code), true)
+	if err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+	if ticket.CompetitionID != competitionID {
+		return domain.Competitor{}, errors.Wrap(domain.ErrInvalidData, 0)
+	}
+	if ticket.CompetitorID != 0 || !ticket.ClaimedAt.IsZero() {
+		return domain.Competitor{}, errors.Wrap(domain.ErrAlreadyRegistered, 0)
+	}
+	competition, err := uc.Repo.GetCompetition(ctx, tx, competitionID)
+	if err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+	category, err := uc.Repo.GetCategory(ctx, tx, request.CategoryID)
+	if err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+	if category.CompetitionID != competitionID {
+		return domain.Competitor{}, errors.Wrap(domain.ErrInvalidData, 0)
+	}
+	if time.Now().After(category.TimeEnd.Add(competition.GracePeriod)) {
+		return domain.Competitor{}, errors.Wrap(domain.ErrCompetitionEnded, 0)
+	}
+	competitor := domain.Competitor{
+		ID:                  0,
+		Ownership:           competition.Ownership,
+		CompetitionID:       competitionID,
+		CategoryID:          request.CategoryID,
+		RegistrationCode:    ticket.RegistrationCode,
+		Name:                strings.TrimSpace(request.Name),
+		Entered:             time.Now(),
+		WithdrawnFromFinals: request.WithdrawnFromFinals,
+		Disqualified:        false,
+		ScrubbedAt:          time.Time{},
+		ScrubBefore:         category.TimeEnd.Add(competition.NameRetentionTime),
+		Result:              nil,
+	}
+	if competitor.Name == "" {
+		return domain.Competitor{}, errors.Errorf("%w: %w", domain.ErrInvalidData, domain.ErrEmptyName)
+	}
+	if err := (validators.CompetitorValidator{}).Validate(competitor); err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+	competitor, err = uc.Repo.StoreCompetitor(ctx, tx, competitor)
+	if err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+	ticket.CompetitorID, ticket.ClaimedAt = competitor.ID, competitor.Entered
+	if err := uc.Repo.ClaimTicket(ctx, tx, ticket); err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+	competitor.Ownership.CompetitorID = &competitor.ID
+	uc.EventBroker.Dispatch(competitionID, domain.CompetitorEnteredEvent{CompetitorID: competitor.ID, CategoryID: competitor.CategoryID})
+	if competitor.WithdrawnFromFinals {
+		uc.EventBroker.Dispatch(competitionID, domain.CompetitorWithdrewFromFinalsEvent{CompetitorID: competitor.ID})
+	} else {
+		uc.EventBroker.Dispatch(competitionID, domain.CompetitorReenteredFinalsEvent{CompetitorID: competitor.ID})
+	}
+	uc.EventBroker.Dispatch(competitionID, domain.CompetitorPublicInfoUpdatedEvent{
+		CompetitorID:        competitor.ID,
+		CategoryID:          competitor.CategoryID,
+		Name:                competitor.Name,
+		WithdrawnFromFinals: competitor.WithdrawnFromFinals,
+		Disqualified:        competitor.Disqualified,
+		ScrubbedAt:          competitor.ScrubbedAt,
+	})
+	return competitor, nil
+}
