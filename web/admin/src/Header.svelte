@@ -93,8 +93,7 @@
   }
 
   .right-actions {
-    display: grid;
-    grid-template-columns: repeat(3, max-content);
+    display: flex;
     gap: var(--wa-space-2xs);
   }
 

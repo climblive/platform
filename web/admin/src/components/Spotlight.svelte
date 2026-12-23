@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Loader from "@/components/Loader.svelte";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
@@ -8,7 +9,6 @@
     getCompetitionsByUserQuery,
     getSelfQuery,
   } from "@climblive/lib/queries";
-  import { tick } from "svelte";
   import { navigate, useLocation } from "svelte-routing";
 
   const id = $props.id();
@@ -16,7 +16,7 @@
   let open = $state(false);
   let tooltipOpen = $state(false);
   let search = $state("");
-  let selectedHref = $state<string>();
+  let selectedIndex = $state(0);
   let input = $state<HTMLInputElement>();
 
   const selfQuery = $derived(open ? getSelfQuery() : undefined);
@@ -25,25 +25,22 @@
   );
 
   const competitionId = $derived(
-    Number(
-      $location.pathname.match(/^\/admin\/competitions\/(\d+)(?:\/|$)/)?.[1],
-    ) || undefined,
+    $location.pathname.match(/^\/admin\/competitions\/([^/]+)(?:\/|$)/)?.[1],
   );
   const competitionName = $derived(
     competitionsQuery?.data?.find(({ id }) => id === competitionId)?.name,
   );
-  const hasSearch = $derived(search.trim().length > 0);
   const competitorsQuery = $derived(
-    open && competitionId && hasSearch
+    open && competitionId
       ? getCompetitorsByCompetitionQuery(competitionId)
       : undefined,
   );
 
-  const normalize = (text: string) =>
+  const normalizeSearchText = (text: string) =>
     text.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
-  const words = $derived(normalize(search).trim().split(/\s+/));
+  const words = $derived(normalizeSearchText(search).trim().split(/\s+/));
   const matches = (name: string) => {
-    const normalized = normalize(name);
+    const normalized = normalizeSearchText(name);
     return words.every((word) => normalized.includes(word));
   };
 
@@ -78,9 +75,7 @@
       )
       .map((result, index) => ({ ...result, index })),
   );
-  const selected = $derived(
-    results.find(({ href }) => href === selectedHref) ?? results[0],
-  );
+  const selected = $derived(results[selectedIndex] ?? results[0]);
   const queries = $derived([selfQuery, competitionsQuery, competitorsQuery]);
   const loading = $derived(queries.some((query) => query?.isPending));
   const failed = $derived(queries.some((query) => query?.isError));
@@ -88,7 +83,7 @@
   const show = () => {
     tooltipOpen = false;
     search = "";
-    selectedHref = undefined;
+    selectedIndex = 0;
     open = true;
   };
 
@@ -120,7 +115,7 @@
     navigate(href);
   };
 
-  const handleKeydown = async (event: KeyboardEvent) => {
+  const handleKeydown = (event: KeyboardEvent) => {
     if (event.isComposing || results.length === 0) {
       return;
     }
@@ -128,11 +123,9 @@
     if (event.key === "ArrowDown" || event.key === "ArrowUp") {
       event.preventDefault();
       const direction = event.key === "ArrowDown" ? 1 : -1;
-      const next =
+      selectedIndex =
         (selected.index + direction + results.length) % results.length;
-      selectedHref = results[next].href;
-      await tick();
-      document.getElementById(`${id}-result-${next}`)?.scrollIntoView({
+      document.getElementById(`${id}-result-${selectedIndex}`)?.scrollIntoView({
         block: "nearest",
       });
     } else if (event.key === "Enter") {
@@ -151,7 +144,7 @@
   id="{id}-trigger"
   size="s"
   variant="neutral"
-  appearance="outlined"
+  appearance="plain"
   aria-keyshortcuts="Control+k Meta+k"
   onpointermove={() => (tooltipOpen = true)}
   onpointerleave={() => (tooltipOpen = false)}
@@ -185,7 +178,7 @@
         autocomplete="off"
         spellcheck="false"
         oninput={() => {
-          selectedHref = undefined;
+          selectedIndex = 0;
           document.getElementById(`${id}-results`)?.scrollTo(0, 0);
         }}
         onkeydown={handleKeydown}
@@ -211,7 +204,7 @@
                 role="option"
                 aria-selected={result === selected}
                 tabindex="-1"
-                onpointermove={() => (selectedHref = result.href)}
+                onpointermove={() => (selectedIndex = result.index)}
                 onclick={(event) => {
                   event.preventDefault();
                   select(result.href);
@@ -230,14 +223,16 @@
         {/if}
       {/each}
     </div>
-    {#if failed || loading || !results.length}
+    {#if loading && !failed}
+      <div class="loading" role="status" aria-label="Loading search results">
+        <Loader />
+      </div>
+    {:else if failed || !results.length}
       <p role="status">
         {#if failed}
           Some results could not be loaded. Close search and try again.
-        {:else if loading}
-          Loading…
         {:else}
-          {hasSearch ? "No results found." : "No competitions found."}
+          {search.trim() ? "No results found." : "No competitions found."}
         {/if}
       </p>
     {/if}
@@ -248,25 +243,20 @@
   wa-dialog {
     --spacing: 0;
     --backdrop-filter: blur(6px);
+    --top-offset: 10dvh;
 
     &::part(dialog) {
-      margin-block: 10dvh 0;
+      margin-block: var(--top-offset) 0;
+      max-height: calc(100dvh - var(--top-offset) - var(--wa-space-m));
     }
 
     &::part(body) {
       display: flex;
       flex-direction: column;
-      max-height: calc(100dvh - 18rem);
     }
 
-    @media (max-width: 900px) {
-      &::part(dialog) {
-        margin-block: var(--wa-space-m);
-      }
-
-      &::part(body) {
-        max-height: calc(100dvh - var(--wa-space-2xl));
-      }
+    @media (max-width: 768px) {
+      --top-offset: var(--wa-space-m);
     }
   }
 
@@ -276,7 +266,8 @@
     align-items: center;
     gap: var(--wa-space-m);
     padding: var(--wa-space-s) var(--wa-space-l);
-    border-block-end: 1px solid var(--wa-color-surface-border);
+    border-block-end: var(--wa-border-width-s) var(--wa-border-style)
+      var(--wa-color-surface-border);
 
     input {
       width: 100%;
@@ -304,12 +295,14 @@
 
   .results {
     overflow-y: auto;
+    font-size: var(--wa-font-size-s);
 
     section {
       padding: var(--wa-space-s);
 
       & + section {
-        border-block-start: 1px solid var(--wa-color-surface-border);
+        border-block-start: var(--wa-border-width-s) var(--wa-border-style)
+          var(--wa-color-surface-border);
       }
     }
 
@@ -317,8 +310,7 @@
       margin: 0;
       padding: var(--wa-space-xs) var(--wa-space-s);
       color: var(--wa-color-text-quiet);
-      font-size: var(--wa-font-size-s);
-      font-weight: var(--wa-font-weight-normal);
+      font: inherit;
     }
 
     a {
@@ -328,9 +320,7 @@
       padding: var(--wa-space-xs) var(--wa-space-s);
       border-radius: var(--wa-border-radius-m);
       color: var(--wa-color-text-normal);
-      font-size: var(--wa-font-size-s);
       font-weight: var(--wa-font-weight-semibold);
-      transition: background-color var(--wa-transition-normal);
 
       & + a {
         margin-block-start: var(--wa-space-3xs);
@@ -346,7 +336,6 @@
       }
 
       span {
-        flex: 1;
         min-width: 0;
       }
     }
@@ -368,7 +357,8 @@
     }
   }
 
-  p {
+  p,
+  .loading {
     margin: var(--wa-space-l);
     color: var(--wa-color-text-quiet);
   }
