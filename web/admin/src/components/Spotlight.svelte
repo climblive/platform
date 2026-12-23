@@ -51,7 +51,6 @@
       ...(competitionsQuery?.data ?? [])
         .filter(({ archivedAt }) => archivedAt == null)
         .map((competition) => ({
-          group: "Competitions",
           href: `/admin/competitions/${competition.id}`,
           name: competition.name,
           description:
@@ -63,7 +62,6 @@
       ...(competitorsQuery?.data ?? [])
         .filter(({ name, scrubbedAt }) => name && !scrubbedAt)
         .map((competitor) => ({
-          group: "Competitors",
           href: `/admin/competitors/${competitor.id}`,
           name: competitor.name ?? "",
           description: competitionName ?? "",
@@ -71,10 +69,7 @@
         })),
     ]
       .filter(({ name }) => matches(name))
-      .sort(
-        (a, b) =>
-          a.group.localeCompare(b.group) || a.name.localeCompare(b.name),
-      )
+      .sort((a, b) => a.name.localeCompare(b.name))
       .map((result, index) => ({ ...result, index })),
   );
   const selected = $derived(results[selectedIndex] ?? results[0]);
@@ -190,36 +185,30 @@
       role="listbox"
       aria-label="Search results"
       aria-busy={loading}
+      hidden={!results.length}
     >
-      {#each ["Competitions", "Competitors"] as group (group)}
-        {@const items = results.filter((result) => result.group === group)}
-        {#if items.length}
-          <section role="group" aria-labelledby="{id}-{group}">
-            <h2 id="{id}-{group}">{group}</h2>
-            {#each items as result (result.href)}
-              <a
-                id="{id}-result-{result.index}"
-                href={result.href}
-                role="option"
-                aria-selected={result === selected}
-                tabindex="-1"
-                onpointermove={() => (selectedIndex = result.index)}
-                onclick={(event) => {
-                  event.preventDefault();
-                  select(result.href);
-                }}
-              >
-                <wa-icon name={result.icon}></wa-icon>
-                <span>
-                  {result.name}
-                  {#if result.description}
-                    <small>{result.description}</small>
-                  {/if}
-                </span>
-              </a>
-            {/each}
-          </section>
-        {/if}
+      {#each results as result (result.href)}
+        <a
+          id="{id}-result-{result.index}"
+          href={result.href}
+          role="option"
+          aria-selected={result === selected}
+          tabindex="-1"
+          onpointermove={() => (selectedIndex = result.index)}
+          onclick={(event) => {
+            event.preventDefault();
+            select(result.href);
+          }}
+        >
+          <wa-icon name={result.icon}></wa-icon>
+          <span>
+            {result.name}
+            {#if result.description}
+              <span>{result.description}</span>
+            {/if}
+            <small>{result.href}</small>
+          </span>
+        </a>
       {/each}
     </div>
     {#if loading && !failed}
@@ -294,23 +283,8 @@
 
   .results {
     overflow-y: auto;
+    padding: var(--wa-space-s);
     font-size: var(--wa-font-size-s);
-
-    section {
-      padding: var(--wa-space-s);
-
-      & + section {
-        border-block-start: var(--wa-border-width-s) var(--wa-border-style)
-          var(--wa-color-surface-border);
-      }
-    }
-
-    h2 {
-      margin: 0;
-      padding: var(--wa-space-xs) var(--wa-space-s);
-      color: var(--wa-color-text-quiet);
-      font: inherit;
-    }
 
     a {
       display: flex;
@@ -346,13 +320,17 @@
       text-overflow: ellipsis;
     }
 
+    span > span,
     small {
       display: block;
       margin-block-start: var(--wa-space-3xs);
-      color: var(--wa-color-text-quiet);
-      font-size: var(--wa-font-size-xs);
       font-weight: var(--wa-font-weight-normal);
       line-height: var(--wa-line-height-normal);
+    }
+
+    small {
+      color: var(--wa-color-text-quiet);
+      font-size: var(--wa-font-size-xs);
     }
   }
 
