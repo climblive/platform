@@ -42,7 +42,7 @@ func (uc *CompetitorUseCase) GetCompetitor(ctx context.Context, competitorID dom
 		return domain.Competitor{}, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, competitor.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageScorecard, competitor); err != nil {
 		return domain.Competitor{}, errors.Wrap(err, 0)
 	}
 
@@ -64,7 +64,7 @@ func (uc *CompetitorUseCase) GetPointValues(ctx context.Context, competitorID do
 		return nil, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, competitor.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageScorecard, competitor); err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
 
@@ -77,7 +77,7 @@ func (uc *CompetitorUseCase) GetCompetitorsByCategory(ctx context.Context, categ
 		return nil, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, category.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageCompetition, category); err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
 
@@ -99,7 +99,7 @@ func (uc *CompetitorUseCase) GetCompetitorsByCompetition(ctx context.Context, co
 		return nil, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, competition.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageCompetition, competition); err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
 
@@ -121,8 +121,7 @@ func (uc *CompetitorUseCase) RegisterCompetitor(ctx context.Context, competitorI
 		return domain.Competitor{}, errors.Wrap(err, 0)
 	}
 
-	role, err := uc.Authorizer.HasOwnership(ctx, competitor.Ownership)
-	if err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageScorecard, competitor); err != nil {
 		return domain.Competitor{}, errors.Wrap(err, 0)
 	}
 
@@ -158,7 +157,7 @@ func (uc *CompetitorUseCase) RegisterCompetitor(ctx context.Context, competitorI
 	}
 
 	now := time.Now()
-	if !role.OneOf(domain.AdminRole, domain.OrganizerRole) && now.After(category.TimeEnd.Add(competition.GracePeriod)) {
+	if now.After(category.TimeEnd.Add(competition.GracePeriod)) && uc.Authorizer.Authorize(ctx, domain.ManageCompetition, competitor) != nil {
 		return domain.Competitor{}, errors.Wrap(domain.ErrCompetitionEnded, 0)
 	}
 
@@ -210,8 +209,7 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 		return mty, errors.Wrap(err, 0)
 	}
 
-	role, err := uc.Authorizer.HasOwnership(ctx, competitor.Ownership)
-	if err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageScorecard, competitor); err != nil {
 		return mty, errors.Wrap(err, 0)
 	}
 
@@ -240,9 +238,10 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 		return mty, errors.Errorf("%w: %w", domain.ErrRepositoryIntegrityViolation, err)
 	}
 
+	canManageCompetition := uc.Authorizer.Authorize(ctx, domain.ManageCompetition, competitor) == nil
 	gracePeriodEnd := category.TimeEnd.Add(competition.GracePeriod)
 	switch {
-	case role.OneOf(domain.AdminRole, domain.OrganizerRole):
+	case canManageCompetition:
 		break
 	case time.Now().After(gracePeriodEnd):
 		return mty, errors.Wrap(domain.ErrCompetitionEnded, 0)
@@ -266,7 +265,7 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 		gracePeriodEnd := category.TimeEnd.Add(competition.GracePeriod)
 
 		switch {
-		case role.OneOf(domain.AdminRole, domain.OrganizerRole):
+		case canManageCompetition:
 			break
 		case time.Now().After(gracePeriodEnd):
 			return mty, errors.Wrap(domain.ErrCompetitionEnded, 0)
@@ -302,7 +301,7 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 	}
 
 	if patch.Disqualified.Present && competitor.Disqualified != patch.Disqualified.Value {
-		if !role.OneOf(domain.AdminRole, domain.OrganizerRole) {
+		if !canManageCompetition {
 			return mty, errors.Wrap(domain.ErrInsufficientRole, 0)
 		}
 
@@ -351,7 +350,7 @@ func (uc *CompetitorUseCase) ScrubCompetitor(ctx context.Context, competitorID d
 		return mty, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, competitor.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageScorecard, competitor); err != nil {
 		return mty, errors.Wrap(err, 0)
 	}
 
@@ -386,13 +385,8 @@ func (uc *CompetitorUseCase) DeleteCompetitor(ctx context.Context, competitorID 
 		return errors.Wrap(err, 0)
 	}
 
-	role, err := uc.Authorizer.HasOwnership(ctx, competitor.Ownership)
-	if err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageCompetition, competitor); err != nil {
 		return errors.Wrap(err, 0)
-	}
-
-	if !role.OneOf(domain.AdminRole, domain.OrganizerRole) {
-		return errors.Wrap(domain.ErrInsufficientRole, 0)
 	}
 
 	if err := uc.Repo.DeleteCompetitor(ctx, nil, competitorID); err != nil {

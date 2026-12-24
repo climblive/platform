@@ -450,6 +450,41 @@ func (m *repositoryMock) GetCompetitorByCode(ctx context.Context, tx domain.Tran
 	return args.Get(0).(domain.Competitor), args.Error(1)
 }
 
+func (m *repositoryMock) GetCompetitor(ctx context.Context, tx domain.Transaction, id domain.CompetitorID) (domain.Competitor, error) {
+	args := m.Called(ctx, tx, id)
+	return args.Get(0).(domain.Competitor), args.Error(1)
+}
+
+func (m *repositoryMock) GetCompetition(ctx context.Context, tx domain.Transaction, id domain.CompetitionID) (domain.Competition, error) {
+	args := m.Called(ctx, tx, id)
+	return args.Get(0).(domain.Competition), args.Error(1)
+}
+
+func (m *repositoryMock) GetOrganizer(ctx context.Context, tx domain.Transaction, id domain.OrganizerID) (domain.Organizer, error) {
+	args := m.Called(ctx, tx, id)
+	return args.Get(0).(domain.Organizer), args.Error(1)
+}
+
+func (m *repositoryMock) GetCategory(ctx context.Context, tx domain.Transaction, id domain.CategoryID) (domain.Category, error) {
+	args := m.Called(ctx, tx, id)
+	return args.Get(0).(domain.Category), args.Error(1)
+}
+
+func (m *repositoryMock) GetProblem(ctx context.Context, tx domain.Transaction, id domain.ProblemID) (domain.Problem, error) {
+	args := m.Called(ctx, tx, id)
+	return args.Get(0).(domain.Problem), args.Error(1)
+}
+
+func (m *repositoryMock) GetTick(ctx context.Context, tx domain.Transaction, id domain.TickID) (domain.Tick, error) {
+	args := m.Called(ctx, tx, id)
+	return args.Get(0).(domain.Tick), args.Error(1)
+}
+
+func (m *repositoryMock) GetRaffle(ctx context.Context, tx domain.Transaction, id domain.RaffleID) (domain.Raffle, error) {
+	args := m.Called(ctx, tx, id)
+	return args.Get(0).(domain.Raffle), args.Error(1)
+}
+
 func (m *repositoryMock) GetUserByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.User, error) {
 	args := m.Called(ctx, tx, username)
 	return args.Get(0).(domain.User), args.Error(1)

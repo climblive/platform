@@ -99,6 +99,18 @@ func TestGetCompetitor(t *testing.T) {
 	})
 }
 
+func TestGetCompetitorRequiresScopedScorecardPermission(t *testing.T) {
+	repo := new(repositoryMock)
+	auth := new(authorizerMock)
+	competitor := domain.Competitor{ID: 1, CompetitionID: testutils.RandomCompetitionID()}
+	repo.On("GetCompetitor", mock.Anything, nil, competitor.ID).Return(competitor, nil)
+	auth.On("Authorize", mock.Anything, domain.ManageScorecard, competitor).Return(domain.ErrNotAuthorized)
+	uc := usecases.CompetitorUseCase{Repo: repo, Authorizer: auth}
+	_, err := uc.GetCompetitor(t.Context(), competitor.ID)
+	assert.ErrorIs(t, err, domain.ErrNotAuthorized)
+	auth.AssertExpectations(t)
+}
+
 func TestGetCompetitorByCode(t *testing.T) {
 	fakedCompetitorID := testutils.RandomResourceID[domain.CompetitorID]()
 	fakedOwnership := domain.OwnershipData{

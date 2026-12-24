@@ -38,3 +38,15 @@ the competitor and claim in one transaction.
 
 Legacy code-based scorecard login remains active until PR 05. The registration API
 and clients change together in PR 01; deploy the API and frontend assets together.
+
+## Authorization transition
+
+PR 02 moves use cases to `Authorize(permission, resource)`. Typed resource
+constructors and loaded domain resources are supported. Only resource IDs are
+trusted; the authorizer reloads persisted relationships to determine the organizer,
+competition, and competitor scope. Unknown permissions and incompatible resource
+kinds are denied, including for administrators.
+
+The legacy credential and ownership implementation remains inside the authorizer
+until identity/session cutover. It is not part of the use-case authorization
+interface. Public competition information remains public.

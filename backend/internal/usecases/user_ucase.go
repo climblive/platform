@@ -31,7 +31,7 @@ func (uc *UserUseCase) GetSelf(ctx context.Context) (domain.User, error) {
 		return domain.User{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
 	}
 
-	_, _ = uc.Authorizer.HasOwnership(ctx, domain.OwnershipData{})
+	_ = uc.Authorizer.Authorize(ctx, domain.ManagePlatform, domain.PlatformResource{})
 
 	user, err := uc.Repo.GetUserByUsername(ctx, nil, authentication.Username)
 	if err != nil {
@@ -56,7 +56,7 @@ func (uc *UserUseCase) GetUsersByOrganizer(ctx context.Context, organizerID doma
 		return nil, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, organizer.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageOrganizer, organizer); err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
 

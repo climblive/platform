@@ -28,15 +28,8 @@ type ScoreEngineUseCase struct {
 }
 
 func (uc *ScoreEngineUseCase) ListScoreEngines(ctx context.Context) ([]domain.ScoreEngineDescriptor, error) {
-	var role domain.AuthRole
-	var err error
-
-	if role, err = uc.Authorizer.HasOwnership(ctx, domain.OwnershipData{}); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManagePlatform, domain.PlatformResource{}); err != nil {
 		return nil, errors.Wrap(err, 0)
-	}
-
-	if role != domain.AdminRole {
-		return nil, domain.ErrNotAuthorized
 	}
 
 	engines, err := uc.ScoreEngineManager.ListScoreEngines(ctx)
@@ -53,7 +46,7 @@ func (uc *ScoreEngineUseCase) ListScoreEnginesByCompetition(ctx context.Context,
 		return nil, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, competition.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageCompetition, competition); err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
 
@@ -76,7 +69,7 @@ func (uc *ScoreEngineUseCase) StopScoreEngine(ctx context.Context, instanceID do
 		return errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, competition.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageCompetition, competition); err != nil {
 		return errors.Wrap(err, 0)
 	}
 
@@ -94,7 +87,7 @@ func (uc *ScoreEngineUseCase) StartScoreEngine(ctx context.Context, competitionI
 		return uuid.Nil(), errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, competition.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageCompetition, competition); err != nil {
 		return uuid.Nil(), errors.Wrap(err, 0)
 	}
 

@@ -129,8 +129,8 @@ func TestGetTicksByCompetition(t *testing.T) {
 			Return(fakedTicks, nil)
 
 		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, fakedOwnership).
-			Return(domain.CompetitorRole, nil)
+			On("Authorize", mock.Anything, domain.ManageCompetition, domain.Competition{ID: fakedCompetitionID, Ownership: fakedOwnership}).
+			Return(nil)
 
 		ucase := usecases.TickUseCase{
 			Repo:       mockedRepo,
