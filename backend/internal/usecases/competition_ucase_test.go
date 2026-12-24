@@ -333,7 +333,6 @@ func TestCreateCompetition(t *testing.T) {
 						Ownership:          fakedOwnership,
 						Location:           "The garage",
 						Country:            "SE",
-						SeriesID:           0,
 						Name:               "Swedish Championships",
 						Description:        "Who is the best climber in Sweden?",
 						QualifyingProblems: 10,
@@ -354,7 +353,6 @@ func TestCreateCompetition(t *testing.T) {
 					Ownership:          fakedOwnership,
 					Location:           "The garage",
 					Country:            "SE",
-					SeriesID:           0,
 					Name:               "Swedish Championships",
 					Description:        "Who is the best climber in Sweden?",
 					QualifyingProblems: 10,
@@ -665,7 +663,6 @@ func TestDuplicateCompetition(t *testing.T) {
 		ID:                 fakedCompetitionID,
 		Ownership:          fakedOwnership,
 		Location:           "The garage",
-		SeriesID:           testutils.RandomResourceID[domain.SeriesID](),
 		Name:               "Original Competition",
 		Created:            timeBegin.Add(-24 * time.Hour),
 		CreatedBy:          testutils.RandomResourceID[domain.UserID](),
@@ -817,7 +814,6 @@ func TestDuplicateCompetition(t *testing.T) {
 			assert.Equal(t, "Original Competition (Copy)", duplicatedCompetition.Name)
 			assert.Equal(t, fakedOwnership, duplicatedCompetition.Ownership)
 			assert.Equal(t, "The garage", duplicatedCompetition.Location)
-			assert.Equal(t, fakedCompetition.SeriesID, duplicatedCompetition.SeriesID)
 			assert.Equal(t, "Who is the best climber in Sweden?", duplicatedCompetition.Description)
 			assert.Equal(t, 10, duplicatedCompetition.QualifyingProblems)
 			assert.Equal(t, 7, duplicatedCompetition.Finalists)
@@ -908,7 +904,6 @@ func TestTransferCompetition(t *testing.T) {
 	fakedRaffleID := testutils.RandomResourceID[domain.RaffleID]()
 	fakedRaffleWinnerID := testutils.RandomResourceID[domain.RaffleWinnerID]()
 	fakedTickID := testutils.RandomResourceID[domain.TickID]()
-	fakedSeriesID := testutils.RandomResourceID[domain.SeriesID]()
 
 	now := time.Now()
 
@@ -922,7 +917,6 @@ func TestTransferCompetition(t *testing.T) {
 		ID:                 fakedCompetitionID,
 		Ownership:          fakedOldOwnership,
 		Location:           "Stockholm Climbing Center",
-		SeriesID:           fakedSeriesID,
 		Name:               "Swedish Open 2025",
 		CreatedBy:          testutils.RandomResourceID[domain.UserID](),
 		Description:        "National bouldering championship",
@@ -1078,7 +1072,6 @@ func TestTransferCompetition(t *testing.T) {
 				ID:                 fakedCompetitionID,
 				Ownership:          fakedNewOwnership,
 				Location:           "Stockholm Climbing Center",
-				SeriesID:           fakedSeriesID,
 				Name:               "Swedish Open 2025",
 				Description:        "National bouldering championship",
 				QualifyingProblems: 8,
@@ -1321,7 +1314,6 @@ func TestPatchCompetition(t *testing.T) {
 					Ownership:          fakedOwnership,
 					Location:           "The garage",
 					Country:            "SE",
-					SeriesID:           domain.SeriesID(1),
 					Name:               "Swedish Championships",
 					Description:        "Who is the best climber in Sweden?",
 					QualifyingProblems: 20,
@@ -1340,7 +1332,6 @@ func TestPatchCompetition(t *testing.T) {
 				Ownership:          fakedOwnership,
 				Location:           "The garage",
 				Country:            "SE",
-				SeriesID:           domain.SeriesID(1),
 				Name:               "Swedish Championships",
 				Description:        "Who is the best climber in Sweden?",
 				QualifyingProblems: 20,
@@ -1375,7 +1366,6 @@ func TestPatchCompetition(t *testing.T) {
 		patch := domain.CompetitionPatch{
 			Location:           domain.NewPatch("The garage"),
 			Country:            domain.NewPatch("SE"),
-			SeriesID:           domain.NewPatch(domain.SeriesID(1)),
 			Name:               domain.NewPatch("Swedish Championships"),
 			Description:        domain.NewPatch("Who is the best climber in Sweden?"),
 			QualifyingProblems: domain.NewPatch(20),
@@ -1393,7 +1383,6 @@ func TestPatchCompetition(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, "The garage", competition.Location)
 		assert.Equal(t, "SE", competition.Country)
-		assert.Equal(t, domain.SeriesID(1), competition.SeriesID)
 		assert.Equal(t, "Swedish Championships", competition.Name)
 		assert.Equal(t, "Who is the best climber in Sweden?", competition.Description)
 		assert.Equal(t, 20, competition.QualifyingProblems)
