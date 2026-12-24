@@ -10,22 +10,16 @@
 </script>
 
 <section>
-  <div>
-    <strong>{label}</strong>
-    {@render children?.()}
-  </div>
+  <strong>{label}</strong>
+  {@render children?.()}
 </section>
 
 <style>
   strong {
     display: block;
-    font-size: var(--wa-font-size-xs);
-    line-height: var(--wa-line-height-normal);
-    margin-block-end: var(--wa-space-2xs);
-    color: var(--wa-color-text-quiet);
-  }
-
-  div {
-    margin: 0;
+    color: var(--wa-form-control-label-color);
+    font-weight: var(--wa-form-control-label-font-weight);
+    line-height: var(--wa-form-control-label-line-height);
+    margin-block-end: 0.5em;
   }
 </style>
