@@ -64,7 +64,9 @@
       />
     </h1>
     <p class="subtitle">
-      {competitionName}<span class="separator"> / </span>{categoryName}
+      <span class="competition-name">{competitionName}</span>
+      <span class="separator"> / </span>
+      <span class="category-name">{categoryName}</span>
     </p>
   </div>
 </header>
@@ -101,6 +103,7 @@
   }
 
   .subtitle {
+    display: flex;
     margin: 0;
     margin-block-start: var(--wa-space-2xs);
     font-size: var(--wa-font-size-m);
@@ -108,7 +111,16 @@
     line-height: var(--wa-line-height-normal);
     white-space: nowrap;
     overflow: hidden;
+  }
+
+  .competition-name {
+    overflow: hidden;
     text-overflow: ellipsis;
+  }
+
+  .separator,
+  .category-name {
+    flex-shrink: 0;
   }
 
   .separator {
