@@ -13,7 +13,6 @@ import type {
   PointValue,
   Result,
 } from "../models";
-import type { CreateCompetitorsArguments } from "../models/rest";
 
 export const getCompetitorQuery = (competitorId: number) =>
   createQuery(() => ({
@@ -91,21 +90,6 @@ export const scrubCompetitorMutation = (competitorId: number) => {
     onSuccess: (updatedCompetitor) => {
       const queryKey: QueryKey = ["competitor", { id: competitorId }];
       client.setQueryData<Competitor>(queryKey, updatedCompetitor);
-    },
-  }));
-};
-
-export const createCompetitorsMutation = (competitionId: string) => {
-  const client = useQueryClient();
-
-  return createMutation(() => ({
-    mutationFn: async (args: CreateCompetitorsArguments) =>
-      ApiClient.getInstance().createCompetitors(competitionId, args),
-    onSuccess: (newCompetitors) => {
-      const queryKey: QueryKey = ["competitors", { competitionId }];
-      client.setQueryData<Competitor[]>(queryKey, (oldCompetitors) => {
-        return [...(oldCompetitors ?? []), ...newCompetitors];
-      });
     },
   }));
 };

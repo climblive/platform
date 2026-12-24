@@ -70,6 +70,15 @@ type CompetitorRegistrationRequest struct {
 	WithdrawnFromFinals bool       `json:"withdrawnFromFinals"`
 }
 
+type Ticket struct {
+	ID               TicketID      `json:"id"`
+	CompetitionID    CompetitionID `json:"competitionId"`
+	RegistrationCode string        `json:"registrationCode"`
+	CompetitorID     CompetitorID  `json:"competitorId,omitzero"`
+	CreatedAt        time.Time     `json:"createdAt"`
+	ClaimedAt        time.Time     `json:"claimedAt,omitzero"`
+}
+
 type CompetitorPatch struct {
 	CategoryID          Patch[CategoryID] `json:"categoryId,omitzero" tstype:"CategoryID"`
 	Name                Patch[string]     `json:"name,omitzero" tstype:"string"`

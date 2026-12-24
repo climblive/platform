@@ -7,11 +7,8 @@
   import "@awesome.me/webawesome/dist/components/number-input/number-input.js";
   import type WaNumberInput from "@awesome.me/webawesome/dist/components/number-input/number-input.js";
   import { value } from "@climblive/lib/forms";
-  import type {
-    Competitor,
-    CreateCompetitorsArguments,
-  } from "@climblive/lib/models";
-  import { createCompetitorsMutation } from "@climblive/lib/queries";
+  import type { Ticket, CreateTicketsArguments } from "@climblive/lib/models";
+  import { createTicketsMutation } from "@climblive/lib/queries";
   import { toastError } from "@climblive/lib/utils";
 
   const maxTickets = 500;
@@ -19,7 +16,7 @@
   interface Props {
     competitionId: string;
     remainingCodes: number | undefined;
-    onCreated?: (competitors: Competitor[]) => void;
+    onCreated?: (tickets: Ticket[]) => void;
   }
 
   const { competitionId, remainingCodes, onCreated }: Props = $props();
@@ -29,7 +26,7 @@
   let numberInput: WaNumberInput | undefined = $state();
   let printUrl: string | undefined = $state(undefined);
 
-  const createCompetitors = createCompetitorsMutation(competitionId);
+  const createTickets = $derived(createTicketsMutation(competitionId));
 
   export const open = () => {
     if (dialog) {
@@ -59,11 +56,11 @@
 
   const handleCreate = () => {
     if (numberInput && numberInput.reportValidity()) {
-      const args: CreateCompetitorsArguments = {
+      const args: CreateTicketsArguments = {
         number: Number(numberInput.value),
       };
 
-      createCompetitors.mutate(args, {
+      createTickets.mutate(args, {
         onSuccess: (newCompetitors) => {
           closeDialog();
 
@@ -114,7 +111,7 @@
     size="s"
     variant="neutral"
     appearance="accent"
-    loading={createCompetitors.isPending}
+    loading={createTickets.isPending}
     onclick={handleCreate}
   >
     Create

@@ -1012,11 +1012,21 @@ func TestTransferCompetition(t *testing.T) {
 		Top:           true,
 		AttemptsTop:   5,
 	})
+	fakedTickets := []domain.Ticket{
+		{ID: 1, CompetitionID: fakedCompetitionID, RegistrationCode: "UNUSED01", CreatedAt: now},
+		{ID: 2, CompetitionID: fakedCompetitionID, RegistrationCode: fakedCompetitor.RegistrationCode, CompetitorID: fakedCompetitorID, CreatedAt: now, ClaimedAt: now},
+	}
 
 	makeMocks := func() (*repositoryMock, *authorizerMock, *transactionMock) {
 		mockedRepo := new(repositoryMock)
 		mockedAuthorizer := new(authorizerMock)
 		mockedTx := new(transactionMock)
+		mockedRepo.On("LockCompetition", mock.Anything, mockedTx, fakedCompetitionID).Return(nil).Maybe()
+		mockedRepo.On("GetTicketsByCompetition", mock.Anything, mockedTx, fakedCompetitionID).Return(fakedTickets, nil).Maybe()
+		mockedRepo.On("DeleteTicketsByCompetition", mock.Anything, mockedTx, fakedCompetitionID).Return(nil).Maybe()
+		for _, ticket := range fakedTickets {
+			mockedRepo.On("RestoreTicket", mock.Anything, mockedTx, ticket).Return(nil).Maybe()
+		}
 
 		return mockedRepo, mockedAuthorizer, mockedTx
 	}
@@ -1186,6 +1196,9 @@ func TestTransferCompetition(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, fakedNewOrganizerID, competition.Ownership.OrganizerID)
+		for _, ticket := range fakedTickets {
+			mockedRepo.AssertCalled(t, "RestoreTicket", mock.Anything, mockedTx, ticket)
+		}
 
 		mockedRepo.AssertExpectations(t)
 		mockedAuthorizer.AssertExpectations(t)

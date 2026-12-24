@@ -12,6 +12,7 @@ type RaffleID ResourceID
 type RaffleWinnerID ResourceID
 type UserID ResourceID
 type TickID ResourceID
+type TicketID ResourceID
 
 type OrganizerInviteID = uuid.UUID
 type CompetitionID = uuid.UUID
@@ -24,7 +25,8 @@ type ResourceIDType interface {
 		RaffleID |
 		RaffleWinnerID |
 		UserID |
-		TickID
+		TickID |
+		TicketID
 }
 
 type ScoreEngineInstanceID = uuid.UUID

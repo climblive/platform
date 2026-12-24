@@ -3,7 +3,7 @@
 //////////
 // source: public.go
 
-export interface CreateCompetitorsArguments {
+export interface CreateTicketsArguments {
   number: number /* int */;
 }
 export interface StartScoreEngineArguments {

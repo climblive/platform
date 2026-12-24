@@ -42,13 +42,13 @@
 
   const authenticate = async (code: string) => {
     try {
-      const competitor = await authenticateCompetitor(
+      const { competitor } = await authenticateCompetitor(
         code,
         queryClient,
         session,
       );
 
-      if (!competitor.entered) {
+      if (!competitor?.entered) {
         navigate(`/${code}/register`);
       }
     } catch (e) {

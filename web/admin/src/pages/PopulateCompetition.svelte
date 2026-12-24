@@ -64,7 +64,7 @@
   } from "@climblive/lib/models";
   import {
     createCategoryMutation,
-    createCompetitorsMutation,
+    createTicketsMutation,
     createProblemMutation,
     getCategoriesQuery,
     getCompetitorsByCompetitionQuery,
@@ -131,7 +131,7 @@
 
   const createCategory = $derived(createCategoryMutation(competitionId));
   const createProblem = $derived(createProblemMutation(competitionId));
-  const createCompetitors = $derived(createCompetitorsMutation(competitionId));
+  const createTickets = $derived(createTicketsMutation(competitionId));
 
   const openDialog = () => {
     if (dialog) {
@@ -243,7 +243,7 @@
       }
 
       if (formData.ticketCount > 0) {
-        await createCompetitors
+        await createTickets
           .mutateAsync({ number: formData.ticketCount })
           .then(incrementProgress);
       }

@@ -121,6 +121,15 @@ type Tick struct {
 	AttemptsTop   int32
 }
 
+type Ticket struct {
+	ID               int32
+	CompetitionID    string
+	RegistrationCode string
+	CompetitorID     sql.NullInt32
+	CreatedAt        time.Time
+	ClaimedAt        sql.NullTime
+}
+
 type User struct {
 	ID       int32
 	Username string

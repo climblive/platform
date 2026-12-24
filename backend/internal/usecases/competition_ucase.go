@@ -44,6 +44,10 @@ type competitionUseCaseRepository interface {
 	DeleteTick(ctx context.Context, tx domain.Transaction, tickID domain.TickID) error
 	StoreTick(ctx context.Context, tx domain.Transaction, tick domain.Tick) (domain.Tick, error)
 	StoreResult(ctx context.Context, tx domain.Transaction, result domain.Result) error
+	LockCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) error
+	GetTicketsByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) ([]domain.Ticket, error)
+	DeleteTicketsByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) error
+	RestoreTicket(ctx context.Context, tx domain.Transaction, ticket domain.Ticket) error
 }
 
 type CompetitionUseCase struct {
@@ -550,7 +554,20 @@ func (uc *CompetitionUseCase) TransferCompetition(ctx context.Context, competiti
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
+	if err := uc.Repo.LockCompetition(ctx, tx, competitionID); err != nil {
+		tx.Rollback()
+		return domain.Competition{}, errors.Wrap(err, 0)
+	}
+	tickets, err := uc.Repo.GetTicketsByCompetition(ctx, tx, competitionID)
+	if err != nil {
+		tx.Rollback()
+		return domain.Competition{}, errors.Wrap(err, 0)
+	}
+
 	purge := func() error {
+		if err := uc.Repo.DeleteTicketsByCompetition(ctx, tx, competitionID); err != nil {
+			return err
+		}
 		for _, tick := range ticks {
 			err = uc.Repo.DeleteTick(ctx, tx, tick.ID)
 			if err != nil {
@@ -634,6 +651,12 @@ func (uc *CompetitionUseCase) TransferCompetition(ctx context.Context, competiti
 
 			err := uc.Repo.StoreResult(ctx, tx, *result)
 			if err != nil {
+				return err
+			}
+		}
+
+		for _, ticket := range tickets {
+			if err := uc.Repo.RestoreTicket(ctx, tx, ticket); err != nil {
 				return err
 			}
 		}

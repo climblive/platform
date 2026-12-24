@@ -1,6 +1,6 @@
 import { scorecardSessionSchema, type ScorecardSession } from "@/types";
 import { ApiClient, CompetitorCredentialsProvider } from "@climblive/lib";
-import type { Competitor } from "@climblive/lib/models";
+import type { Competitor, Ticket } from "@climblive/lib/models";
 import { z } from "@climblive/lib/utils";
 import type { QueryClient } from "@tanstack/svelte-query";
 import { add } from "date-fns";
@@ -10,20 +10,29 @@ export const authenticateCompetitor = async (
   code: string,
   queryClient: QueryClient,
   session: Writable<ScorecardSession>,
-): Promise<Competitor> => {
-  const competitor = await queryClient.fetchQuery({
-    queryKey: ["competitor", { code }],
-    queryFn: async () => ApiClient.getInstance().findCompetitor(code),
+): Promise<{ ticket: Ticket; competitor?: Competitor }> => {
+  const ticket = await queryClient.fetchQuery({
+    queryKey: ["ticket", { code }],
+    queryFn: async () => ApiClient.getInstance().getTicketByCode(code),
+    staleTime: 0,
   });
 
   const competition = await queryClient.fetchQuery({
-    queryKey: ["competition", { id: competitor.competitionId }],
+    queryKey: ["competition", { id: ticket.competitionId }],
     queryFn: async () =>
-      ApiClient.getInstance().getCompetition(competitor.competitionId),
+      ApiClient.getInstance().getCompetition(ticket.competitionId),
   });
 
   const provider = new CompetitorCredentialsProvider(code);
   ApiClient.getInstance().setCredentialsProvider(provider);
+
+  const competitorId = ticket.competitorId;
+  const competitor = competitorId
+    ? await queryClient.fetchQuery({
+        queryKey: ["competitor", { id: competitorId }],
+        queryFn: () => ApiClient.getInstance().getCompetitor(competitorId),
+      })
+    : undefined;
 
   session.update((current) => {
     const now = new Date();
@@ -35,8 +44,8 @@ export const authenticateCompetitor = async (
 
     const updatedSession: ScorecardSession = {
       ...current,
-      competitorId: competitor.id,
-      competitionId: competitor.competitionId,
+      competitorId: competitor?.id ?? 0,
+      competitionId: ticket.competitionId,
       registrationCode: code,
       expiryTime,
     };
@@ -52,12 +61,7 @@ export const authenticateCompetitor = async (
     return updatedSession;
   });
 
-  queryClient.setQueryData(
-    ["competitor", { id: competitor.id }],
-    () => competitor,
-  );
-
-  return competitor;
+  return { ticket, competitor };
 };
 
 export const readStoredSessions = (): ScorecardSession[] => {

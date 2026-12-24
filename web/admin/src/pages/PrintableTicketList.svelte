@@ -4,7 +4,7 @@
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import {
-    getCompetitorsByCompetitionQuery,
+    getTicketsByCompetitionQuery,
     getCompetitionQuery,
   } from "@climblive/lib/queries";
 
@@ -20,7 +20,7 @@
 
   const competitionQuery = $derived(getCompetitionQuery(competitionId));
   const competitorsQuery = $derived(
-    getCompetitorsByCompetitionQuery(competitionId),
+    getTicketsByCompetitionQuery(competitionId),
   );
 
   const competition = $derived(competitionQuery.data);
