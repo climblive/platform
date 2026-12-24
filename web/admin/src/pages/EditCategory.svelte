@@ -1,5 +1,6 @@
 <script lang="ts">
   import Loader from "@/components/Loader.svelte";
+  import Redirect from "@/components/Redirect.svelte";
   import CategoryForm, { formSchema } from "@/forms/CategoryForm.svelte";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import type { CategoryPatch } from "@climblive/lib/models";
@@ -8,18 +9,24 @@
     patchCategoryMutation,
   } from "@climblive/lib/queries";
   import { toastError } from "@climblive/lib/utils";
-  import { navigate } from "svelte-routing";
+  import { navigate, useLocation } from "svelte-routing";
 
   interface Props {
     categoryId: number;
   }
 
   let { categoryId }: Props = $props();
+  const location = useLocation();
 
   const categoryQuery = $derived(getCategoryQuery(categoryId));
   const patchCategory = $derived(patchCategoryMutation(categoryId));
 
   const category = $derived(categoryQuery.data);
+  const canonicalPath = $derived(
+    category
+      ? `/admin/competitions/${category.competitionId}/categories/${categoryId}/edit`
+      : undefined,
+  );
 
   const handleSubmit = async (patch: CategoryPatch) => {
     patchCategory.mutate(patch, {
@@ -30,7 +37,9 @@
   };
 </script>
 
-{#if category === undefined}
+{#if canonicalPath && $location.pathname !== canonicalPath}
+  <Redirect to={`${canonicalPath}${$location.search}${$location.hash ?? ""}`} />
+{:else if category === undefined}
   <Loader />
 {:else}
   <CategoryForm submit={handleSubmit} data={category} schema={formSchema}>

@@ -62,7 +62,7 @@
       ...(competitorsQuery?.data ?? [])
         .filter(({ name, scrubbedAt }) => name && !scrubbedAt)
         .map((competitor) => ({
-          href: `/admin/competitors/${competitor.id}`,
+          href: `/admin/competitions/${competitor.competitionId}/competitors/${competitor.id}`,
           name: competitor.name ?? "",
           description: competitionName ?? "",
           icon: "user",
@@ -134,7 +134,7 @@
 
 <svelte:window onkeydown={handleShortcut} />
 
-<wa-tooltip for="{id}-trigger">Search (Ctrl+K / ⌘K)</wa-tooltip>
+<wa-tooltip for="{id}-trigger" disabled={open}>Search (Ctrl+K / ⌘K)</wa-tooltip>
 <wa-button
   bind:this={trigger}
   id="{id}-trigger"

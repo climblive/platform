@@ -209,7 +209,9 @@
           if ((event.detail.item as WaDropdownItem).value === "delete") {
             deleteProblem();
           } else {
-            navigate(`/admin/problems/${id}/edit`);
+            navigate(
+              `/admin/competitions/${competitionId}/problems/${id}/edit`,
+            );
           }
         }}
       >

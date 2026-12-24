@@ -197,7 +197,7 @@
 {/snippet}
 
 {#snippet renderRegistrationCode({ id, registrationCode }: Competitor)}
-  <Link to={`/admin/competitors/${id}`}>
+  <Link to={`/admin/competitions/${competitionId}/competitors/${id}`}>
     <wa-icon name="qrcode"></wa-icon>
     <span class="regcode"><RegistrationCode code={registrationCode} /></span>
   </Link>

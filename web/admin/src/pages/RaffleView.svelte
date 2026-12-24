@@ -1,5 +1,6 @@
 <script lang="ts">
   import Loader from "@/components/Loader.svelte";
+  import Redirect from "@/components/Redirect.svelte";
   import "@awesome.me/webawesome/dist/components/breadcrumb-item/breadcrumb-item.js";
   import "@awesome.me/webawesome/dist/components/breadcrumb/breadcrumb.js";
   import "@awesome.me/webawesome/dist/components/button/button.js";
@@ -24,13 +25,14 @@
   import { useQueryClient } from "@tanstack/svelte-query";
   import { AxiosError } from "axios";
   import { format } from "date-fns";
-  import { navigate } from "svelte-routing";
+  import { navigate, useLocation } from "svelte-routing";
 
   interface Props {
     raffleId: number;
   }
 
   let { raffleId }: Props = $props();
+  const location = useLocation();
 
   const queryClient = useQueryClient();
   const { subscribeEvents, unsubscribeEvents } = useEvents();
@@ -40,6 +42,11 @@
   const raffleWinnersQuery = $derived(getRaffleWinnersQuery(raffleId));
 
   const raffle = $derived(raffleQuery.data);
+  const canonicalPath = $derived(
+    raffle
+      ? `/admin/competitions/${raffle.competitionId}/raffles/${raffleId}`
+      : undefined,
+  );
   const sortedRaffleWinners = $derived.by(() => {
     const winners = [...(raffleWinnersQuery.data ?? [])];
     winners.sort((a, b) => {
@@ -188,7 +195,9 @@
   {/if}
 {/snippet}
 
-{#if competition && raffle}
+{#if canonicalPath && $location.pathname !== canonicalPath}
+  <Redirect to={`${canonicalPath}${$location.search}${$location.hash ?? ""}`} />
+{:else if competition && raffle}
   <wa-breadcrumb>
     <wa-breadcrumb-item
       onclick={() =>

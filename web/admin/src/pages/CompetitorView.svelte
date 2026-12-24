@@ -1,5 +1,6 @@
 <script lang="ts">
   import QrCode from "@/components/QrCode.svelte";
+  import Redirect from "@/components/Redirect.svelte";
   import TickList from "@/components/TickList.svelte";
   import "@awesome.me/webawesome/dist/components/breadcrumb-item/breadcrumb-item.js";
   import "@awesome.me/webawesome/dist/components/breadcrumb/breadcrumb.js";
@@ -49,7 +50,7 @@
   import { ordinalSuperscript, toastError } from "@climblive/lib/utils";
   import { useQueryClient } from "@tanstack/svelte-query";
   import { format } from "date-fns";
-  import { navigate } from "svelte-routing";
+  import { navigate, useLocation } from "svelte-routing";
 
   interface Props {
     competitorId: number;
@@ -57,6 +58,7 @@
 
   let { competitorId }: Props = $props();
   const qrCodeButtonId = $props.id();
+  const location = useLocation();
 
   const queryClient = useQueryClient();
   const { subscribeEvents, unsubscribeEvents } = useEvents();
@@ -77,6 +79,11 @@
   );
   const competitor = $derived(competitorQuery.data);
   const competitionId = $derived(competitor?.competitionId ?? "");
+  const canonicalPath = $derived(
+    competitionId
+      ? `/admin/competitions/${competitionId}/competitors/${competitorId}`
+      : undefined,
+  );
 
   const categoriesQuery = $derived(
     getCategoriesQuery(competitionId, { enabled: !!competitionId }),
@@ -277,7 +284,9 @@
   };
 </script>
 
-{#if competitor && categories && competition}
+{#if canonicalPath && $location.pathname !== canonicalPath}
+  <Redirect to={`${canonicalPath}${$location.search}${$location.hash ?? ""}`} />
+{:else if competitor && categories && competition}
   <wa-breadcrumb {@attach attachCompetitorEvents}>
     <wa-breadcrumb-item
       onclick={() =>
