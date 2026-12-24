@@ -43,7 +43,13 @@ func (d *Database) GetTicketByCode(ctx context.Context, tx domain.Transaction, c
 }
 
 func (d *Database) GetTicketsByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) ([]domain.Ticket, error) {
-	records, err := d.WithTx(tx).GetTicketsByCompetition(ctx, competitionID.String())
+	var records []database.Ticket
+	var err error
+	if tx == nil {
+		records, err = d.WithTx(tx).GetTicketsByCompetition(ctx, competitionID.String())
+	} else {
+		records, err = d.WithTx(tx).LockTicketsByCompetition(ctx, competitionID.String())
+	}
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
@@ -52,6 +58,34 @@ func (d *Database) GetTicketsByCompetition(ctx context.Context, tx domain.Transa
 		tickets = append(tickets, ticketToDomain(record))
 	}
 	return tickets, nil
+}
+
+func (d *Database) DeleteTicketsByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) error {
+	if tx == nil {
+		return errors.Wrap(domain.ErrInvalidData, 0)
+	}
+	if err := d.WithTx(tx).DeleteTicketsByCompetition(ctx, competitionID.String()); err != nil {
+		return errors.Wrap(err, 0)
+	}
+	return nil
+}
+
+func (d *Database) RestoreTicket(ctx context.Context, tx domain.Transaction, ticket domain.Ticket) error {
+	if tx == nil {
+		return errors.Wrap(domain.ErrInvalidData, 0)
+	}
+	err := d.WithTx(tx).RestoreTicket(ctx, database.RestoreTicketParams{
+		ID:               int32(ticket.ID),
+		CompetitionID:    ticket.CompetitionID.String(),
+		RegistrationCode: ticket.RegistrationCode,
+		CompetitorID:     makeNullInt32(int32(ticket.CompetitorID)),
+		CreatedAt:        ticket.CreatedAt,
+		ClaimedAt:        makeNullTime(ticket.ClaimedAt),
+	})
+	if err != nil {
+		return errors.Wrap(err, 0)
+	}
+	return nil
 }
 
 func (d *Database) LockCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) error {

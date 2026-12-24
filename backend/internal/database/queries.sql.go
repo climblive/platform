@@ -151,6 +151,15 @@ func (q *Queries) DeleteTick(ctx context.Context, id int32) error {
 	return err
 }
 
+const deleteTicketsByCompetition = `-- name: DeleteTicketsByCompetition :exec
+DELETE FROM ticket WHERE competition_id = ?
+`
+
+func (q *Queries) DeleteTicketsByCompetition(ctx context.Context, competitionID string) error {
+	_, err := q.db.ExecContext(ctx, deleteTicketsByCompetition, competitionID)
+	return err
+}
+
 const getAllCompetitions = `-- name: GetAllCompetitions :many
 SELECT competition.id, competition.organizer_id, competition.archived_at, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
@@ -1501,6 +1510,66 @@ func (q *Queries) LockTicketByCode(ctx context.Context, registrationCode string)
 		&i.ClaimedAt,
 	)
 	return i, err
+}
+
+const lockTicketsByCompetition = `-- name: LockTicketsByCompetition :many
+SELECT id, competition_id, registration_code, competitor_id, created_at, claimed_at FROM ticket WHERE competition_id = ? ORDER BY id FOR UPDATE
+`
+
+func (q *Queries) LockTicketsByCompetition(ctx context.Context, competitionID string) ([]Ticket, error) {
+	rows, err := q.db.QueryContext(ctx, lockTicketsByCompetition, competitionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Ticket
+	for rows.Next() {
+		var i Ticket
+		if err := rows.Scan(
+			&i.ID,
+			&i.CompetitionID,
+			&i.RegistrationCode,
+			&i.CompetitorID,
+			&i.CreatedAt,
+			&i.ClaimedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const restoreTicket = `-- name: RestoreTicket :exec
+INSERT INTO ticket (id, competition_id, registration_code, competitor_id, created_at, claimed_at)
+VALUES (?, ?, ?, ?, ?, ?)
+`
+
+type RestoreTicketParams struct {
+	ID               int32
+	CompetitionID    string
+	RegistrationCode string
+	CompetitorID     sql.NullInt32
+	CreatedAt        time.Time
+	ClaimedAt        sql.NullTime
+}
+
+func (q *Queries) RestoreTicket(ctx context.Context, arg RestoreTicketParams) error {
+	_, err := q.db.ExecContext(ctx, restoreTicket,
+		arg.ID,
+		arg.CompetitionID,
+		arg.RegistrationCode,
+		arg.CompetitorID,
+		arg.CreatedAt,
+		arg.ClaimedAt,
+	)
+	return err
 }
 
 const upsertCategory = `-- name: UpsertCategory :execlastid

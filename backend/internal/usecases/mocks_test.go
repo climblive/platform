@@ -39,6 +39,23 @@ type repositoryMock struct {
 	mock.Mock
 }
 
+func (m *repositoryMock) LockCompetition(ctx context.Context, tx domain.Transaction, id domain.CompetitionID) error {
+	return m.Called(ctx, tx, id).Error(0)
+}
+
+func (m *repositoryMock) GetTicketsByCompetition(ctx context.Context, tx domain.Transaction, id domain.CompetitionID) ([]domain.Ticket, error) {
+	args := m.Called(ctx, tx, id)
+	return args.Get(0).([]domain.Ticket), args.Error(1)
+}
+
+func (m *repositoryMock) DeleteTicketsByCompetition(ctx context.Context, tx domain.Transaction, id domain.CompetitionID) error {
+	return m.Called(ctx, tx, id).Error(0)
+}
+
+func (m *repositoryMock) RestoreTicket(ctx context.Context, tx domain.Transaction, ticket domain.Ticket) error {
+	return m.Called(ctx, tx, ticket).Error(0)
+}
+
 func (m *repositoryMock) Begin() (domain.Transaction, error) {
 	args := m.Called()
 	return args.Get(0).(domain.Transaction), args.Error(1)

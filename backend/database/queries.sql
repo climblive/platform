@@ -13,6 +13,16 @@ SELECT * FROM ticket WHERE registration_code = ? FOR UPDATE;
 -- name: GetTicketsByCompetition :many
 SELECT * FROM ticket WHERE competition_id = ? ORDER BY id;
 
+-- name: LockTicketsByCompetition :many
+SELECT * FROM ticket WHERE competition_id = ? ORDER BY id FOR UPDATE;
+
+-- name: DeleteTicketsByCompetition :exec
+DELETE FROM ticket WHERE competition_id = ?;
+
+-- name: RestoreTicket :exec
+INSERT INTO ticket (id, competition_id, registration_code, competitor_id, created_at, claimed_at)
+VALUES (?, ?, ?, ?, ?, ?);
+
 -- name: LockCompetition :one
 SELECT id FROM competition WHERE id = ? FOR UPDATE;
 
