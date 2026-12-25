@@ -23,8 +23,13 @@
     children?: Snippet<[{ duplicateCompetition: () => void }]>;
   };
 
-  let { competitionId, competitionName, children, onClose, ...rest }: Props =
-    $props();
+  let {
+    competitionId,
+    competitionName,
+    children: trigger,
+    onClose,
+    ...rest
+  }: Props = $props();
 
   let open = $derived(rest.open);
 
@@ -70,12 +75,12 @@
   };
 </script>
 
-{#if children}
-  {@render children({ duplicateCompetition: handleDuplication })}
-{/if}
-
 <GenericForm schema={formSchema} submit={confirmDuplication}>
   {#snippet children(form)}
+    {#if trigger}
+      {@render trigger({ duplicateCompetition: handleDuplication })}
+    {/if}
+
     <wa-dialog
       label="Duplicate competition"
       {open}
