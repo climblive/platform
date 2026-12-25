@@ -18,6 +18,7 @@
 - **Context**: Always pass `context.Context` as the first parameter to functions that perform I/O.
 - **Interfaces**: Define dependencies as interfaces; implement in other packages.
 - **Logging**: Use structured logging with `slog`.
+- **SQL**: Keep business logic and validation in Go, not SQL (including `CHECK` constraints).
 
 ### Frontend (Svelte)
 
@@ -40,9 +41,12 @@
 ### Backend
 
 - The simulator (`backend/cmd/simulator`) must never have tests.
+- Tests should primarily cover business logic and critical supporting infrastructure.
+- Database/repository code and HTTP handlers remain untested unless explicitly requested.
 - Keep unit tests for use cases, domain logic, and utilities alongside implementation files (`*_test.go`).
 - Keep all tests for a use case in the corresponding `*_ucase_test.go` file; do not split individual operations into separate test files.
-- Table-driven tests preferred for multiple test cases.
+- Table-driven tests may be used when they improve readability, such as for small, simple tests. Never use them for complex business logic tests, including use case tests.
+- Use case tests should focus on happy paths, bad credentials, and other use case-specific logic. Do not test every dependency error path; skip generic failures such as a database query failing.
 - Use `stretchr/testify` for assertions.
 - Mock interfaces using `stretchr/testify/mock`.
 - Validator tests must keep one valid base-case test per validator and distinct validation mode to verify that the base fixture is accepted. Otherwise, cover invalid inputs and validation errors only; do not add extra valid-input or boundary cases.
@@ -55,7 +59,7 @@
 ### Modifying database schema
 
 1. Update model in MySQL Workbench (`backend/database/climblive.mwb`) and forward export to `backend/database/climblive.sql`.
-2. Create a new Goose migration in `backend/cmd/api/migrations/`.
+2. Create a new Goose SQL migration in `backend/cmd/api/migrations/`. Use Go only when there is a clear reason SQL is unsuitable.
 3. Update `backend/database/queries.sql` with new queries.
 4. Run `sqlc generate` after any database model or query changes.
 

@@ -52,7 +52,7 @@ CREATE TABLE IF NOT EXISTS `competition` (
   `use_points` TINYINT(1) NOT NULL DEFAULT 1,
   `pooled_points` TINYINT(1) NOT NULL DEFAULT 0,
   `max_attempts` INT NOT NULL DEFAULT 0,
-  `point_deduction` DOUBLE NOT NULL DEFAULT 0,
+  `point_deduction_tenths` BIGINT NOT NULL DEFAULT 0,
   `info` TEXT NULL,
   `grace_period` INT NOT NULL DEFAULT 15,
   `name_retention_time` INT NOT NULL DEFAULT 20160,

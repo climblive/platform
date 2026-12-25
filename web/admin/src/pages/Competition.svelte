@@ -121,7 +121,9 @@
       >
         <wa-icon name="home"></wa-icon>
       </wa-breadcrumb-item>
-      <wa-breadcrumb-item>{competition.name}</wa-breadcrumb-item>
+      <wa-breadcrumb-item class="truncate" title={competition.name}>
+        {competition.name}
+      </wa-breadcrumb-item>
     </wa-breadcrumb>
 
     {#if competition.archivedAt != null}
