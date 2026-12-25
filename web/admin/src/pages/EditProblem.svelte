@@ -1,6 +1,5 @@
 <script lang="ts">
   import Loader from "@/components/Loader.svelte";
-  import Redirect from "@/components/Redirect.svelte";
   import ProblemForm, { formSchema } from "@/forms/ProblemForm.svelte";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import type { Problem, ProblemPatch } from "@climblive/lib/models";
@@ -10,24 +9,18 @@
     patchProblemMutation,
   } from "@climblive/lib/queries";
   import { toastError } from "@climblive/lib/utils";
-  import { navigate, useLocation } from "svelte-routing";
+  import { navigate } from "svelte-routing";
 
   interface Props {
     problemId: number;
   }
 
   let { problemId }: Props = $props();
-  const location = useLocation();
 
   const problemQuery = $derived(getProblemQuery(problemId));
   const patchProblem = $derived(patchProblemMutation(problemId));
 
   const problem = $derived(problemQuery.data);
-  const canonicalPath = $derived(
-    problem
-      ? `/admin/competitions/${problem.competitionId}/problems/${problemId}/edit`
-      : undefined,
-  );
 
   const competitionQuery = $derived(
     problem?.competitionId
@@ -45,9 +38,7 @@
   };
 </script>
 
-{#if canonicalPath && $location.pathname !== canonicalPath}
-  <Redirect to={`${canonicalPath}${$location.search}${$location.hash ?? ""}`} />
-{:else if problem === undefined}
+{#if problem === undefined}
   <Loader />
 {:else}
   <ProblemForm

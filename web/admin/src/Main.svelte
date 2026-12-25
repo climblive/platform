@@ -95,21 +95,6 @@
         <RaffleView raffleId={Number(params.raffleId)} />
       {/snippet}
     </Route>
-    <Route path="/problems/:problemId/edit">
-      {#snippet children({ params }: { params: { problemId: number } })}
-        <EditProblem problemId={Number(params.problemId)} />
-      {/snippet}
-    </Route>
-    <Route path="/categories/:categoryId/edit">
-      {#snippet children({ params }: { params: { categoryId: number } })}
-        <EditCategory categoryId={Number(params.categoryId)} />
-      {/snippet}
-    </Route>
-    <Route path="/raffles/:raffleId">
-      {#snippet children({ params }: { params: { raffleId: number } })}
-        <RaffleView raffleId={Number(params.raffleId)} />
-      {/snippet}
-    </Route>
     <Route path="/competitions/:competitionId/results">
       {#snippet children({ params }: { params: { competitionId: string } })}
         <ResultsPage competitionId={params.competitionId} />
@@ -123,11 +108,6 @@
     <Route path="/competitions/:competitionId/tickets/print">
       {#snippet children({ params }: { params: { competitionId: string } })}
         <PrintableTicketList competitionId={params.competitionId} />
-      {/snippet}
-    </Route>
-    <Route path="/competitors/:competitorId">
-      {#snippet children({ params }: { params: { competitorId: number } })}
-        <CompetitorView competitorId={Number(params.competitorId)} />
       {/snippet}
     </Route>
     <Route path="/competitions/:competitionId/competitors/:competitorId">
