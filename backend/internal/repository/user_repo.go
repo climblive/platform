@@ -2,6 +2,9 @@ package repository
 
 import (
 	"context"
+	"database/sql"
+	"time"
+	"uuid"
 
 	"github.com/climblive/platform/backend/internal/database"
 	"github.com/climblive/platform/backend/internal/domain"
@@ -9,6 +12,21 @@ import (
 )
 
 func (d *Database) StoreUser(ctx context.Context, tx domain.Transaction, user domain.User) (domain.User, error) {
+	if tx == nil {
+		tx, err := d.Begin()
+		if err != nil {
+			return domain.User{}, errors.Wrap(err, 0)
+		}
+		defer tx.Rollback()
+		user, err = d.StoreUser(ctx, tx, user)
+		if err != nil {
+			return domain.User{}, errors.Wrap(err, 0)
+		}
+		if err := tx.Commit(); err != nil {
+			return domain.User{}, errors.Wrap(err, 0)
+		}
+		return user, nil
+	}
 	params := database.UpsertUserParams{
 		ID:       int32(user.ID),
 		Username: user.Username,
@@ -21,6 +39,22 @@ func (d *Database) StoreUser(ctx context.Context, tx domain.Transaction, user do
 	}
 
 	user.ID = domain.UserID(insertID)
+	_, err = d.WithTx(tx).GetLegacyIdentity(ctx, int32(user.ID))
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		identity := domain.Identity{ID: uuid.NewV4(), Email: "", CreatedAt: time.Now()}
+		if err := d.InsertIdentity(ctx, tx, identity); err != nil {
+			return domain.User{}, errors.Wrap(err, 0)
+		}
+		if err := d.WithTx(tx).BindLegacyIdentity(ctx, database.BindLegacyIdentityParams{UserID: int32(user.ID), IdentityID: identity.ID.String()}); err != nil {
+			return domain.User{}, errors.Wrap(err, 0)
+		}
+		if err := d.WithTx(tx).BindCognitoIdentity(ctx, database.BindCognitoIdentityParams{IdentityID: identity.ID.String(), Username: user.Username}); err != nil {
+			return domain.User{}, errors.Wrap(err, 0)
+		}
+	case err != nil:
+		return domain.User{}, errors.Wrap(err, 0)
+	}
 
 	return user, nil
 }

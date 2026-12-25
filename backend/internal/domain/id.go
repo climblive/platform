@@ -16,6 +16,7 @@ type TicketID ResourceID
 
 type OrganizerInviteID = uuid.UUID
 type CompetitionID = uuid.UUID
+type IdentityID = uuid.UUID
 
 type ResourceIDType interface {
 	CategoryID |
