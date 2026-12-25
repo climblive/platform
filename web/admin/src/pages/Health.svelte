@@ -7,7 +7,6 @@
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import {
     EmptyState,
-    LabeledText,
     Table,
     type ColumnDefinition,
   } from "@climblive/lib/components";
@@ -169,9 +168,6 @@
       getId={({ instanceId }) => instanceId}
     ></Table>
   {/if}
-
-  <h2>System info</h2>
-  <LabeledText label="Version">{version}</LabeledText>
 {/if}
 
 <style>
