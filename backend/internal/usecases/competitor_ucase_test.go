@@ -44,8 +44,9 @@ func TestGetCompetitor(t *testing.T) {
 		mockedRepo.
 			On("GetCompetitor", mock.Anything, mock.Anything, fakedCompetitorID).
 			Return(domain.Competitor{
-				ID:        fakedCompetitorID,
-				Ownership: fakedOwnership,
+				ID:            fakedCompetitorID,
+				Ownership:     fakedOwnership,
+				CompetitionID: testutils.RandomCompetitionID(),
 			}, nil)
 
 		mockedResultKeeper.On("GetResult", fakedCompetitorID).Return(fakedResult, nil)
@@ -80,8 +81,9 @@ func TestGetCompetitor(t *testing.T) {
 		mockedRepo.
 			On("GetCompetitor", mock.Anything, mock.Anything, fakedCompetitorID).
 			Return(domain.Competitor{
-				ID:        fakedCompetitorID,
-				Ownership: fakedOwnership,
+				ID:            fakedCompetitorID,
+				Ownership:     fakedOwnership,
+				CompetitionID: testutils.RandomCompetitionID(),
 			}, nil)
 
 		ucase := usecases.CompetitorUseCase{
@@ -97,6 +99,18 @@ func TestGetCompetitor(t *testing.T) {
 		mockedAuthorizer.AssertExpectations(t)
 		mockedRepo.AssertExpectations(t)
 	})
+}
+
+func TestGetCompetitorRequiresScopedScorecardPermission(t *testing.T) {
+	repo := new(repositoryMock)
+	auth := new(authorizerMock)
+	competitor := domain.Competitor{ID: 1, CompetitionID: testutils.RandomCompetitionID(), Ownership: domain.OwnershipData{OrganizerID: 1}}
+	repo.On("GetCompetitor", mock.Anything, nil, competitor.ID).Return(competitor, nil)
+	auth.On("Authorize", mock.Anything, domain.ManageScorecard, domain.CompetitorScope(competitor)).Return(domain.ErrNotAuthorized)
+	uc := usecases.CompetitorUseCase{Repo: repo, Authorizer: auth}
+	_, err := uc.GetCompetitor(t.Context(), competitor.ID)
+	assert.ErrorIs(t, err, domain.ErrNotAuthorized)
+	auth.AssertExpectations(t)
 }
 
 func TestGetCompetitorByCode(t *testing.T) {
@@ -214,8 +228,9 @@ func TestGetPointValues(t *testing.T) {
 		mockedRepo.
 			On("GetCompetitor", mock.Anything, nil, fakedCompetitorID).
 			Return(domain.Competitor{
-				ID:        fakedCompetitorID,
-				Ownership: fakedOwnership,
+				ID:            fakedCompetitorID,
+				Ownership:     fakedOwnership,
+				CompetitionID: testutils.RandomCompetitionID(),
 			}, nil)
 
 		mockedPointValueKeeper.
@@ -249,8 +264,9 @@ func TestGetPointValues(t *testing.T) {
 		mockedRepo.
 			On("GetCompetitor", mock.Anything, nil, fakedCompetitorID).
 			Return(domain.Competitor{
-				ID:        fakedCompetitorID,
-				Ownership: fakedOwnership,
+				ID:            fakedCompetitorID,
+				Ownership:     fakedOwnership,
+				CompetitionID: testutils.RandomCompetitionID(),
 			}, nil)
 
 		ucase := usecases.CompetitorUseCase{
@@ -306,8 +322,9 @@ func TestGetCompetitorsByCategory(t *testing.T) {
 		mockedRepo.
 			On("GetCategory", mock.Anything, mock.Anything, fakedCategoryID).
 			Return(domain.Category{
-				ID:        fakedCategoryID,
-				Ownership: fakedOwnership,
+				ID:            fakedCategoryID,
+				Ownership:     fakedOwnership,
+				CompetitionID: testutils.RandomCompetitionID(),
 			}, nil)
 
 		mockedRepo.
@@ -351,8 +368,9 @@ func TestGetCompetitorsByCategory(t *testing.T) {
 		mockedRepo.
 			On("GetCategory", mock.Anything, mock.Anything, fakedCategoryID).
 			Return(domain.Category{
-				ID:        fakedCategoryID,
-				Ownership: fakedOwnership,
+				ID:            fakedCategoryID,
+				Ownership:     fakedOwnership,
+				CompetitionID: testutils.RandomCompetitionID(),
 			}, nil)
 
 		ucase := usecases.CompetitorUseCase{
@@ -485,7 +503,7 @@ func TestDeleteCompetitor(t *testing.T) {
 
 		mockedRepo.
 			On("GetCompetitor", mock.Anything, mock.Anything, fakedCompetitorID).
-			Return(domain.Competitor{Ownership: fakedOwnership}, nil)
+			Return(domain.Competitor{ID: fakedCompetitorID, CompetitionID: testutils.RandomCompetitionID(), Ownership: fakedOwnership}, nil)
 
 		mockedRepo.
 			On("DeleteCompetitor", mock.Anything, mock.Anything, fakedCompetitorID).
@@ -514,7 +532,7 @@ func TestDeleteCompetitor(t *testing.T) {
 
 		mockedRepo.
 			On("GetCompetitor", mock.Anything, mock.Anything, fakedCompetitorID).
-			Return(domain.Competitor{Ownership: fakedOwnership}, nil)
+			Return(domain.Competitor{ID: fakedCompetitorID, CompetitionID: testutils.RandomCompetitionID(), Ownership: fakedOwnership}, nil)
 
 		mockedAuthorizer.
 			On("HasOwnership", mock.Anything, fakedOwnership).
@@ -544,7 +562,7 @@ func TestDeleteCompetitor(t *testing.T) {
 
 			mockedRepo.
 				On("GetCompetitor", mock.Anything, mock.Anything, fakedCompetitorID).
-				Return(domain.Competitor{Ownership: fakedOwnership}, nil)
+				Return(domain.Competitor{ID: fakedCompetitorID, CompetitionID: testutils.RandomCompetitionID(), Ownership: fakedOwnership}, nil)
 
 			ucase := usecases.CompetitorUseCase{
 				Repo:       mockedRepo,
@@ -1829,8 +1847,9 @@ func TestPatchCompetitor(t *testing.T) {
 		mockedRepo.
 			On("GetCompetitor", mock.Anything, mock.Anything, fakedCompetitorID).
 			Return(domain.Competitor{
-				ID:        fakedCompetitorID,
-				Ownership: fakedOwnership,
+				ID:            fakedCompetitorID,
+				Ownership:     fakedOwnership,
+				CompetitionID: fakedCompetitionID,
 			}, nil)
 
 		mockedAuthorizer.
@@ -1958,8 +1977,9 @@ func TestScrubCompetitor(t *testing.T) {
 		mockedRepo := new(repositoryMock)
 
 		fakedCompetitor := domain.Competitor{
-			ID:        fakedCompetitorID,
-			Ownership: fakedOwnership,
+			ID:            fakedCompetitorID,
+			Ownership:     fakedOwnership,
+			CompetitionID: fakedCompetitionID,
 		}
 
 		mockedRepo.

@@ -81,7 +81,7 @@ func TestCreateTickets(t *testing.T) {
 func TestCreateTicketsBadCredentials(t *testing.T) {
 	repo := new(ticketRepositoryMock)
 	auth := new(authorizerMock)
-	competition := domain.Competition{ID: testutils.RandomCompetitionID()}
+	competition := domain.Competition{ID: testutils.RandomCompetitionID(), Ownership: domain.OwnershipData{OrganizerID: 1}}
 	repo.On("GetCompetition", mock.Anything, nil, competition.ID).Return(competition, nil)
 	auth.On("HasOwnership", mock.Anything, competition.Ownership).Return(domain.NilRole, domain.ErrNoOwnership)
 	uc := usecases.TicketUseCase{Repo: repo, Authorizer: auth}
@@ -94,7 +94,7 @@ func TestCreateTicketsLimit(t *testing.T) {
 	repo := new(ticketRepositoryMock)
 	auth := new(authorizerMock)
 	tx := new(transactionMock)
-	competition := domain.Competition{ID: testutils.RandomCompetitionID()}
+	competition := domain.Competition{ID: testutils.RandomCompetitionID(), Ownership: domain.OwnershipData{OrganizerID: 1}}
 	repo.On("GetCompetition", mock.Anything, nil, competition.ID).Return(competition, nil)
 	auth.On("HasOwnership", mock.Anything, competition.Ownership).Return(domain.OrganizerRole, nil)
 	repo.On("Begin").Return(tx, nil)

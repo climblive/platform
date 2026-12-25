@@ -305,6 +305,40 @@ type authorizerMock struct {
 	mock.Mock
 }
 
+func (m *authorizerMock) Authorize(ctx context.Context, permission domain.Permission, scope domain.Scope) error {
+	for _, call := range m.ExpectedCalls {
+		if call.Method == "Authorize" {
+			return m.MethodCalled("Authorize", ctx, permission, scope).Error(0)
+		}
+	}
+	if !domain.PermissionApplies(permission, scope) {
+		return domain.ErrNotAuthorized
+	}
+	ownership := scope.Ownership()
+	if permission == domain.ManagePlatform {
+		found := false
+		for _, call := range m.ExpectedCalls {
+			if call.Method == "HasOwnership" {
+				_, differences := call.Arguments.Diff([]any{ctx, ownership})
+				if differences == 0 {
+					found = true
+				}
+			}
+		}
+		if !found {
+			return domain.ErrNotAuthorized
+		}
+	}
+	role, err := m.HasOwnership(ctx, ownership)
+	if err != nil {
+		return err
+	}
+	if !domain.RoleAllows(role, permission) {
+		return errors.Errorf("%w: %w", domain.ErrNotAuthorized, domain.ErrInsufficientRole)
+	}
+	return nil
+}
+
 func (m *authorizerMock) HasOwnership(ctx context.Context, resourceOwnership domain.OwnershipData) (domain.AuthRole, error) {
 	args := m.Called(ctx, resourceOwnership)
 	return args.Get(0).(domain.AuthRole), args.Error(1)

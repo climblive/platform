@@ -143,7 +143,7 @@ func (uc *CompetitionUseCase) PatchCompetition(ctx context.Context, competitionI
 		return mty, errors.Wrap(err, 0)
 	}
 
-	_, err = uc.Authorizer.HasOwnership(ctx, competition.Ownership)
+	err = uc.Authorizer.Authorize(ctx, domain.ManageCompetition, domain.CompetitionScope(competition))
 	if err != nil {
 		return mty, errors.Wrap(err, 0)
 	}
@@ -241,7 +241,7 @@ func (uc *CompetitionUseCase) ArchiveCompetition(ctx context.Context, competitio
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
-	if _, err = uc.Authorizer.HasOwnership(ctx, competition.Ownership); err != nil {
+	if err = uc.Authorizer.Authorize(ctx, domain.ManageCompetition, domain.CompetitionScope(competition)); err != nil {
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
@@ -272,7 +272,7 @@ func (uc *CompetitionUseCase) RestoreCompetition(ctx context.Context, competitio
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
-	if _, err = uc.Authorizer.HasOwnership(ctx, competition.Ownership); err != nil {
+	if err = uc.Authorizer.Authorize(ctx, domain.ManageCompetition, domain.CompetitionScope(competition)); err != nil {
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
@@ -292,12 +292,11 @@ func (uc *CompetitionUseCase) CreateCompetition(ctx context.Context, organizerID
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
-	role, err := uc.Authorizer.HasOwnership(ctx, organizer.Ownership)
-	if err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageOrganizer, domain.OrganizerScope(organizer)); err != nil {
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
-	if err := uc.checkCreationQuota(ctx, organizerID, role); err != nil {
+	if err := uc.checkCreationQuota(ctx, organizerID); err != nil {
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
@@ -352,8 +351,7 @@ func (uc *CompetitionUseCase) DuplicateCompetition(ctx context.Context, competit
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
-	role, err := uc.Authorizer.HasOwnership(ctx, competition.Ownership)
-	if err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageCompetition, domain.CompetitionScope(competition)); err != nil {
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
@@ -361,7 +359,7 @@ func (uc *CompetitionUseCase) DuplicateCompetition(ctx context.Context, competit
 		return domain.Competition{}, errors.Wrap(domain.ErrArchived, 0)
 	}
 
-	if err := uc.checkCreationQuota(ctx, competition.Ownership.OrganizerID, role); err != nil {
+	if err := uc.checkCreationQuota(ctx, competition.Ownership.OrganizerID); err != nil {
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
@@ -465,8 +463,8 @@ func (uc *CompetitionUseCase) getCreatorUserID(ctx context.Context) (domain.User
 	return user.ID, nil
 }
 
-func (uc *CompetitionUseCase) checkCreationQuota(ctx context.Context, organizerID domain.OrganizerID, role domain.AuthRole) error {
-	if role.OneOf(domain.AdminRole) {
+func (uc *CompetitionUseCase) checkCreationQuota(ctx context.Context, organizerID domain.OrganizerID) error {
+	if uc.Authorizer.Authorize(ctx, domain.ManagePlatform, domain.PlatformScope()) == nil {
 		return nil
 	}
 
@@ -500,7 +498,7 @@ func (uc *CompetitionUseCase) TransferCompetition(ctx context.Context, competiti
 		return domain.Competition{}, errors.Wrap(domain.ErrArchived, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, competition.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageCompetition, domain.CompetitionScope(competition)); err != nil {
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
@@ -509,7 +507,7 @@ func (uc *CompetitionUseCase) TransferCompetition(ctx context.Context, competiti
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, newOrganizer.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageOrganizer, domain.OrganizerScope(newOrganizer)); err != nil {
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 

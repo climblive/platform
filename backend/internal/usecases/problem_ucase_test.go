@@ -21,15 +21,16 @@ func TestGetProblem(t *testing.T) {
 		OrganizerID: testutils.RandomResourceID[domain.OrganizerID](),
 	}
 	fakedProblem := domain.Problem{
-		ID:        fakedProblemID,
-		Ownership: fakedOwnership,
+		ID:            fakedProblemID,
+		Ownership:     fakedOwnership,
+		CompetitionID: testutils.RandomCompetitionID(),
 	}
 
 	makeMocks := func() (*repositoryMock, *authorizerMock) {
 		mockedRepo := new(repositoryMock)
 		mockedRepo.
 			On("GetProblem", mock.Anything, nil, fakedProblemID).
-			Return(fakedProblem, nil)
+			Return(fakedProblem, nil).Once()
 
 		return mockedRepo, new(authorizerMock)
 	}
@@ -37,8 +38,8 @@ func TestGetProblem(t *testing.T) {
 	t.Run("HappyCase", func(t *testing.T) {
 		mockedRepo, mockedAuthorizer := makeMocks()
 		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, fakedOwnership).
-			Return(domain.OrganizerRole, nil)
+			On("Authorize", mock.Anything, domain.ManageCompetition, domain.ProblemScope(fakedProblem)).
+			Return(nil).Once()
 
 		ucase := usecases.ProblemUseCase{
 			Repo:       mockedRepo,

@@ -38,3 +38,21 @@ the competitor and claim in one transaction.
 
 Legacy code-based scorecard login remains active until PR 05. The registration API
 and clients change together in PR 01; deploy the API and frontend assets together.
+
+## Authorization transition
+
+PR 02 moves use cases to `Authorize(permission, scope)`. Typed scope constructors
+accept already-loaded server/domain records, not bare request IDs or parent IDs.
+The use case is the trust boundary: it loads the target from its repository and
+derives its persisted organizer, competition, and competitor relationships before
+authorization. Client templates, patches, and submitted ticks never supply an
+authorization scope. The authorizer does not re-fetch the resource hierarchy;
+authentication and applicable role lookups remain its responsibility.
+
+The centralized permission matrix denies unknown permissions, zero/invalid scopes,
+and incompatible scope kinds, including for administrators. `domain.Resource`
+remains separate from authorization scopes for low-level role-assignment targets.
+
+The legacy credential and ownership implementation remains inside the authorizer
+until identity/session cutover. It is not part of the use-case authorization
+interface. Public competition information remains public.
