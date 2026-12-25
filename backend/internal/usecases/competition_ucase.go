@@ -48,6 +48,8 @@ type competitionUseCaseRepository interface {
 	GetTicketsByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) ([]domain.Ticket, error)
 	DeleteTicketsByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) error
 	RestoreTicket(ctx context.Context, tx domain.Transaction, ticket domain.Ticket) error
+	GetIdentityCompetitorsByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) ([]domain.IdentityCompetitor, error)
+	AssignIdentityCompetitor(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID, competitionID domain.CompetitionID, competitorID domain.CompetitorID) error
 }
 
 type CompetitionUseCase struct {
@@ -521,11 +523,6 @@ func (uc *CompetitionUseCase) TransferCompetition(ctx context.Context, competiti
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
-	competitors, err := uc.Repo.GetCompetitorsByCompetition(ctx, nil, competitionID)
-	if err != nil {
-		return domain.Competition{}, errors.Wrap(err, 0)
-	}
-
 	raffles, err := uc.Repo.GetRafflesByCompetition(ctx, nil, competitionID)
 	if err != nil {
 		return domain.Competition{}, errors.Wrap(err, 0)
@@ -553,6 +550,16 @@ func (uc *CompetitionUseCase) TransferCompetition(ctx context.Context, competiti
 	}
 
 	if err := uc.Repo.LockCompetition(ctx, tx, competitionID); err != nil {
+		tx.Rollback()
+		return domain.Competition{}, errors.Wrap(err, 0)
+	}
+	competitors, err := uc.Repo.GetCompetitorsByCompetition(ctx, tx, competitionID)
+	if err != nil {
+		tx.Rollback()
+		return domain.Competition{}, errors.Wrap(err, 0)
+	}
+	associations, err := uc.Repo.GetIdentityCompetitorsByCompetition(ctx, tx, competitionID)
+	if err != nil {
 		tx.Rollback()
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
@@ -655,6 +662,11 @@ func (uc *CompetitionUseCase) TransferCompetition(ctx context.Context, competiti
 
 		for _, ticket := range tickets {
 			if err := uc.Repo.RestoreTicket(ctx, tx, ticket); err != nil {
+				return err
+			}
+		}
+		for _, association := range associations {
+			if err := uc.Repo.AssignIdentityCompetitor(ctx, tx, association.IdentityID, association.CompetitionID, association.CompetitorID); err != nil {
 				return err
 			}
 		}

@@ -1,121 +1,117 @@
 <script lang="ts">
-  import { ApiClient, CompetitorCredentialsProvider } from "@climblive/lib";
-  import type { Competitor, Ticket } from "@climblive/lib/models";
+  import { ApiClient } from "@climblive/lib";
+  import type { Competitor, Identity, Ticket } from "@climblive/lib/models";
+  import {
+    myScorecardsQueryOptions,
+    resolveCurrentIdentity,
+  } from "@climblive/lib/queries";
   import { useQueryClient } from "@tanstack/svelte-query";
   import { onMount } from "svelte";
+  import ResetDevice from "@/components/ResetDevice.svelte";
+  import ScorecardLink from "@/components/ScorecardLink.svelte";
   import Scorecard from "./Scorecard.svelte";
   import Register from "./Register.svelte";
 
-  let code = $state<string>();
   let competitor = $state<Competitor>();
   let ticket = $state<Ticket>();
-
-  let form: HTMLFormElement | undefined = $state();
-
-  const queryClient = useQueryClient();
-
-  const authenticate = async (code: string) => {
-    ticket = await ApiClient.getInstance().getTicketByCode(code);
-
-    const provider = new CompetitorCredentialsProvider(code);
-    ApiClient.getInstance().setCredentialsProvider(provider);
-
-    if (ticket.competitorId) {
-      return ApiClient.getInstance().getCompetitor(ticket.competitorId);
-    }
-    return undefined;
-  };
-
-  const handleEnter = async (event: SubmitEvent) => {
-    event.preventDefault();
-
-    if (!form) {
-      return;
-    }
-
-    const formData = new FormData(form);
-    const code = formData.get("code")?.toString().trim();
-
-    if (code && code.length === 8) {
-      tryEnter(code);
-    }
-  };
-
+  let identity = $state<Identity>();
+  let scorecards = $state<Competitor[]>([]);
+  let loading = $state(true);
+  let error = $state("");
+  const client = useQueryClient();
   const tryEnter = async (code: string) => {
-    competitor = await authenticate(code);
-
-    if (competitor) {
-      queryClient.setQueryData(
-        ["competitor", { id: competitor.id }],
-        () => competitor,
-      );
+    error = "";
+    try {
+      ticket = await client.fetchQuery({
+        queryKey: ["ticket", { code }],
+        queryFn: () => ApiClient.getInstance().getTicketByCode(code),
+        staleTime: 0,
+      });
+      history.replaceState({}, "", `/failsafe/${code}`);
+    } catch {
+      error =
+        "This ticket is invalid or already claimed. Tickets cannot open scorecards.";
     }
-
-    history.replaceState({}, "", `/failsafe/${code}`);
   };
-
-  const extractCodeFromPath = () => {
-    const match = window.location.pathname.match(/\/failsafe\/([A-Z0-9]{8})/i);
-    return match ? match[1] : null;
+  const submit = (event: SubmitEvent) => {
+    event.preventDefault();
+    const data = new FormData(event.currentTarget as HTMLFormElement);
+    const code = String(data.get("code") ?? "")
+      .toUpperCase()
+      .trim();
+    if (/^[A-Z0-9]{8}$/.test(code)) {
+      void tryEnter(code);
+    }
   };
-
+  const registered = (value: Competitor) =>
+    location.replace(`/failsafe/scorecards/${value.id}`);
   onMount(() => {
-    const extractedCode = extractCodeFromPath();
-
-    if (extractedCode) {
-      code = extractedCode;
-
-      tryEnter(extractedCode);
-    }
+    const load = async () => {
+      identity = await resolveCurrentIdentity(client);
+      const id = location.pathname.match(
+        /^\/failsafe\/scorecards\/([1-9][0-9]*)$/,
+      )?.[1];
+      const code = location.pathname.match(
+        /^\/failsafe\/([A-Z0-9]{8})(?:\/register)?$/i,
+      )?.[1];
+      if (id) {
+        competitor = await client.fetchQuery({
+          queryKey: ["competitor", { id: Number(id) }],
+          queryFn: () => ApiClient.getInstance().getCompetitor(Number(id)),
+          staleTime: 0,
+        });
+      } else if (code) {
+        await tryEnter(code);
+      } else if (identity) {
+        scorecards = await client.fetchQuery(myScorecardsQueryOptions());
+      }
+    };
+    load()
+      .catch(() => {
+        error =
+          "Unable to open this scorecard. Check your connection and this device’s session.";
+      })
+      .finally(() => {
+        loading = false;
+      });
   });
 </script>
 
-{#if competitor}
-  <Scorecard
-    competitionId={competitor.competitionId}
-    competitorId={competitor.id}
-  />
-{:else if ticket}
-  <Register {ticket} onRegistered={(registered) => (competitor = registered)} />
+{#if loading}<p>Loading…</p>
 {:else}
-  <h2>Welcome!</h2>
-  <form bind:this={form} onsubmit={handleEnter}>
-    <div>
-      <small>Input your 8 digit registration code.</small>
-      <input
-        placeholder="ABCD0001"
-        name="code"
-        type="text"
-        value={code}
-        minlength="8"
-        maxlength="8"
-        aria-label="Registration code"
-      />
-    </div>
-    <button type="submit">Enter</button>
-  </form>
+  {#if error}<p role="alert">{error}</p>{/if}
+  {#if competitor}<Scorecard
+      competitionId={competitor.competitionId}
+      competitorId={competitor.id}
+    />
+  {:else if ticket}
+    {#if identity?.email}<p>Registering as {identity.email}</p>{/if}
+    <Register {ticket} onRegistered={registered} />
+  {:else}
+    <h2>Welcome!</h2>
+    {#if scorecards.length}
+      <h3>Your scorecards</h3>
+      <ul>
+        {#each scorecards as scorecard (scorecard.id)}
+          <li><ScorecardLink competitor={scorecard} basic /></li>
+        {/each}
+      </ul>
+    {/if}
+    <form onsubmit={submit}>
+      <label>
+        Registration code <input
+          name="code"
+          required
+          minlength="8"
+          maxlength="8"
+        />
+      </label>
+      <small>
+        Register with an unused 8 digit ticket. Tickets cannot restore access.
+      </small>
+      <button type="submit">Enter</button>
+    </form>
+  {/if}
+  <p><a href="/failsafe">Your scorecards</a></p>
+  <ResetDevice />
 {/if}
-
-<style>
-  form {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wa-space-m);
-  }
-
-  h2 {
-    margin-top: var(--wa-space-m);
-  }
-
-  small {
-    display: block;
-    margin-block-end: var(--wa-space-xs);
-  }
-
-  input {
-    width: 100%;
-    display: block;
-    text-transform: uppercase;
-    letter-spacing: 0.25rem;
-  }
-</style>

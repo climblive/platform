@@ -1,6 +1,5 @@
 <script lang="ts">
   import RegistrationForm from "@/forms/RegistrationForm.svelte";
-  import type { ScorecardSession } from "@/types";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
@@ -8,31 +7,29 @@
     CompetitionStateProvider,
     SplashScreen,
   } from "@climblive/lib/components";
-  import type { CompetitorRegistrationRequest } from "@climblive/lib/models";
+  import type {
+    CompetitorRegistrationRequest,
+    Ticket,
+  } from "@climblive/lib/models";
   import {
     getCategoriesQuery,
     getCompetitionQuery,
     claimTicketMutation,
+    currentIdentityQueryOptions,
   } from "@climblive/lib/queries";
   import { toastError } from "@climblive/lib/utils";
   import { add, formatDistance, isAfter } from "date-fns";
-  import { getContext } from "svelte";
-  import { useQueryClient } from "@tanstack/svelte-query";
-  import { authenticateCompetitor } from "@/utils/auth";
-  import { navigate } from "svelte-routing";
-  import type { Writable } from "svelte/store";
+  import { createQuery } from "@tanstack/svelte-query";
 
   const nanosecondsInMinute = 60 * 1_000_000_000;
 
-  const session = getContext<Writable<ScorecardSession>>("scorecardSession");
-  const queryClient = useQueryClient();
+  const { ticket }: { ticket: Ticket } = $props();
+  const identity = createQuery(currentIdentityQueryOptions);
 
-  const competitionQuery = $derived(
-    getCompetitionQuery($session.competitionId),
-  );
-  const categoriesQuery = $derived(getCategoriesQuery($session.competitionId));
+  const competitionQuery = $derived(getCompetitionQuery(ticket.competitionId));
+  const categoriesQuery = $derived(getCategoriesQuery(ticket.competitionId));
   const registerCompetitor = $derived(
-    claimTicketMutation($session.competitionId, $session.registrationCode),
+    claimTicketMutation(ticket.competitionId, ticket.registrationCode),
   );
 
   const competition = $derived(competitionQuery.data);
@@ -41,22 +38,14 @@
     categoriesQuery.data?.every(({ timeEnd }) => isAfter(new Date(), timeEnd)),
   );
 
-  const gotoScorecard = async () => {
-    await authenticateCompetitor(
-      $session.registrationCode,
-      queryClient,
-      session,
-    );
-    navigate(`/${$session.registrationCode}`, { replace: true });
-  };
-
   const handleSubmit = (form: CompetitorRegistrationRequest) => {
     if (registerCompetitor.isPending) {
       return;
     }
 
     registerCompetitor.mutate(form, {
-      onSuccess: gotoScorecard,
+      onSuccess: (competitor) =>
+        location.replace(`/scorecards/${competitor.id}`),
       onError: (error) => toastError(error, "Registration was not successful."),
     });
   };
@@ -78,9 +67,13 @@
   <SplashScreen onComplete={() => (showSplash = false)} />
 {:else}
   <h1>{competition.name}</h1>
+  {#if identity.data?.email}<p class="account">
+      Registering as {identity.data.email}
+    </p>{/if}
   <CompetitionStateProvider competitionId={competition.id}>
     {#snippet children({ competitionState })}
       <RegistrationForm
+        competitionId={ticket.competitionId}
         submit={handleSubmit}
         data={{}}
         callout={registerCallout}

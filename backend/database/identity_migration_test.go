@@ -80,7 +80,7 @@ func TestIdentityMigrationAndRoleConstraints(t *testing.T) {
 	competitionID := uuid.NewV4().String()
 	_, err = db.ExecContext(ctx, `INSERT INTO competition (id, organizer_id, name, qualifying_problems, finalists) VALUES (?, 1, 'Competition', 0, 0)`, competitionID)
 	require.NoError(t, err)
-	_, err = db.ExecContext(ctx, `INSERT INTO competitor (id, organizer_id, competition_id, registration_code) VALUES (1, 1, ?, '11111111'), (2, 1, ?, '22222222')`, competitionID, competitionID)
+	_, err = db.ExecContext(ctx, `INSERT INTO competitor (id, organizer_id, competition_id) VALUES (1, 1, ?), (2, 1, ?)`, competitionID, competitionID)
 	require.NoError(t, err)
 	_, err = db.ExecContext(ctx, `INSERT INTO identity_competitor (identity_id, competition_id, competitor_id) VALUES (?, ?, 1)`, id, competitionID)
 	require.NoError(t, err)

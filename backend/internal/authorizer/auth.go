@@ -3,8 +3,6 @@ package authorizer
 import (
 	"context"
 	"net/http"
-	"regexp"
-	"strings"
 
 	"github.com/climblive/platform/backend/internal/domain"
 	"github.com/climblive/platform/backend/internal/sessions"
@@ -14,7 +12,6 @@ import (
 type contextKey struct{}
 
 type authenticationResult struct {
-	regcode   string
 	username  string
 	identity  domain.Identity
 	sessionID domain.SessionID
@@ -22,7 +19,7 @@ type authenticationResult struct {
 }
 
 type authorizerRepository interface {
-	GetCompetitorByCode(ctx context.Context, tx domain.Transaction, registrationCode string) (domain.Competitor, error)
+	HasIdentityCompetitor(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID, competitorID domain.CompetitorID) (bool, error)
 	GetUsernameByIdentity(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID) (string, error)
 	HasIdentityAdmin(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID) (bool, error)
 	HasIdentityOrganizer(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID, organizerID domain.OrganizerID) (bool, error)
@@ -33,16 +30,13 @@ type SessionResolver interface {
 }
 
 type Authorizer struct {
-	repo           authorizerRepository
-	regcodePattern *regexp.Regexp
-	sessions       SessionResolver
+	repo     authorizerRepository
+	sessions SessionResolver
 }
 
 func NewAuthorizer(repo authorizerRepository, sessions SessionResolver) *Authorizer {
 	return &Authorizer{
-		repo:           repo,
-		regcodePattern: regexp.MustCompile(`^Regcode ([A-Za-z0-9]{8})$`),
-		sessions:       sessions,
+		repo: repo, sessions: sessions,
 	}
 }
 
@@ -55,8 +49,6 @@ func (a *Authorizer) HasOwnership(ctx context.Context, resourceOwnership domain.
 	switch {
 	case authenticationResult.err != nil:
 		return domain.NilRole, errors.Errorf("%w: %w", domain.ErrNotAuthenticated, authenticationResult.err)
-	case authenticationResult.regcode != "":
-		return a.authorizeByRegCode(ctx, authenticationResult.regcode, resourceOwnership)
 	case authenticationResult.identity.ID != (domain.IdentityID{}):
 		return a.authorizeIdentity(ctx, authenticationResult.identity, resourceOwnership)
 	}
@@ -75,29 +67,15 @@ func (a *Authorizer) GetAuthentication(ctx context.Context) (domain.Authenticati
 	}
 
 	return domain.Authentication{
-		Regcode:   authenticationResult.regcode,
 		Username:  authenticationResult.username,
 		Identity:  authenticationResult.identity,
 		SessionID: authenticationResult.sessionID,
 	}, nil
 }
 
-func (a *Authorizer) authorizeByRegCode(ctx context.Context, regcode string, resourceOwnership domain.OwnershipData) (domain.AuthRole, error) {
-	competitor, err := a.repo.GetCompetitorByCode(ctx, nil, strings.ToUpper(regcode))
-	if err != nil {
-		return domain.NilRole, domain.ErrNotAuthorized
-	}
-
-	if resourceOwnership.CompetitorID != nil && competitor.ID == *resourceOwnership.CompetitorID {
-		return domain.CompetitorRole, nil
-	}
-
-	return domain.NilRole, domain.ErrNoOwnership
-}
-
 func (a *Authorizer) authorizeIdentity(ctx context.Context, identity domain.Identity, ownership domain.OwnershipData) (domain.AuthRole, error) {
 	if identity.Email == "" {
-		return domain.NilRole, errors.Wrap(domain.ErrNoOwnership, 0)
+		return a.authorizeCompetitor(ctx, identity.ID, ownership)
 	}
 	admin, err := a.repo.HasIdentityAdmin(ctx, nil, identity.ID)
 	if err != nil {
@@ -115,6 +93,19 @@ func (a *Authorizer) authorizeIdentity(ctx context.Context, identity domain.Iden
 			return domain.OrganizerRole, nil
 		}
 	}
+	return a.authorizeCompetitor(ctx, identity.ID, ownership)
+}
+
+func (a *Authorizer) authorizeCompetitor(ctx context.Context, identityID domain.IdentityID, ownership domain.OwnershipData) (domain.AuthRole, error) {
+	if ownership.CompetitorID != nil {
+		allowed, err := a.repo.HasIdentityCompetitor(ctx, nil, identityID, *ownership.CompetitorID)
+		if err != nil {
+			return domain.NilRole, errors.Wrap(err, 0)
+		}
+		if allowed {
+			return domain.CompetitorRole, nil
+		}
+	}
 	return domain.NilRole, errors.Wrap(domain.ErrNoOwnership, 0)
 }
 
@@ -123,11 +114,7 @@ func (a *Authorizer) Middleware(next http.Handler) http.Handler {
 		result := authenticationResult{}
 		header := r.Header.Get("Authorization")
 		if header != "" {
-			if matches := a.regcodePattern.FindStringSubmatch(header); matches != nil && len(r.Header.Values("Authorization")) == 1 {
-				result.regcode = matches[1]
-			} else {
-				result.err = domain.ErrNotAuthenticated
-			}
+			result.err = domain.ErrNotAuthenticated
 		} else {
 			secret, err := sessions.ReadCookie(r)
 			result.err = err
@@ -138,6 +125,9 @@ func (a *Authorizer) Middleware(next http.Handler) http.Handler {
 					result.identity, result.sessionID = identity, session.ID
 					if identity.Email != "" {
 						result.username, result.err = a.repo.GetUsernameByIdentity(r.Context(), nil, identity.ID)
+						if errors.Is(result.err, domain.ErrNotFound) {
+							result.err = nil
+						}
 					}
 					if renewed {
 						sessions.SetCookie(w, secret, session.ExpiresAt)
@@ -145,7 +135,7 @@ func (a *Authorizer) Middleware(next http.Handler) http.Handler {
 				}
 			}
 		}
-		if result.regcode == "" && result.identity.ID == (domain.IdentityID{}) && result.err == nil {
+		if result.identity.ID == (domain.IdentityID{}) && result.err == nil {
 			result.err = domain.ErrNotAuthenticated
 		}
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), contextKey{}, result)))

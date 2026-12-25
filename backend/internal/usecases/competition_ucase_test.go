@@ -975,7 +975,6 @@ func TestTransferCompetition(t *testing.T) {
 		Ownership:           domain.OwnershipData{OrganizerID: fakedOldOrganizerID, CompetitorID: &fakedCompetitorID},
 		CompetitionID:       fakedCompetitionID,
 		CategoryID:          fakedCategoryID,
-		RegistrationCode:    "ABCD1234",
 		Name:                "John Doe",
 		Entered:             now.Add(time.Duration(rand.Int())),
 		WithdrawnFromFinals: true,
@@ -1014,13 +1013,17 @@ func TestTransferCompetition(t *testing.T) {
 	})
 	fakedTickets := []domain.Ticket{
 		{ID: 1, CompetitionID: fakedCompetitionID, RegistrationCode: "UNUSED01", CreatedAt: now},
-		{ID: 2, CompetitionID: fakedCompetitionID, RegistrationCode: fakedCompetitor.RegistrationCode, CompetitorID: fakedCompetitorID, CreatedAt: now, ClaimedAt: now},
+		{ID: 2, CompetitionID: fakedCompetitionID, RegistrationCode: "ABCD1234", CompetitorID: fakedCompetitorID, CreatedAt: now, ClaimedAt: now},
 	}
+
+	identityID := testutils.RandomCompetitionID()
 
 	makeMocks := func() (*repositoryMock, *authorizerMock, *transactionMock) {
 		mockedRepo := new(repositoryMock)
 		mockedAuthorizer := new(authorizerMock)
 		mockedTx := new(transactionMock)
+		mockedRepo.On("GetIdentityCompetitorsByCompetition", mock.Anything, mockedTx, fakedCompetitionID).Return([]domain.IdentityCompetitor{{IdentityID: identityID, CompetitionID: fakedCompetitionID, CompetitorID: fakedCompetitorID}}, nil).Maybe()
+		mockedRepo.On("AssignIdentityCompetitor", mock.Anything, mockedTx, identityID, fakedCompetitionID, fakedCompetitorID).Return(nil).Maybe()
 		mockedRepo.On("LockCompetition", mock.Anything, mockedTx, fakedCompetitionID).Return(nil).Maybe()
 		mockedRepo.On("GetTicketsByCompetition", mock.Anything, mockedTx, fakedCompetitionID).Return(fakedTickets, nil).Maybe()
 		mockedRepo.On("DeleteTicketsByCompetition", mock.Anything, mockedTx, fakedCompetitionID).Return(nil).Maybe()
@@ -1055,7 +1058,7 @@ func TestTransferCompetition(t *testing.T) {
 			On("GetProblemsByCompetition", mock.Anything, nil, fakedCompetitionID).
 			Return([]domain.Problem{fakedProblem}, nil)
 		mockedRepo.
-			On("GetCompetitorsByCompetition", mock.Anything, nil, fakedCompetitionID).
+			On("GetCompetitorsByCompetition", mock.Anything, mockedTx, fakedCompetitionID).
 			Return([]domain.Competitor{fakedCompetitor}, nil)
 		mockedRepo.
 			On("GetRafflesByCompetition", mock.Anything, nil, fakedCompetitionID).
@@ -1136,7 +1139,6 @@ func TestTransferCompetition(t *testing.T) {
 				Ownership:           domain.OwnershipData{OrganizerID: fakedNewOrganizerID, CompetitorID: &fakedCompetitorID},
 				CompetitionID:       fakedCompetitionID,
 				CategoryID:          fakedCategoryID,
-				RegistrationCode:    "ABCD1234",
 				Name:                "John Doe",
 				Entered:             fakedCompetitor.Entered,
 				WithdrawnFromFinals: true,

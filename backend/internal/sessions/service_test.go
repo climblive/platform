@@ -15,6 +15,54 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func (m *repositoryMock) InsertIdentity(ctx context.Context, tx domain.Transaction, identity domain.Identity) error {
+	return m.Called(ctx, tx, identity).Error(0)
+}
+
+func TestAnonymousSessionCreatesIdentityAndSessionAtomically(t *testing.T) {
+	repo, tx := new(repositoryMock), new(transactionMock)
+	service := sessions.Service{Repo: repo}
+	repo.On("Begin").Return(tx, nil)
+	var created domain.Identity
+	inserted := repo.On("InsertIdentity", mock.Anything, tx, mock.MatchedBy(func(identity domain.Identity) bool {
+		return identity.ID != (domain.IdentityID{}) && identity.Email == ""
+	})).Run(func(args mock.Arguments) { created = args.Get(2).(domain.Identity) }).Return(nil).Once()
+	stored := repo.On("InsertSession", mock.Anything, tx, mock.MatchedBy(func(session domain.Session) bool {
+		return session.IdentityID == created.ID && session.ExpiresAt.Sub(session.CreatedAt) == sessions.AnonymousLifetime
+	})).Return(nil).Once().NotBefore(inserted)
+	tx.On("Commit").Return(nil).Once().NotBefore(stored)
+	tx.On("Rollback").Return()
+	session, identity, secret, err := service.Anonymous(t.Context(), "")
+	require.NoError(t, err)
+	assert.Equal(t, created, identity)
+	assert.Equal(t, identity.ID, session.IdentityID)
+	assert.NotEmpty(t, secret)
+	repo.AssertExpectations(t)
+	tx.AssertExpectations(t)
+}
+
+func TestAnonymousEstablishmentReusesNamedSession(t *testing.T) {
+	repo, tx := new(repositoryMock), new(transactionMock)
+	service := sessions.Service{Repo: repo}
+	identity := domain.Identity{ID: uuid.NewV4(), Email: "Alice@example.com"}
+	secret := base64.RawURLEncoding.EncodeToString(make([]byte, 32))
+	hash, err := sessions.Hash(secret)
+	require.NoError(t, err)
+	existing := domain.Session{ID: uuid.NewV4(), IdentityID: identity.ID, LastSeenAt: time.Now(), ExpiresAt: time.Now().Add(sessions.NamedLifetime)}
+	repo.On("Begin").Return(tx, nil)
+	repo.On("GetSessionByHash", mock.Anything, tx, hash).Return(existing, nil)
+	repo.On("GetIdentity", mock.Anything, tx, identity.ID).Return(identity, nil)
+	tx.On("Commit").Return(nil)
+	tx.On("Rollback").Return()
+	resolved, actor, returnedSecret, err := service.Anonymous(t.Context(), secret)
+	require.NoError(t, err)
+	assert.Equal(t, existing, resolved)
+	assert.Equal(t, identity, actor)
+	assert.Equal(t, secret, returnedSecret)
+	repo.AssertNotCalled(t, "InsertIdentity", mock.Anything, mock.Anything, mock.Anything)
+	repo.AssertNotCalled(t, "InsertSession", mock.Anything, mock.Anything, mock.Anything)
+}
+
 func TestEstablishUsesFreshHashedSecretsAndFixedLifetimes(t *testing.T) {
 	for _, email := range []string{"", "Alice@example.com"} {
 		t.Run(email, func(t *testing.T) {

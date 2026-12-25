@@ -29,22 +29,15 @@ func TestOrdinaryRequestsRejectBearerEvenWithCookie(t *testing.T) {
 	resolver.AssertNotCalled(t, "Resolve", mock.Anything, mock.Anything)
 }
 
-func TestRegcodeIsExclusiveAndNormalized(t *testing.T) {
+func TestRegcodeIsRejectedEvenWithCookie(t *testing.T) {
 	repo, resolver := new(repositoryMock), new(sessionResolverMock)
 	auth := authorizer.NewAuthorizer(repo, resolver)
-	repo.On("GetCompetitorByCode", mock.Anything, nil, "ABCD1234").Return(domain.Competitor{ID: 1}, nil)
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
 	r.Header.Set("Authorization", "Regcode abcd1234")
 	r.AddCookie(&http.Cookie{Name: sessions.CookieName, Value: "secret"})
 	auth.Middleware(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
-		id := domain.CompetitorID(1)
-		role, err := auth.HasOwnership(r.Context(), domain.OwnershipData{CompetitorID: &id})
-		require.NoError(t, err)
-		assert.Equal(t, domain.CompetitorRole, role)
-		actor, err := auth.GetAuthentication(r.Context())
-		require.NoError(t, err)
-		assert.Empty(t, actor.Identity.ID)
-		assert.Empty(t, actor.Username)
+		_, err := auth.GetAuthentication(r.Context())
+		assert.ErrorIs(t, err, domain.ErrNotAuthenticated)
 	})).ServeHTTP(httptest.NewRecorder(), r)
 	resolver.AssertNotCalled(t, "Resolve", mock.Anything, mock.Anything)
 	repo.AssertExpectations(t)
@@ -86,6 +79,25 @@ func TestInvalidSessionCannotAuthenticate(t *testing.T) {
 	resolver.AssertExpectations(t)
 }
 
+func TestNamedSessionDoesNotRequireLegacyUsername(t *testing.T) {
+	repo, resolver := new(repositoryMock), new(sessionResolverMock)
+	identity := domain.Identity{ID: uuid.NewV4(), Email: "Alice@example.com"}
+	session := domain.Session{ID: uuid.NewV4(), IdentityID: identity.ID}
+	resolver.On("Resolve", mock.Anything, "secret").Return(session, identity, false, nil)
+	repo.On("GetUsernameByIdentity", mock.Anything, nil, identity.ID).Return("", domain.ErrNotFound)
+	auth := authorizer.NewAuthorizer(repo, resolver)
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.AddCookie(&http.Cookie{Name: sessions.CookieName, Value: "secret"})
+	auth.Middleware(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		actor, err := auth.GetAuthentication(r.Context())
+		require.NoError(t, err)
+		assert.Equal(t, identity, actor.Identity)
+		assert.Equal(t, session.ID, actor.SessionID)
+		assert.Empty(t, actor.Username)
+	})).ServeHTTP(httptest.NewRecorder(), r)
+	repo.AssertExpectations(t)
+}
+
 func sessionCredentials(repo *repositoryMock, resolver *sessionResolverMock) domain.Identity {
 	identity := domain.Identity{ID: uuid.NewV4(), Email: "Alice@example.com"}
 	resolver.On("Resolve", mock.Anything, "secret").Return(domain.Session{ID: uuid.NewV4(), IdentityID: identity.ID}, identity, false, nil)
@@ -95,9 +107,9 @@ func sessionCredentials(repo *repositoryMock, resolver *sessionResolverMock) dom
 
 type repositoryMock struct{ mock.Mock }
 
-func (m *repositoryMock) GetCompetitorByCode(ctx context.Context, tx domain.Transaction, code string) (domain.Competitor, error) {
-	args := m.Called(ctx, tx, code)
-	return args.Get(0).(domain.Competitor), args.Error(1)
+func (m *repositoryMock) HasIdentityCompetitor(ctx context.Context, tx domain.Transaction, id domain.IdentityID, competitorID domain.CompetitorID) (bool, error) {
+	args := m.Called(ctx, tx, id, competitorID)
+	return args.Bool(0), args.Error(1)
 }
 func (m *repositoryMock) GetUsernameByIdentity(ctx context.Context, tx domain.Transaction, id domain.IdentityID) (string, error) {
 	args := m.Called(ctx, tx, id)

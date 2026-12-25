@@ -18,6 +18,29 @@ export async function createSamples(baseURL: string) {
     const response = await api.post<T>(endpoint, data);
     return response.data;
   };
+  const participant = async (endpoint: string, data: unknown) => {
+    const client = axios.create({
+      baseURL: api.defaults.baseURL,
+      headers: { Origin: new URL(baseURL).origin },
+    });
+    await client.get("/auth/identity", {
+      validateStatus: (status) => status === 401,
+    });
+    const session = await client.post("/auth/anonymous");
+    const cookie = session.headers["set-cookie"]
+      ?.find((value: string) => value.startsWith("__Host-session="))
+      ?.split(";")[0];
+    if (!cookie) {
+      throw new Error("Anonymous session was not established");
+    }
+    const response = await client.post<Competitor>(endpoint, data, {
+      headers: { Cookie: cookie },
+    });
+    return {
+      competitor: response.data,
+      secret: cookie.slice("__Host-session=".length),
+    };
+  };
 
   const bridge = await api.post("/auth/cognito", undefined, {
     headers: { Authorization: `Bearer ${process.env.E2E_ADMIN_ACCESS_TOKEN}` },
@@ -73,7 +96,7 @@ export async function createSamples(baseURL: string) {
     `/competitions/${competition.id}/tickets`,
     { number: 5 },
   );
-  const albert = await post<Competitor>(
+  const albertSession = await participant(
     `/competitions/${competition.id}/tickets/${albertTicket.registrationCode}:claim`,
     {
       name: "Albert Einstein",
@@ -81,7 +104,7 @@ export async function createSamples(baseURL: string) {
       withdrawnFromFinals: false,
     },
   );
-  const michael = await post<Competitor>(
+  const michaelSession = await participant(
     `/competitions/${competition.id}/tickets/${michaelTicket.registrationCode}:claim`,
     {
       name: "Michael Scott",
@@ -106,7 +129,7 @@ export async function createSamples(baseURL: string) {
       }),
     );
   }
-  await api.put(`/competitors/${albert.id}/ticks`, {
+  await api.put(`/competitors/${albertSession.competitor.id}/ticks`, {
     problemId: problems[0].id,
     revision: 1,
     zone1: true,
@@ -133,7 +156,7 @@ export async function createSamples(baseURL: string) {
     `/competitions/${attemptsCompetition.id}/tickets`,
     { number: 1 },
   );
-  const jim = await post<Competitor>(
+  const jimSession = await participant(
     `/competitions/${attemptsCompetition.id}/tickets/${jimTicket.registrationCode}:claim`,
     {
       name: "Jim Halpert",
@@ -157,12 +180,26 @@ export async function createSamples(baseURL: string) {
 
   return {
     codes: {
-      albert: albert.registrationCode,
+      albert: albertTicket.registrationCode,
       dwight: dwight.registrationCode,
-      michael: michael.registrationCode,
+      michael: michaelTicket.registrationCode,
       pam: pam.registrationCode,
       andy: andy.registrationCode,
-      jim: jim.registrationCode,
+      jim: jimTicket.registrationCode,
+    },
+    scorecards: {
+      albert: albertSession.competitor.id,
+      michael: michaelSession.competitor.id,
+      jim: jimSession.competitor.id,
+      dwight: 0,
+      andy: 0,
+    },
+    sessions: {
+      albert: albertSession.secret,
+      michael: michaelSession.secret,
+      jim: jimSession.secret,
+      dwight: "",
+      andy: "",
     },
     categories: { males, females, open },
   };

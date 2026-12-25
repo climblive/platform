@@ -6,7 +6,6 @@ export const competitorSchema: z.ZodType<Competitor> = z.object({
   id: z.number(),
   competitionId: z.uuid(),
   categoryId: z.number().optional(),
-  registrationCode: z.string(),
   name: z.string().optional(),
   entered: z.coerce.date().optional(),
   withdrawnFromFinals: z.boolean(),

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import QrCode from "@/components/QrCode.svelte";
   import TickList from "@/components/TickList.svelte";
   import "@awesome.me/webawesome/dist/components/breadcrumb-item/breadcrumb-item.js";
   import "@awesome.me/webawesome/dist/components/breadcrumb/breadcrumb.js";
@@ -19,7 +18,6 @@
     CompetitorName,
     EmptyState,
     LabeledText,
-    RegistrationCode,
     SaveIndicator,
     Score,
     useEvents,
@@ -56,7 +54,6 @@
   }
 
   let { competitorId }: Props = $props();
-  const qrCodeButtonId = $props.id();
 
   const queryClient = useQueryClient();
   const { subscribeEvents, unsubscribeEvents } = useEvents();
@@ -324,60 +321,18 @@
   {#if !competitor.entered}
     <EmptyState
       title="Not registered"
-      description="Have a competitor scan the QR code below to register for the competition."
-    >
-      {#snippet actions()}
-        <QrCode
-          registrationCode={competitor.registrationCode}
-          width={200}
-          fill="var(--wa-color-text-normal)"
-        ></QrCode>
-
-        <wa-button
-          href={`/${competitor.registrationCode}`}
-          target="_blank"
-          appearance="plain"
-          variant="neutral"
-          size="l"
-        >
-          <wa-icon slot="start" name="arrow-up-right-from-square"></wa-icon>
-          Open scorecard
-        </wa-button>
-      {/snippet}
-    </EmptyState>
+      description="This historical competitor has no registration. Use unused tickets for new registrations."
+    />
   {:else}
-    <div class="codes">
-      <a
-        href={`/${competitor.registrationCode}`}
-        target="_blank"
-        class="open-scorecard-link"
-      >
-        <wa-icon name="arrow-up-right-from-square"></wa-icon>
+    <p>
+      <a href={`/scorecards/${competitor.id}`} target="_blank">
         Open scorecard
       </a>
-
-      <wa-button
-        id={qrCodeButtonId}
-        appearance="plain"
-        variant="neutral"
-        size="s"
-        aria-label="Show registration QR code"
-      >
-        <wa-icon name="qrcode"></wa-icon>
-      </wa-button>
-
-      <wa-popover for={qrCodeButtonId} placement="bottom-end">
-        <div class="qr-code">
-          <QrCode registrationCode={competitor.registrationCode} width={200}
-          ></QrCode>
-        </div>
-        <span class="code">
-          <RegistrationCode code={competitor.registrationCode} />
-          <wa-copy-button value={competitor.registrationCode}></wa-copy-button>
-        </span>
-      </wa-popover>
-    </div>
-
+    </p>
+    <p>
+      Opening this link requires existing access. Registration tickets cannot
+      recover scorecards.
+    </p>
     <section>
       <article>
         <LabeledText label="Category">
@@ -597,43 +552,7 @@
     gap: var(--wa-space-s);
   }
 
-  wa-popover {
-    &::part(body) {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: var(--wa-space-s);
-    }
-
-    .qr-code {
-      padding: var(--wa-space-s);
-      background: white;
-      line-height: 0;
-    }
-
-    .code {
-      display: grid;
-      grid-template-columns: 1fr max-content;
-      align-items: center;
-      font-family: monospace;
-      font-size: var(--wa-font-size-m);
-    }
-  }
-
   .entered {
     grid-column: 2 / span 2;
-  }
-
-  .open-scorecard-link {
-    display: block;
-    font-size: var(--wa-font-size-m);
-  }
-
-  .codes {
-    margin-block-end: var(--wa-space-m);
-    display: flex;
-    gap: var(--wa-space-s);
-    justify-content: space-between;
-    align-items: center;
   }
 </style>

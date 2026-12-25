@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import { randomUUID } from "node:crypto";
 import {
   MariaDbContainer,
@@ -16,6 +16,31 @@ let startedDbContainer: StartedMariaDbContainer | undefined;
 let startedAppContainer: StartedTestContainer | undefined;
 let samples: Awaited<ReturnType<typeof createSamples>>;
 let codes: typeof samples.codes;
+
+async function openScorecard(
+  page: Page,
+  name: keyof typeof samples.sessions,
+  suffix = "",
+  basic = false,
+) {
+  await page.context().addCookies([
+    {
+      name: "__Host-session",
+      value: samples.sessions[name],
+      url:
+        new URL(test.info().project.use.baseURL as string).origin.replace(
+          "http:",
+          "https:",
+        ) + "/",
+      secure: true,
+      httpOnly: true,
+      sameSite: "Strict",
+    },
+  ]);
+  await page.goto(
+    `${basic ? "/failsafe" : ""}/scorecards/${samples.scorecards[name]}${suffix}`,
+  );
+}
 
 test.describe.configure({ mode: "serial" });
 
@@ -89,7 +114,7 @@ test("enter competition by entering registration code", async ({ page }) => {
   const codeInput = page.getByRole("textbox", { name: "Registration code *" });
   await codeInput.pressSequentially(codes.dwight.toLowerCase());
 
-  await page.waitForURL(`/${codes.dwight}/register`);
+  await page.waitForURL(`/${codes.dwight}`);
 
   await page
     .getByRole("textbox", { name: "Name *" })
@@ -100,102 +125,42 @@ test("enter competition by entering registration code", async ({ page }) => {
     .getByRole("option", { name: "Males 16 years and older", exact: true })
     .click();
 
+  const claimed = page.waitForResponse(
+    (response) =>
+      response.url().endsWith(":claim") &&
+      response.request().method() === "POST",
+  );
   await page.getByRole("button", { name: "Register" }).click();
-
-  await page.waitForURL(`/${codes.dwight}`);
+  samples.scorecards.dwight = (await (await claimed).json()).id;
+  await page.waitForURL(`/scorecards/${samples.scorecards.dwight}`);
 });
 
-test("registration code is saved until 12 hours after competition ends", async ({
+test("authenticated scorecards can be reopened without ticket codes", async ({
   page,
 }) => {
-  await page.clock.install({ time: new Date() });
+  await openScorecard(page, "albert");
   await page.goto("/");
-
-  const codeInput = page.getByRole("textbox", { name: "Registration code *" });
-  await codeInput.pressSequentially(codes.albert.toLowerCase());
-
-  await page.waitForURL(`/${codes.albert}`);
-  await expect(page.getByText("Albert Einstein")).toBeVisible();
-
-  await page.goto("/");
-  await page.waitForURL("/");
-
-  const region = await page.getByRole("region", {
-    name: `Saved session ${codes.albert}`,
-  });
-
-  await region.getByRole("button", { name: "Restore" }).click();
-
-  await page.waitForURL(`/${codes.albert}`);
-  await expect(page.getByText("Albert Einstein")).toBeVisible();
-
-  await page.clock.setFixedTime(new Date("2027-01-01T12:00:00"));
-
-  await page.goto("/");
-  await page.waitForURL("/");
-
-  await expect(page.getByRole("button", { name: "Restore" })).not.toBeVisible();
-});
-
-test("the three most recently used registration codes can be restored", async ({
-  page,
-}) => {
-  await page.clock.install({ time: new Date() });
-
-  for (const code of [codes.albert, codes.dwight, codes.michael, codes.pam]) {
-    await page.goto(`/${code}`);
-    await expect
-      .poll(() =>
-        page.evaluate(() => {
-          const sessions = JSON.parse(localStorage.getItem("sessions") || "[]");
-          return sessions[0]?.registrationCode;
-        }),
-      )
-      .toBe(code);
-
-    await page.clock.fastForward("00:00:01");
-  }
-
-  await page.goto("/");
-  await page.waitForURL("/");
-
-  await expect(
-    page.getByRole("region", { name: `Saved session ${codes.albert}` }),
-  ).not.toBeVisible();
-
-  await expect(
-    page.getByRole("region", { name: `Saved session ${codes.dwight}` }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("region", { name: `Saved session ${codes.michael}` }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("region", { name: `Saved session ${codes.pam}` }),
-  ).toBeVisible();
-});
-
-test("deep link into scorecard", async ({ page }) => {
-  await page.goto(`/${codes.albert.toLowerCase()}`);
-
+  await page.getByRole("link", { name: /Albert Einstein/ }).click();
+  await page.waitForURL(`/scorecards/${samples.scorecards.albert}`);
   await expect(page.getByText("Albert Einstein")).toBeVisible();
 });
 
-test("garbage session value in local storage is thrown out", async ({
+test("claimed tickets cannot open a scorecard", async ({ page }) => {
+  await page.goto(`/${codes.albert}`);
+  await expect(page.getByRole("alert")).toContainText("already been claimed");
+});
+
+test("scorecard links do not grant access on a different device", async ({
   page,
 }) => {
-  await page.goto("/");
-
-  await page.evaluate(() => localStorage.setItem("sessions", "bad_data"));
-
-  await page.goto("/");
-
-  await expect(
-    page.getByRole("textbox", { name: "Registration code *" }),
-  ).toHaveValue("");
+  await page.goto(`/scorecards/${samples.scorecards.albert}`);
+  await expect(page.getByRole("alert")).toContainText(
+    "cannot open this scorecard",
+  );
 });
 
 test("edit name", async ({ page }) => {
-  await page.goto(`/${codes.michael}`);
+  await openScorecard(page, "michael", "");
 
   const header = page.locator("main > .sticky header");
 
@@ -205,7 +170,7 @@ test("edit name", async ({ page }) => {
     .getByRole("button", { name: "Edit profile" })
     .click({ force: true });
 
-  await page.waitForURL(`/${codes.michael}/edit`);
+  await page.waitForURL(`/scorecards/${samples.scorecards.michael}/edit`);
 
   const nameInput = page.getByRole("textbox", { name: "Name *" });
   await nameInput.fill("");
@@ -213,13 +178,13 @@ test("edit name", async ({ page }) => {
 
   await page.getByRole("button", { name: "Save" }).click();
 
-  await page.waitForURL(`/${codes.michael}`);
+  await page.waitForURL(`/scorecards/${samples.scorecards.michael}`);
 
   await expect(header).toContainText("Phyllis Lapin-Vance");
 });
 
 test("change category", async ({ page }) => {
-  await page.goto(`/${codes.michael}/edit`);
+  await openScorecard(page, "michael", "/edit");
 
   const category = page.getByRole("combobox", { name: "Category *" });
   await expect(category).toHaveValue("Males");
@@ -235,14 +200,14 @@ test("change category", async ({ page }) => {
   ).toContainText("Saved");
   await page.getByRole("link", { name: "Scorecard", exact: true }).click();
 
-  await page.waitForURL(`/${codes.michael}`);
+  await page.waitForURL(`/scorecards/${samples.scorecards.michael}`);
 
   const header = page.locator("main > .sticky header");
   await expect(header).toContainText("Females");
 });
 
 test("withdraw from finals and reenter", async ({ page }) => {
-  await page.goto(`/${codes.michael}/edit`);
+  await openScorecard(page, "michael", "/edit");
   const settings = page.getByRole("region", { name: "Settings", exact: true });
 
   await expect(
@@ -255,7 +220,7 @@ test("withdraw from finals and reenter", async ({ page }) => {
   await expect(settings.getByRole("status")).toContainText("Saved");
   await page.getByRole("link", { name: "Scorecard", exact: true }).click();
 
-  await page.waitForURL(`/${codes.michael}`);
+  await page.waitForURL(`/scorecards/${samples.scorecards.michael}`);
 
   await page
     .getByRole("button", { name: "Edit profile" })
@@ -271,7 +236,7 @@ test("withdraw from finals and reenter", async ({ page }) => {
   await expect(settings.getByRole("status")).toContainText("Saved");
   await page.getByRole("link", { name: "Scorecard", exact: true }).click();
 
-  await page.waitForURL(`/${codes.michael}`);
+  await page.waitForURL(`/scorecards/${samples.scorecards.michael}`);
 
   await page
     .getByRole("button", { name: "Edit profile" })
@@ -283,18 +248,18 @@ test("withdraw from finals and reenter", async ({ page }) => {
 });
 
 test("back to scorecard discards unsaved profile changes", async ({ page }) => {
-  await page.goto(`/${codes.albert}/edit`);
+  await openScorecard(page, "albert", "/edit");
 
   await page.getByRole("textbox", { name: "Name *" }).fill("Unsaved name");
   await page.getByRole("link", { name: "Scorecard", exact: true }).click();
 
-  await page.waitForURL(`/${codes.albert}`);
+  await page.waitForURL(`/scorecards/${samples.scorecards.albert}`);
 
   await expect(page.getByText("Albert Einstein")).toBeVisible();
 });
 
 test("tick and untick all problems", async ({ page }) => {
-  await page.goto(`/${codes.michael}`);
+  await openScorecard(page, "michael", "");
   const summary = page.locator(".summary");
 
   for (let p = 1; p <= 5; p++) {
@@ -325,7 +290,7 @@ test("tick and untick all problems", async ({ page }) => {
 });
 
 test("tick a problem as a flash", async ({ page }) => {
-  await page.goto(`/${codes.michael}`);
+  await openScorecard(page, "michael", "");
 
   const problem = page.getByRole("region", { name: "Problem 1" });
   await expect(problem).toBeVisible();
@@ -342,7 +307,7 @@ test("tick a problem as a flash", async ({ page }) => {
 });
 
 test("tick the first zone", async ({ page }) => {
-  await page.goto(`/${codes.michael}`);
+  await openScorecard(page, "michael", "");
 
   const problem = page.getByRole("region", { name: "Problem 1" });
   await expect(problem).toBeVisible();
@@ -359,7 +324,7 @@ test("tick the first zone", async ({ page }) => {
 });
 
 test("tick the second zone", async ({ page }) => {
-  await page.goto(`/${codes.michael}`);
+  await openScorecard(page, "michael", "");
 
   const problem = page.getByRole("region", { name: "Problem 1" });
   await expect(problem).toBeVisible();
@@ -376,7 +341,7 @@ test("tick the second zone", async ({ page }) => {
 });
 
 test("update a problem through all scoring states", async ({ page }) => {
-  await page.goto(`/${codes.michael}`);
+  await openScorecard(page, "michael", "");
 
   const problem = page.getByRole("region", { name: "Problem 1" });
   await expect(problem).toBeVisible();
@@ -424,7 +389,7 @@ test("update a problem through all scoring states", async ({ page }) => {
 });
 
 test("tick and remove a problem with zones and attempts", async ({ page }) => {
-  await page.goto(`/${codes.jim}`);
+  await openScorecard(page, "jim", "");
 
   await expect(page.getByText("Jim Halpert")).toBeVisible();
 
@@ -516,7 +481,7 @@ test("tick and remove a problem with zones and attempts", async ({ page }) => {
 });
 
 test("info tab", async ({ page }) => {
-  await page.goto(`/${codes.albert}`);
+  await openScorecard(page, "albert", "");
 
   await page.getByRole("tab", { name: "Info" }).click();
 
@@ -551,7 +516,7 @@ test.describe("competition states", () => {
   });
 
   test("before competition has started", async ({ page }) => {
-    await page.goto(`/${codes.albert}`);
+    await openScorecard(page, "albert", "");
 
     const timer = page.getByRole("timer", { name: "Starting in" });
     await expect(timer).toHaveText("2 months");
@@ -568,7 +533,7 @@ test.describe("competition states", () => {
   });
 
   test("while competition is running", async ({ page }) => {
-    await page.goto(`/${codes.albert}`);
+    await openScorecard(page, "albert", "");
 
     await page.clock.setFixedTime(new Date("2026-12-01T00:00:00Z"));
 
@@ -587,7 +552,7 @@ test.describe("competition states", () => {
   });
 
   test("during grace period", async ({ page }) => {
-    await page.goto(`/${codes.albert}`);
+    await openScorecard(page, "albert", "");
 
     await page.clock.setFixedTime(new Date("2027-01-01T00:00:00"));
 
@@ -622,7 +587,7 @@ test.describe("competition states", () => {
   });
 
   test("after competition has ended", async ({ page }) => {
-    await page.goto(`/${codes.albert}`);
+    await openScorecard(page, "albert", "");
 
     await page.clock.setFixedTime(new Date("2027-01-01T00:05:00"));
 
@@ -642,7 +607,7 @@ test.describe("competition states", () => {
 });
 
 test("scrub name", async ({ page }) => {
-  await page.goto(`/${codes.albert}`);
+  await openScorecard(page, "albert", "");
 
   await expect(page.getByText("Albert Einstein")).toBeVisible();
 
@@ -650,7 +615,7 @@ test("scrub name", async ({ page }) => {
     .getByRole("button", { name: "Edit profile" })
     .click({ force: true });
 
-  await page.waitForURL(`/${codes.albert}/edit`);
+  await page.waitForURL(`/scorecards/${samples.scorecards.albert}/edit`);
 
   await page
     .getByRole("button", { name: "Remove my name" })
@@ -658,9 +623,9 @@ test("scrub name", async ({ page }) => {
 
   await page.getByRole("button", { name: "Remove my name anyway" }).click();
 
-  await page.waitForURL(`/${codes.albert}`);
+  await page.waitForURL(`/scorecards/${samples.scorecards.albert}`);
 
-  await expect(page.getByText("Unknown Crusher 824515495")).toBeVisible();
+  await expect(page.getByText(/Unknown Crusher/).first()).toBeVisible();
 });
 
 test.describe("failsafe mode", () => {
@@ -674,7 +639,9 @@ test.describe("failsafe mode", () => {
 
     await page.getByRole("button", { name: "Enter" }).click();
 
-    await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Register", exact: true }),
+    ).toBeVisible();
 
     await page
       .getByRole("textbox", { name: "Name" })
@@ -683,7 +650,17 @@ test.describe("failsafe mode", () => {
       .getByRole("combobox", { name: "Category" })
       .selectOption({ label: "Females" });
 
+    const claimed = page.waitForResponse(
+      (response) =>
+        response.url().endsWith(":claim") &&
+        response.request().method() === "POST",
+    );
     await page.getByRole("button", { name: "Register" }).click();
+    samples.scorecards.andy = (await (await claimed).json()).id;
+    samples.sessions.andy =
+      (await page.context().cookies()).find(
+        (cookie) => cookie.name === "__Host-session",
+      )?.value ?? "";
 
     await expect(
       page.getByRole("heading", { name: "Scorecard" }),
@@ -691,7 +668,7 @@ test.describe("failsafe mode", () => {
   });
 
   test("deep link into scorecard", async ({ page }) => {
-    await page.goto(`/failsafe/${codes.andy.toLowerCase()}`);
+    await openScorecard(page, "andy", "", true);
 
     await expect(page.getByRole("textbox", { name: "Name" })).toHaveValue(
       "Andy Bernard",
@@ -702,7 +679,7 @@ test.describe("failsafe mode", () => {
   });
 
   test("tick and untick all problems", async ({ page }) => {
-    await page.goto(`/failsafe/${codes.andy}`);
+    await openScorecard(page, "andy", "", true);
 
     for (let p = 1; p <= 5; p++) {
       const problem = page.getByRole("region", { name: `Problem ${p}` });
@@ -738,7 +715,7 @@ test.describe("failsafe mode", () => {
   });
 
   test("record attempts for each feature", async ({ page }) => {
-    await page.goto(`/failsafe/${codes.jim}`);
+    await openScorecard(page, "jim", "", true);
 
     const problem = page.getByRole("region", {
       name: "Problem 1",

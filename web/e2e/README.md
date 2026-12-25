@@ -39,17 +39,27 @@ forward the cookie explicitly rather than weakening browser cookie settings.
 make test
 ```
 
-## Offline admin authentication checks
+## Offline authentication checks
 
 ```bash
 pnpm exec playwright test -c auth.playwright.config.ts
 ```
 
-These focused Chromium checks start the admin development server automatically,
+These focused Chromium checks start the admin and scorecard development servers automatically,
 mock the API/provider completely, and require no Cognito account, backend, or AWS
 access. They cover explicit callback-to-cookie conversion, no ordinary bearer
 injection, missing-import feedback, OAuth state validation, and no silent session
 recreation after logout or from legacy localStorage credentials.
+They also cover standard/basic competitor registration, cookie persistence,
+noncredential scorecard routes, claimed-ticket rejection, named-account display
+after external navigation, and reset without deleting results. No real Cognito,
+camera app, or physical-device checks are performed by this suite.
+
+The live scorecard suite seeds each existing participant with a separate anonymous
+session, then installs that participant’s cookie when opening an ID-based scorecard.
+Fresh-registration tests use untouched tickets without cookies. It no longer stores
+or restores registration codes from localStorage. Both normal and basic-mode
+scorecards use the same session API and independent ticket claims.
 
 ## Refresh the website screenshots
 

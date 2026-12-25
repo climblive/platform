@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"uuid"
 
 	"github.com/climblive/platform/backend/internal/authorizer"
 	"github.com/climblive/platform/backend/internal/domain"
@@ -58,11 +59,13 @@ func TestAuthorizeCompetitorScorecard(t *testing.T) {
 	repo := new(repositoryMock)
 	resolver := new(sessionResolverMock)
 	competitor := domain.Competitor{ID: 1, CompetitionID: testutils.RandomCompetitionID(), Ownership: domain.OwnershipData{OrganizerID: 2}}
-	repo.On("GetCompetitorByCode", mock.Anything, nil, "ABCD1234").Return(competitor, nil)
+	identity := domain.Identity{ID: uuid.NewV4()}
+	resolver.On("Resolve", mock.Anything, "secret").Return(domain.Session{ID: uuid.NewV4()}, identity, false, nil)
+	repo.On("HasIdentityCompetitor", mock.Anything, nil, identity.ID, competitor.ID).Return(true, nil)
 	auth := authorizer.NewAuthorizer(repo, resolver)
 
-	assert.NoError(t, authorizeRequest(auth, "Regcode ABCD1234", domain.ManageScorecard, domain.CompetitorScope(competitor)))
-	assert.ErrorIs(t, authorizeRequest(auth, "Regcode ABCD1234", domain.ManageCompetition, domain.CompetitorScope(competitor)), domain.ErrInsufficientRole)
+	assert.NoError(t, authorizeRequest(auth, "session", domain.ManageScorecard, domain.CompetitorScope(competitor)))
+	assert.ErrorIs(t, authorizeRequest(auth, "session", domain.ManageCompetition, domain.CompetitorScope(competitor)), domain.ErrInsufficientRole)
 	repo.AssertExpectations(t)
 }
 
@@ -70,11 +73,24 @@ func TestAuthorizeCrossCompetitionScorecardDenied(t *testing.T) {
 	repo := new(repositoryMock)
 	resolver := new(sessionResolverMock)
 	target := domain.Competitor{ID: 2, CompetitionID: testutils.RandomCompetitionID(), Ownership: domain.OwnershipData{OrganizerID: 2}}
-	caller := domain.Competitor{ID: 1, CompetitionID: testutils.RandomCompetitionID()}
-	repo.On("GetCompetitorByCode", mock.Anything, nil, "ABCD1234").Return(caller, nil)
+	identity := domain.Identity{ID: uuid.NewV4()}
+	resolver.On("Resolve", mock.Anything, "secret").Return(domain.Session{ID: uuid.NewV4()}, identity, false, nil)
+	repo.On("HasIdentityCompetitor", mock.Anything, nil, identity.ID, target.ID).Return(false, nil)
 	auth := authorizer.NewAuthorizer(repo, resolver)
 
-	assert.ErrorIs(t, authorizeRequest(auth, "Regcode ABCD1234", domain.ManageScorecard, domain.CompetitorScope(target)), domain.ErrNoOwnership)
+	assert.ErrorIs(t, authorizeRequest(auth, "session", domain.ManageScorecard, domain.CompetitorScope(target)), domain.ErrNoOwnership)
+	repo.AssertExpectations(t)
+}
+
+func TestNamedCompetitorDoesNotNeedOrganizerRole(t *testing.T) {
+	repo, resolver := new(repositoryMock), new(sessionResolverMock)
+	identity := sessionCredentials(repo, resolver)
+	competitor := domain.Competitor{ID: 1, CompetitionID: testutils.RandomCompetitionID(), Ownership: domain.OwnershipData{OrganizerID: 2}}
+	repo.On("HasIdentityAdmin", mock.Anything, nil, identity.ID).Return(false, nil)
+	repo.On("HasIdentityOrganizer", mock.Anything, nil, identity.ID, domain.OrganizerID(2)).Return(false, nil)
+	repo.On("HasIdentityCompetitor", mock.Anything, nil, identity.ID, competitor.ID).Return(true, nil)
+	auth := authorizer.NewAuthorizer(repo, resolver)
+	assert.NoError(t, authorizeRequest(auth, "session", domain.ManageScorecard, domain.CompetitorScope(competitor)))
 	repo.AssertExpectations(t)
 }
 

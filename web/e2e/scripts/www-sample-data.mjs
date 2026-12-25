@@ -80,7 +80,6 @@ export const competitors = names.map((name, index) => ({
   id: index + 1,
   competitionId,
   categoryId: 1,
-  registrationCode: `DEMO${String(index + 1).padStart(4, "0")}`,
   name,
   entered: timeBegin,
   withdrawnFromFinals: false,

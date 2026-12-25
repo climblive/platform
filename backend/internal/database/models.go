@@ -51,7 +51,6 @@ type Competitor struct {
 	ID                  int32
 	OrganizerID         int32
 	CompetitionID       string
-	RegistrationCode    string
 	Name                sql.NullString
 	CategoryID          sql.NullInt32
 	Entered             sql.NullTime
