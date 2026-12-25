@@ -11,19 +11,19 @@ const (
 )
 
 type Resource interface {
-	authorizationResource()
+	roleResource()
 }
 
 type PlatformResource struct{}
 
-func (PlatformResource) authorizationResource() {}
-func (Organizer) authorizationResource()        {}
-func (Competition) authorizationResource()      {}
-func (Competitor) authorizationResource()       {}
-func (Category) authorizationResource()         {}
-func (Problem) authorizationResource()          {}
-func (Tick) authorizationResource()             {}
-func (Raffle) authorizationResource()           {}
+func (PlatformResource) roleResource() {}
+func (Organizer) roleResource()        {}
+func (Competition) roleResource()      {}
+func (Competitor) roleResource()       {}
+func (Category) roleResource()         {}
+func (Problem) roleResource()          {}
+func (Tick) roleResource()             {}
+func (Raffle) roleResource()           {}
 
 func OrganizerResource(id OrganizerID) Resource {
 	var resource Organizer
@@ -61,25 +61,22 @@ func RoleAllows(role AuthRole, permission Permission) bool {
 	return false
 }
 
-func PermissionApplies(permission Permission, resource Resource) bool {
+func PermissionApplies(permission Permission, scope Scope) bool {
 	switch permission {
 	case ManagePlatform:
-		_, ok := resource.(PlatformResource)
-		return ok
+		return scope.kind == platformScope
 	case ManageOrganizer:
-		_, ok := resource.(Organizer)
-		return ok
+		return scope.kind == organizerScope
 	case GrantRegistration:
-		_, ok := resource.(Competition)
-		return ok
+		return scope.kind == competitionScope
 	case ManageScorecard:
-		switch resource.(type) {
-		case Competitor, Tick:
+		switch scope.kind {
+		case competitorScope, tickScope:
 			return true
 		}
 	case ManageCompetition:
-		switch resource.(type) {
-		case Competition, Competitor, Category, Problem, Tick, Raffle:
+		switch scope.kind {
+		case competitionScope, competitorScope, categoryScope, problemScope, tickScope, raffleScope:
 			return true
 		}
 	}

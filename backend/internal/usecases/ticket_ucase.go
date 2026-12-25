@@ -46,7 +46,7 @@ func (uc *TicketUseCase) GetTicketsByCompetition(ctx context.Context, competitio
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
-	if err := uc.Authorizer.Authorize(ctx, domain.ManageCompetition, competition); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageCompetition, domain.CompetitionScope(competition)); err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
 	tickets, err := uc.Repo.GetTicketsByCompetition(ctx, nil, competitionID)
@@ -64,7 +64,7 @@ func (uc *TicketUseCase) CreateTickets(ctx context.Context, competitionID domain
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
-	if err := uc.Authorizer.Authorize(ctx, domain.ManageCompetition, competition); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageCompetition, domain.CompetitionScope(competition)); err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
 	tx, err := uc.Repo.Begin()

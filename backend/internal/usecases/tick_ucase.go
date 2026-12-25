@@ -38,7 +38,7 @@ func (uc *TickUseCase) GetTicksByCompetitor(ctx context.Context, competitorID do
 		return nil, errors.Wrap(err, 0)
 	}
 
-	if err := uc.Authorizer.Authorize(ctx, domain.ManageScorecard, competitor); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageScorecard, domain.CompetitorScope(competitor)); err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
 
@@ -56,7 +56,7 @@ func (uc *TickUseCase) GetTicksByCompetition(ctx context.Context, competitionID 
 		return nil, errors.Wrap(err, 0)
 	}
 
-	if err := uc.Authorizer.Authorize(ctx, domain.ManageCompetition, competition); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageCompetition, domain.CompetitionScope(competition)); err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
 
@@ -74,7 +74,7 @@ func (uc *TickUseCase) DeleteTick(ctx context.Context, tickID domain.TickID) err
 		return errors.Wrap(err, 0)
 	}
 
-	if err := uc.Authorizer.Authorize(ctx, domain.ManageScorecard, tick); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageScorecard, domain.TickScope(tick)); err != nil {
 		return errors.Wrap(err, 0)
 	}
 
@@ -98,7 +98,7 @@ func (uc *TickUseCase) DeleteTick(ctx context.Context, tickID domain.TickID) err
 	gracePeriodEnd := category.TimeEnd.Add(competition.GracePeriod)
 
 	switch {
-	case uc.Authorizer.Authorize(ctx, domain.ManageCompetition, tick) == nil:
+	case uc.Authorizer.Authorize(ctx, domain.ManageCompetition, domain.TickScope(tick)) == nil:
 	case time.Now().After(gracePeriodEnd):
 		return errors.New(domain.ErrCompetitionEnded)
 	}
@@ -123,7 +123,7 @@ func (uc *TickUseCase) PutTick(ctx context.Context, competitorID domain.Competit
 		return domain.Tick{}, errors.Wrap(err, 0)
 	}
 
-	if err := uc.Authorizer.Authorize(ctx, domain.ManageScorecard, competitor); err != nil {
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageScorecard, domain.CompetitorScope(competitor)); err != nil {
 		return domain.Tick{}, errors.Wrap(err, 0)
 	}
 
@@ -144,7 +144,7 @@ func (uc *TickUseCase) PutTick(ctx context.Context, competitorID domain.Competit
 	gracePeriodEnd := category.TimeEnd.Add(competition.GracePeriod)
 
 	switch {
-	case uc.Authorizer.Authorize(ctx, domain.ManageCompetition, competitor) == nil:
+	case uc.Authorizer.Authorize(ctx, domain.ManageCompetition, domain.CompetitorScope(competitor)) == nil:
 	case time.Now().After(gracePeriodEnd):
 		return domain.Tick{}, errors.New(domain.ErrCompetitionEnded)
 	}

@@ -24,8 +24,9 @@ func TestGetCategory(t *testing.T) {
 	}
 
 	fakedCategory := domain.Category{
-		ID:        fakedCategoryID,
-		Ownership: fakedOwnership,
+		ID:            fakedCategoryID,
+		Ownership:     fakedOwnership,
+		CompetitionID: testutils.RandomCompetitionID(),
 	}
 
 	makeMocks := func() (*repositoryMock, *authorizerMock) {
@@ -275,8 +276,9 @@ func TestDeleteCategory(t *testing.T) {
 		mockedRepo.
 			On("GetCategory", mock.Anything, nil, fakedCategoryID).
 			Return(domain.Category{
-				ID:        fakedCategoryID,
-				Ownership: fakedOwnership,
+				ID:            fakedCategoryID,
+				Ownership:     fakedOwnership,
+				CompetitionID: testutils.RandomCompetitionID(),
 			}, nil)
 
 		mockedAuthorizer := new(authorizerMock)
@@ -360,6 +362,7 @@ func TestPatchCategory(t *testing.T) {
 	t.Parallel()
 
 	fakedCategoryID := testutils.RandomResourceID[domain.CategoryID]()
+	fakedCompetitionID := testutils.RandomCompetitionID()
 	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
 	fakedOwnership := domain.OwnershipData{
 		OrganizerID: fakedOrganizerID,
@@ -373,8 +376,9 @@ func TestPatchCategory(t *testing.T) {
 		mockedRepo.
 			On("GetCategory", mock.Anything, nil, fakedCategoryID).
 			Return(domain.Category{
-				ID:        fakedCategoryID,
-				Ownership: fakedOwnership,
+				ID:            fakedCategoryID,
+				Ownership:     fakedOwnership,
+				CompetitionID: fakedCompetitionID,
 			}, nil)
 
 		mockedAuthorizer := new(authorizerMock)
@@ -392,21 +396,23 @@ func TestPatchCategory(t *testing.T) {
 		mockedRepo.
 			On("StoreCategory", mock.Anything, nil,
 				domain.Category{
-					ID:          fakedCategoryID,
-					Ownership:   fakedOwnership,
-					Name:        "Females",
-					Description: "Female climbers",
-					TimeBegin:   now,
-					TimeEnd:     now.Add(time.Hour),
+					ID:            fakedCategoryID,
+					Ownership:     fakedOwnership,
+					CompetitionID: fakedCompetitionID,
+					Name:          "Females",
+					Description:   "Female climbers",
+					TimeBegin:     now,
+					TimeEnd:       now.Add(time.Hour),
 				},
 			).
 			Return(domain.Category{
-				ID:          fakedCategoryID,
-				Ownership:   fakedOwnership,
-				Name:        "Females",
-				Description: "Female climbers",
-				TimeBegin:   now,
-				TimeEnd:     now.Add(time.Hour),
+				ID:            fakedCategoryID,
+				Ownership:     fakedOwnership,
+				CompetitionID: fakedCompetitionID,
+				Name:          "Females",
+				Description:   "Female climbers",
+				TimeBegin:     now,
+				TimeEnd:       now.Add(time.Hour),
 			}, nil)
 
 		ucase := usecases.CategoryUseCase{

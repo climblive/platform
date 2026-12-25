@@ -25,7 +25,7 @@ func (role AuthRole) OneOf(roles ...AuthRole) bool {
 }
 
 type Authorizer interface {
-	Authorize(ctx context.Context, permission Permission, resource Resource) error
+	Authorize(ctx context.Context, permission Permission, scope Scope) error
 	GetAuthentication(ctx context.Context) (Authentication, error)
 }
 
