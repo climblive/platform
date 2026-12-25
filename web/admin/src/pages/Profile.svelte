@@ -8,6 +8,7 @@
   import { Table, type ColumnDefinition } from "@climblive/lib/components";
   import type { Organizer } from "@climblive/lib/models";
   import { getSelfQuery } from "@climblive/lib/queries";
+  import { toastError } from "@climblive/lib/utils";
   import { getContext } from "svelte";
   import { navigate } from "svelte-routing";
   import type { Authenticator } from "../authenticator.svelte";
@@ -71,7 +72,12 @@
       variant="neutral"
       appearance="outlined"
       size="s"
-      onclick={authenticator.logout}
+      onclick={() =>
+        authenticator
+          .logout()
+          .catch((error) =>
+            toastError(error, "Sign-out failed. Please try again."),
+          )}
     >
       <wa-icon slot="start" name="right-from-bracket"></wa-icon>
       Sign out

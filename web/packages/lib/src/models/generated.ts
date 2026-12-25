@@ -16,6 +16,7 @@ export type TicketID = ResourceID;
 export type OrganizerInviteID = string;
 export type CompetitionID = string;
 export type IdentityID = string;
+export type SessionID = string;
 export type ResourceIDType =
   | CategoryID
   | CompetitorID

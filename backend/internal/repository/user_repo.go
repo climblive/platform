@@ -8,6 +8,7 @@ import (
 
 	"github.com/climblive/platform/backend/internal/database"
 	"github.com/climblive/platform/backend/internal/domain"
+	"github.com/climblive/platform/backend/internal/roles"
 	"github.com/go-errors/errors"
 )
 
@@ -60,12 +61,23 @@ func (d *Database) StoreUser(ctx context.Context, tx domain.Transaction, user do
 }
 
 func (d *Database) AddUserToOrganizer(ctx context.Context, tx domain.Transaction, userID domain.UserID, organizerID domain.OrganizerID) error {
+	if tx == nil {
+		return errors.Wrap(domain.ErrInvalidData, 0)
+	}
+	identityID, err := d.WithTx(tx).GetLegacyIdentity(ctx, int32(userID))
+	if err != nil {
+		return errors.Wrap(err, 0)
+	}
+	assigner := roles.Assigner{Repo: d}
+	if err := assigner.Assign(ctx, tx, uuid.MustParse(identityID), domain.OrganizerRole, domain.OrganizerResource(organizerID)); err != nil {
+		return errors.Wrap(err, 0)
+	}
 	params := database.AddUserToOrganizerParams{
 		UserID:      int32(userID),
 		OrganizerID: int32(organizerID),
 	}
 
-	err := d.WithTx(tx).AddUserToOrganizer(ctx, params)
+	err = d.WithTx(tx).AddUserToOrganizer(ctx, params)
 
 	if err != nil {
 		return errors.Wrap(err, 0)
@@ -75,25 +87,27 @@ func (d *Database) AddUserToOrganizer(ctx context.Context, tx domain.Transaction
 }
 
 func (d *Database) GetUserByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.User, error) {
-	records, err := d.WithTx(tx).GetUserByUsername(ctx, username)
+	record, err := d.WithTx(tx).GetUserByUsername(ctx, username)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.User{}, errors.Wrap(domain.ErrNotFound, 0)
+	}
 	if err != nil {
 		return domain.User{}, errors.Wrap(err, 0)
 	}
 
-	if len(records) == 0 {
-		return domain.User{}, errors.Wrap(domain.ErrNotFound, 0)
+	organizers, err := d.WithTx(tx).GetOrganizersByIdentity(ctx, record.IdentityID)
+	if err != nil {
+		return domain.User{}, errors.Wrap(err, 0)
 	}
-
-	var user domain.User
-
-	for index, record := range records {
-		if index == 0 {
-			user = userToDomain(record.User)
-		}
-
-		user.Organizers = append(user.Organizers, organizerToDomain(record.Organizer))
+	user := domain.User{
+		ID:         domain.UserID(record.ID),
+		Username:   record.Username,
+		Admin:      record.Admin,
+		Organizers: make([]domain.Organizer, 0, len(organizers)),
 	}
-
+	for _, organizer := range organizers {
+		user.Organizers = append(user.Organizers, organizerToDomain(organizer))
+	}
 	return user, nil
 }
 
@@ -106,7 +120,12 @@ func (d *Database) GetUsersByOrganizer(ctx context.Context, tx domain.Transactio
 	users := make([]domain.User, 0)
 
 	for _, record := range records {
-		users = append(users, userToDomain(record))
+		users = append(users, domain.User{
+			ID:         domain.UserID(record.ID),
+			Username:   record.Username,
+			Admin:      record.Admin,
+			Organizers: make([]domain.Organizer, 0),
+		})
 	}
 
 	return users, nil

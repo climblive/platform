@@ -169,8 +169,11 @@ func (uc *OrganizerUseCase) CreateOrganizerInvite(ctx context.Context, organizer
 }
 
 func (uc *OrganizerUseCase) DeleteOrganizerInvite(ctx context.Context, inviteID domain.OrganizerInviteID) error {
-	_, err := uc.Repo.GetOrganizerInvite(ctx, nil, inviteID)
+	invite, err := uc.Repo.GetOrganizerInvite(ctx, nil, inviteID)
 	if err != nil {
+		return errors.Wrap(err, 0)
+	}
+	if err := uc.Authorizer.Authorize(ctx, domain.ManageOrganizer, domain.OrganizerScopeFromInvite(invite)); err != nil {
 		return errors.Wrap(err, 0)
 	}
 

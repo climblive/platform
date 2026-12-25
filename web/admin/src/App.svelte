@@ -16,8 +16,6 @@
   import Main from "./Main.svelte";
 
   const selectedOrganizer = writable<number | undefined>();
-  const authenticator = new Authenticator();
-  setContext("authenticator", authenticator);
 
   const organizerId = localStorage.getItem("organizerId");
   if (organizerId !== null) {
@@ -48,6 +46,8 @@
       },
     },
   });
+  const authenticator = new Authenticator(queryClient);
+  setContext("authenticator", authenticator);
 
   const handleVisibilityChange = () => {
     if (document.visibilityState === "visible") {
@@ -94,15 +94,11 @@
               <FullLogo />
             </div>
             <p>Sign in to manage your competition on ClimbLive.</p>
+            {#if authenticator.errorMessage}
+              <p role="alert">{authenticator.errorMessage}</p>
+            {/if}
             <wa-button variant="neutral" onclick={authenticator.redirectLogin}>
               Sign in
-            </wa-button>
-            <wa-button
-              variant="neutral"
-              appearance="outlined"
-              onclick={authenticator.redirectSignup}
-            >
-              Sign up
             </wa-button>
           </section>
         </main>
@@ -142,10 +138,6 @@
     & p {
       margin-block-start: 0;
     }
-  }
-
-  wa-button:last-of-type {
-    margin-left: var(--wa-space-xs);
   }
 
   .logo {

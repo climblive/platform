@@ -65,6 +65,9 @@ func (d *Database) InsertIdentity(ctx context.Context, tx domain.Transaction, id
 }
 
 func (d *Database) GetIdentityByCognitoUsername(ctx context.Context, tx domain.Transaction, username string) (domain.CognitoIdentity, error) {
+	if tx == nil {
+		return domain.CognitoIdentity{}, errors.Wrap(domain.ErrInvalidData, 0)
+	}
 	record, err := d.WithTx(tx).GetIdentityByCognitoUsername(ctx, username)
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.CognitoIdentity{}, errors.Wrap(domain.ErrNotFound, 0)
@@ -77,6 +80,47 @@ func (d *Database) GetIdentityByCognitoUsername(ctx context.Context, tx domain.T
 		Username: record.Username,
 		Subject:  record.Subject.String,
 	}, nil
+}
+
+func (d *Database) BindCognitoSubject(ctx context.Context, tx domain.Transaction, username, subject string) error {
+	if tx == nil || subject == "" {
+		return errors.Wrap(domain.ErrInvalidData, 0)
+	}
+	count, err := d.WithTx(tx).BindCognitoSubject(ctx, database.BindCognitoSubjectParams{Username: username, Subject: makeNullString(subject)})
+	if err != nil {
+		return errors.Wrap(domain.ErrNotAuthenticated, 0)
+	}
+	if count != 1 {
+		return errors.Wrap(domain.ErrNotAuthenticated, 0)
+	}
+	return nil
+}
+
+func (d *Database) GetUsernameByIdentity(ctx context.Context, tx domain.Transaction, id domain.IdentityID) (string, error) {
+	username, err := d.WithTx(tx).GetUsernameByIdentity(ctx, id.String())
+	if errors.Is(err, sql.ErrNoRows) {
+		return "", errors.Wrap(domain.ErrNotFound, 0)
+	}
+	if err != nil {
+		return "", errors.Wrap(err, 0)
+	}
+	return username, nil
+}
+
+func (d *Database) HasIdentityAdmin(ctx context.Context, tx domain.Transaction, id domain.IdentityID) (bool, error) {
+	allowed, err := d.WithTx(tx).HasIdentityAdmin(ctx, id.String())
+	if err != nil {
+		return false, errors.Wrap(err, 0)
+	}
+	return allowed, nil
+}
+
+func (d *Database) HasIdentityOrganizer(ctx context.Context, tx domain.Transaction, id domain.IdentityID, organizerID domain.OrganizerID) (bool, error) {
+	allowed, err := d.WithTx(tx).HasIdentityOrganizer(ctx, database.HasIdentityOrganizerParams{IdentityID: id.String(), OrganizerID: int32(organizerID)})
+	if err != nil {
+		return false, errors.Wrap(err, 0)
+	}
+	return allowed, nil
 }
 
 func (d *Database) AssignIdentityCompetitor(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID, competitionID domain.CompetitionID, competitorID domain.CompetitorID) error {

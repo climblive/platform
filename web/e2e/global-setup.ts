@@ -52,6 +52,11 @@ export default async function globalSetup() {
     const { access_token } = await response.json();
     expect(access_token).toEqual(expect.any(String));
     process.env.E2E_ADMIN_ACCESS_TOKEN = access_token;
+    const claims = JSON.parse(
+      Buffer.from(access_token.split(".")[1], "base64url").toString(),
+    );
+    expect(claims.username).toEqual(expect.any(String));
+    process.env.E2E_ADMIN_COGNITO_USERNAME = claims.username;
   } finally {
     await api.dispose();
     await browser.close();

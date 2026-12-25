@@ -33,6 +33,7 @@ import type { StartScoreEngineArguments } from "./models/rest";
 import { tickSchema } from "./models/tick";
 import { userSchema } from "./models/user";
 import { ticketSchema } from "./models/ticket";
+import { identitySchema } from "./models/identity";
 
 interface ApiCredentialsProvider {
   getAuthHeaders(): RawAxiosRequestHeaders;
@@ -49,22 +50,6 @@ export class CompetitorCredentialsProvider implements ApiCredentialsProvider {
     const headers: RawAxiosRequestHeaders = {};
 
     headers["Authorization"] = `Regcode ${this.registrationCode}`;
-
-    return headers;
-  };
-}
-
-export class OrganizerCredentialsProvider implements ApiCredentialsProvider {
-  private jwt: string;
-
-  constructor(jwt: string) {
-    this.jwt = jwt;
-  }
-
-  getAuthHeaders = (): RawAxiosRequestHeaders => {
-    const headers: RawAxiosRequestHeaders = {};
-
-    headers["Authorization"] = `Bearer ${this.jwt}`;
 
     return headers;
   };
@@ -92,6 +77,21 @@ export class ApiClient {
 
   setCredentialsProvider = (credentialsProvider: ApiCredentialsProvider) => {
     this.credentialsProvider = credentialsProvider;
+  };
+
+  getCurrentIdentity = async () => {
+    const result = await this.axiosInstance.get("/auth/identity");
+    return identitySchema.parse(result.data);
+  };
+
+  signInCognito = async (token: string) => {
+    await this.axiosInstance.post("/auth/cognito", undefined, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+  };
+
+  logout = async () => {
+    await this.axiosInstance.post("/auth/logout");
   };
 
   getSelf = async () => {

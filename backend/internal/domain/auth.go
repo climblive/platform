@@ -32,6 +32,8 @@ type Authorizer interface {
 }
 
 type Authentication struct {
-	Regcode  string
-	Username string
+	Regcode   string
+	Username  string
+	Identity  Identity
+	SessionID SessionID
 }

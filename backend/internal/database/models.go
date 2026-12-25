@@ -139,6 +139,16 @@ type Result struct {
 	RankOrder    int32
 }
 
+type Session struct {
+	ID         string
+	IdentityID string
+	SecretHash []byte
+	CreatedAt  time.Time
+	LastSeenAt time.Time
+	ExpiresAt  time.Time
+	RevokedAt  sql.NullTime
+}
+
 type Tick struct {
 	ID            int32
 	OrganizerID   int32

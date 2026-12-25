@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 import {
   MariaDbContainer,
   StartedMariaDbContainer,
@@ -42,12 +43,35 @@ test.beforeAll(async ({ baseURL }) => {
       DB_DATABASE: "climblive",
       RUN_AS_USER: "climblive",
       NO_TLS: "true",
+      APP_ORIGIN: new URL(baseURL).origin,
     })
     .withNetwork(network)
     .withExposedPorts({ container: 8090, host: 8090 })
     .withWaitStrategy(Wait.forHttp("/api/health/ok", 8090));
 
   startedAppContainer = await appContainer.start();
+  const username = process.env.E2E_ADMIN_COGNITO_USERNAME;
+  if (!username) {
+    throw new Error(
+      "The E2E Cognito username must be established by global setup",
+    );
+  }
+  const identityID = randomUUID();
+  const usernameSQL = `CONVERT(0x${Buffer.from(username).toString("hex")} USING utf8mb4)`;
+  const seeded = await startedDbContainer.exec([
+    "mariadb",
+    "-uclimblive",
+    "-psecretpassword",
+    "climblive",
+    "-e",
+    `START TRANSACTION;
+     INSERT INTO user (id, username, admin) VALUES (1, ${usernameSQL}, 0);
+     INSERT INTO identity (id, email) VALUES ('${identityID}', 'organizer@example.invalid');
+     INSERT INTO legacy_identity (user_id, identity_id) VALUES (1, '${identityID}');
+     INSERT INTO cognito_identity (identity_id, username) VALUES ('${identityID}', ${usernameSQL});
+     COMMIT;`,
+  ]);
+  expect(seeded.exitCode).toBe(0);
   samples = await createSamples(baseURL);
   codes = samples.codes;
 });

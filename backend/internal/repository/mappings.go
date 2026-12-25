@@ -135,15 +135,6 @@ func tickToDomain(record database.Tick) domain.Tick {
 	}
 }
 
-func userToDomain(record database.User) domain.User {
-	return domain.User{
-		ID:         domain.UserID(record.ID),
-		Username:   record.Username,
-		Admin:      record.Admin,
-		Organizers: make([]domain.Organizer, 0),
-	}
-}
-
 func organizerToDomain(record database.Organizer) domain.Organizer {
 	return domain.Organizer{
 		ID: domain.OrganizerID(record.ID),

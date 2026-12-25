@@ -53,6 +53,7 @@ func TestPermissionScopeKinds(t *testing.T) {
 	}{
 		{"platform", domain.PlatformScope(), []domain.Permission{domain.ManagePlatform}},
 		{"organizer", domain.OrganizerScope(domain.Organizer{ID: 1}), []domain.Permission{domain.ManageOrganizer}},
+		{"organizer_invite", domain.OrganizerScopeFromInvite(domain.OrganizerInvite{ID: testutils.RandomCompetitionID(), OrganizerID: 1}), []domain.Permission{domain.ManageOrganizer}},
 		{"competition", domain.CompetitionScope(domain.Competition{ID: competitionID, Ownership: ownership}), []domain.Permission{domain.ManageCompetition, domain.GrantRegistration}},
 		{"competitor", domain.CompetitorScope(domain.Competitor{ID: 1, CompetitionID: competitionID, Ownership: ownership}), []domain.Permission{domain.ManageCompetition, domain.ManageScorecard}},
 		{"category", domain.CategoryScope(domain.Category{ID: 1, CompetitionID: competitionID, Ownership: ownership}), []domain.Permission{domain.ManageCompetition}},
@@ -76,6 +77,8 @@ func TestInvalidScopeRecordsAreDenied(t *testing.T) {
 	for _, scope := range []domain.Scope{
 		domain.OrganizerScope(domain.Organizer{}),
 		domain.OrganizerScope(domain.Organizer{ID: -1}),
+		domain.OrganizerScopeFromInvite(domain.OrganizerInvite{OrganizerID: 1}),
+		domain.OrganizerScopeFromInvite(domain.OrganizerInvite{ID: testutils.RandomCompetitionID()}),
 		domain.CompetitionScope(domain.Competition{ID: competitionID}),
 		domain.CompetitionScope(domain.Competition{Ownership: domain.OwnershipData{OrganizerID: 1}}),
 		domain.CompetitorScope(domain.Competitor{ID: 1, Ownership: domain.OwnershipData{OrganizerID: 1}}),

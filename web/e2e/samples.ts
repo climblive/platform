@@ -12,13 +12,23 @@ export async function createSamples(baseURL: string) {
   const api = axios.create({
     baseURL: new URL("/api", baseURL).href,
     timeout: 30_000,
-    headers: { Authorization: `Bearer ${process.env.E2E_ADMIN_ACCESS_TOKEN}` },
+    headers: { Origin: new URL(baseURL).origin },
   });
   const post = async <T>(endpoint: string, data: unknown): Promise<T> => {
     const response = await api.post<T>(endpoint, data);
     return response.data;
   };
 
+  const bridge = await api.post("/auth/cognito", undefined, {
+    headers: { Authorization: `Bearer ${process.env.E2E_ADMIN_ACCESS_TOKEN}` },
+  });
+  const cookie = bridge.headers["set-cookie"]
+    ?.find((value: string) => value.startsWith("__Host-session="))
+    ?.split(";")[0];
+  if (!cookie) {
+    throw new Error("The Cognito bridge did not establish a session");
+  }
+  api.defaults.headers.common.Cookie = cookie;
   await api.get("/users/self");
   const organizer = await post<Organizer>("/organizers", {
     name: "Test Organizer",
