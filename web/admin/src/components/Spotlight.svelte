@@ -1,6 +1,7 @@
 <script lang="ts">
   import Loader from "@/components/Loader.svelte";
   import "@awesome.me/webawesome/dist/components/button/button.js";
+  import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/tooltip/tooltip.js";
@@ -222,13 +223,14 @@
       <div class="loading" role="status" aria-label="Loading search results">
         <Loader />
       </div>
-    {:else if failed || !results.length}
+    {:else if failed}
+      <wa-callout variant="warning" size="s" role="status">
+        <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+        Some results could not be loaded. Close search and try again.
+      </wa-callout>
+    {:else if !results.length}
       <p role="status">
-        {#if failed}
-          Some results could not be loaded. Close search and try again.
-        {:else}
-          {search.trim() ? "No results found." : "No competitions found."}
-        {/if}
+        {search.trim() ? "No results found." : "No competitions found."}
       </p>
     {/if}
   </wa-dialog>
@@ -281,7 +283,8 @@
     }
   }
 
-  wa-dialog wa-icon {
+  label > wa-icon,
+  .results wa-icon {
     flex-shrink: 0;
     font-size: var(--wa-font-size-m);
     color: var(--wa-color-text-quiet);
@@ -338,9 +341,14 @@
     }
   }
 
+  wa-callout,
   p,
   .loading {
     margin: var(--wa-space-l);
+  }
+
+  p,
+  .loading {
     color: var(--wa-color-text-quiet);
   }
 </style>
