@@ -77,3 +77,29 @@ wa-option small {
   font-size: var(--wa-font-size-xs);
   margin-top: var(--wa-space-2xs);
 }
+
+wa-breadcrumb {
+  min-inline-size: 0;
+}
+
+wa-breadcrumb::part(base) {
+  flex-wrap: nowrap;
+}
+
+wa-breadcrumb-item {
+  flex-shrink: 0;
+}
+
+wa-breadcrumb-item.truncate {
+  flex-shrink: 1;
+  min-inline-size: 0;
+}
+
+wa-breadcrumb-item::part(label) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+wa-breadcrumb-item::part(separator) {
+  flex-shrink: 0;
+}
