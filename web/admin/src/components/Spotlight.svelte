@@ -290,7 +290,8 @@
 
   .results {
     overflow-y: auto;
-    padding: var(--wa-space-s);
+    margin-block: var(--wa-space-s);
+    padding-inline: var(--wa-space-s);
     font-size: var(--wa-font-size-s);
 
     a {
