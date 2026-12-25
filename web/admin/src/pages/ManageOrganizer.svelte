@@ -137,6 +137,8 @@
           <wa-icon name="home"></wa-icon>
         </wa-breadcrumb-item>
         <wa-breadcrumb-item
+          class="truncate"
+          title={organizer.name}
           onclick={() => navigate(`./organizers/${organizerId}`)}
         >
           {organizer.name}

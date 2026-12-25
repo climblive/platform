@@ -119,7 +119,7 @@
   disqualified,
   scrubbedAt,
 }: ScoreboardEntry)}
-  <Link to={`./competitors/${competitorId}`}>
+  <Link to={`/admin/competitions/${competitionId}/competitors/${competitorId}`}>
     {#if disqualified}
       <del><CompetitorName id={competitorId} {name} {scrubbedAt} /></del>
     {:else}

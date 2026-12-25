@@ -288,6 +288,8 @@
       <wa-icon name="home"></wa-icon>
     </wa-breadcrumb-item>
     <wa-breadcrumb-item
+      class="truncate"
+      title={competition.name}
       onclick={() => navigate(`/admin/competitions/${competitionId}`)}
     >
       {competition.name}
