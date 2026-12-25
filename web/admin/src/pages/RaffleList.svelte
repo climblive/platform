@@ -40,7 +40,8 @@
 
   const handleCreateRaffle = () => {
     createRaffle.mutate(undefined, {
-      onSuccess: (raffle: Raffle) => navigate(`/admin/raffles/${raffle.id}`),
+      onSuccess: (raffle: Raffle) =>
+        navigate(`/admin/competitions/${competitionId}/raffles/${raffle.id}`),
       onError: (error) => toastError(error, "Failed to create raffle."),
     });
   };
@@ -61,7 +62,9 @@
 </script>
 
 {#snippet renderName({ id }: Raffle)}
-  <Link to={`/admin/raffles/${id}`}>Raffle {id}</Link>
+  <Link to={`/admin/competitions/${competitionId}/raffles/${id}`}>
+    Raffle {id}
+  </Link>
 {/snippet}
 
 {#snippet renderControls({ id }: Raffle)}

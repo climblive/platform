@@ -22,10 +22,10 @@
   import TicketsListPage from "./pages/TicketsListPage.svelte";
 </script>
 
-<Header />
+<Router basepath="/admin">
+  <Header />
 
-<main>
-  <Router basepath="/admin">
+  <main>
     <Route path="/">
       <Root />
     </Route>
@@ -80,17 +80,17 @@
         <CreateProblem competitionId={params.competitionId} />
       {/snippet}
     </Route>
-    <Route path="/problems/:problemId/edit">
+    <Route path="/competitions/:competitionId/problems/:problemId/edit">
       {#snippet children({ params }: { params: { problemId: number } })}
         <EditProblem problemId={Number(params.problemId)} />
       {/snippet}
     </Route>
-    <Route path="/categories/:categoryId/edit">
+    <Route path="/competitions/:competitionId/categories/:categoryId/edit">
       {#snippet children({ params }: { params: { categoryId: number } })}
         <EditCategory categoryId={Number(params.categoryId)} />
       {/snippet}
     </Route>
-    <Route path="/raffles/:raffleId">
+    <Route path="/competitions/:competitionId/raffles/:raffleId">
       {#snippet children({ params }: { params: { raffleId: number } })}
         <RaffleView raffleId={Number(params.raffleId)} />
       {/snippet}
@@ -110,13 +110,13 @@
         <PrintableTicketList competitionId={params.competitionId} />
       {/snippet}
     </Route>
-    <Route path="/competitors/:competitorId">
+    <Route path="/competitions/:competitionId/competitors/:competitorId">
       {#snippet children({ params }: { params: { competitorId: number } })}
         <CompetitorView competitorId={Number(params.competitorId)} />
       {/snippet}
     </Route>
-  </Router>
-</main>
+  </main>
+</Router>
 
 <style>
   main {

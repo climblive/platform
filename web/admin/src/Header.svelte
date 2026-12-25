@@ -5,6 +5,7 @@
   import { getHealthQuery, getSelfQuery } from "@climblive/lib/queries";
   import { onMount } from "svelte";
   import { navigate } from "svelte-routing";
+  import Spotlight from "./components/Spotlight.svelte";
 
   let print = $state(false);
 
@@ -34,6 +35,7 @@
         <FullLogo />
       </div>
       <div class="right-actions">
+        <Spotlight />
         <wa-button
           onclick={() => navigate("./help")}
           size="s"
@@ -91,8 +93,7 @@
   }
 
   .right-actions {
-    display: grid;
-    grid-template-columns: repeat(3, max-content);
+    display: flex;
     gap: var(--wa-space-2xs);
   }
 

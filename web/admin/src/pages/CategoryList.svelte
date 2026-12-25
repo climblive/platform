@@ -92,7 +92,9 @@
           if ((event.detail.item as WaDropdownItem).value === "delete") {
             deleteCategory();
           } else {
-            navigate(`/admin/categories/${id}/edit`);
+            navigate(
+              `/admin/competitions/${competitionId}/categories/${id}/edit`,
+            );
           }
         }}
       >
