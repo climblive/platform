@@ -1,7 +1,6 @@
 <script lang="ts">
   import Loader from "@/components/Loader.svelte";
   import "@awesome.me/webawesome/dist/components/button/button.js";
-  import type WaButton from "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/tooltip/tooltip.js";
@@ -10,16 +9,15 @@
     getCompetitionsByUserQuery,
     getSelfQuery,
   } from "@climblive/lib/queries";
-  import { tick } from "svelte";
   import { navigate, useLocation } from "svelte-routing";
 
   const id = $props.id();
   const location = useLocation();
   let open = $state(false);
+  let suppressTooltip = $state(false);
   let search = $state("");
   let selectedIndex = $state(0);
   let input = $state<HTMLInputElement>();
-  let trigger = $state<WaButton>();
 
   const selfQuery = $derived(open ? getSelfQuery() : undefined);
   const competitionsQuery = $derived(
@@ -83,10 +81,9 @@
     open = true;
   };
 
-  const close = async () => {
+  const close = () => {
+    suppressTooltip = true;
     open = false;
-    await tick();
-    trigger?.focus();
   };
 
   const handleShortcut = (event: KeyboardEvent) => {
@@ -108,7 +105,7 @@
   };
 
   const select = (href: string) => {
-    open = false;
+    close();
     navigate(href);
   };
 
@@ -134,15 +131,26 @@
 
 <svelte:window onkeydown={handleShortcut} />
 
-<wa-tooltip for="{id}-trigger" disabled={open}>Search (Ctrl+K / ⌘K)</wa-tooltip>
+<wa-tooltip
+  for="{id}-trigger"
+  disabled={open}
+  onwa-show={(event: Event) => {
+    if (suppressTooltip) {
+      event.preventDefault();
+    }
+  }}
+>
+  Search (Ctrl+K / ⌘K)
+</wa-tooltip>
 <wa-button
-  bind:this={trigger}
   id="{id}-trigger"
   size="s"
   variant="neutral"
   appearance="plain"
   aria-keyshortcuts="Control+k Meta+k"
   onclick={show}
+  onpointermove={() => (suppressTooltip = false)}
+  onfocusin={() => (suppressTooltip = false)}
 >
   <wa-icon name="magnifying-glass" label="Search"></wa-icon>
 </wa-button>
