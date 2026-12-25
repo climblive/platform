@@ -19,6 +19,12 @@ type Category struct {
 	TimeEnd       time.Time
 }
 
+type CognitoIdentity struct {
+	IdentityID string
+	Username   string
+	Subject    sql.NullString
+}
+
 type Competition struct {
 	ID                 string
 	OrganizerID        int32
@@ -53,6 +59,34 @@ type Competitor struct {
 	WithdrawnFromFinals bool
 	ScrubbedAt          sql.NullTime
 	ScrubBefore         sql.NullTime
+}
+
+type Identity struct {
+	ID        string
+	Email     sql.NullString
+	CreatedAt time.Time
+}
+
+type IdentityAdmin struct {
+	IdentityID    string
+	VerifiedEmail string
+}
+
+type IdentityCompetitor struct {
+	IdentityID    string
+	CompetitionID string
+	CompetitorID  int32
+}
+
+type IdentityOrganizer struct {
+	IdentityID    string
+	OrganizerID   int32
+	VerifiedEmail string
+}
+
+type LegacyIdentity struct {
+	UserID     int32
+	IdentityID string
 }
 
 type Organizer struct {

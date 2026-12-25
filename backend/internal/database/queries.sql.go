@@ -28,6 +28,81 @@ func (q *Queries) AddUserToOrganizer(ctx context.Context, arg AddUserToOrganizer
 	return err
 }
 
+const assignIdentityAdmin = `-- name: AssignIdentityAdmin :exec
+INSERT INTO identity_admin (identity_id, verified_email) VALUES (?, ?)
+ON DUPLICATE KEY UPDATE identity_id = identity_id
+`
+
+type AssignIdentityAdminParams struct {
+	IdentityID    string
+	VerifiedEmail string
+}
+
+func (q *Queries) AssignIdentityAdmin(ctx context.Context, arg AssignIdentityAdminParams) error {
+	_, err := q.db.ExecContext(ctx, assignIdentityAdmin, arg.IdentityID, arg.VerifiedEmail)
+	return err
+}
+
+const assignIdentityCompetitor = `-- name: AssignIdentityCompetitor :exec
+INSERT INTO identity_competitor (identity_id, competition_id, competitor_id) VALUES (?, ?, ?)
+ON DUPLICATE KEY UPDATE competitor_id = competitor_id
+`
+
+type AssignIdentityCompetitorParams struct {
+	IdentityID    string
+	CompetitionID string
+	CompetitorID  int32
+}
+
+func (q *Queries) AssignIdentityCompetitor(ctx context.Context, arg AssignIdentityCompetitorParams) error {
+	_, err := q.db.ExecContext(ctx, assignIdentityCompetitor, arg.IdentityID, arg.CompetitionID, arg.CompetitorID)
+	return err
+}
+
+const assignIdentityOrganizer = `-- name: AssignIdentityOrganizer :exec
+INSERT INTO identity_organizer (identity_id, organizer_id, verified_email) VALUES (?, ?, ?)
+ON DUPLICATE KEY UPDATE identity_id = identity_id
+`
+
+type AssignIdentityOrganizerParams struct {
+	IdentityID    string
+	OrganizerID   int32
+	VerifiedEmail string
+}
+
+func (q *Queries) AssignIdentityOrganizer(ctx context.Context, arg AssignIdentityOrganizerParams) error {
+	_, err := q.db.ExecContext(ctx, assignIdentityOrganizer, arg.IdentityID, arg.OrganizerID, arg.VerifiedEmail)
+	return err
+}
+
+const bindCognitoIdentity = `-- name: BindCognitoIdentity :exec
+INSERT INTO cognito_identity (identity_id, username) VALUES (?, ?)
+`
+
+type BindCognitoIdentityParams struct {
+	IdentityID string
+	Username   string
+}
+
+func (q *Queries) BindCognitoIdentity(ctx context.Context, arg BindCognitoIdentityParams) error {
+	_, err := q.db.ExecContext(ctx, bindCognitoIdentity, arg.IdentityID, arg.Username)
+	return err
+}
+
+const bindLegacyIdentity = `-- name: BindLegacyIdentity :exec
+INSERT INTO legacy_identity (user_id, identity_id) VALUES (?, ?)
+`
+
+type BindLegacyIdentityParams struct {
+	UserID     int32
+	IdentityID string
+}
+
+func (q *Queries) BindLegacyIdentity(ctx context.Context, arg BindLegacyIdentityParams) error {
+	_, err := q.db.ExecContext(ctx, bindLegacyIdentity, arg.UserID, arg.IdentityID)
+	return err
+}
+
 const claimTicket = `-- name: ClaimTicket :execrows
 UPDATE ticket SET competitor_id = ?, claimed_at = ? WHERE id = ? AND competitor_id IS NULL
 `
@@ -769,6 +844,80 @@ func (q *Queries) GetGlobalStats(ctx context.Context) (GetGlobalStatsRow, error)
 	return i, err
 }
 
+const getIdentity = `-- name: GetIdentity :one
+SELECT id, email, created_at FROM identity WHERE id = ?
+`
+
+func (q *Queries) GetIdentity(ctx context.Context, id string) (Identity, error) {
+	row := q.db.QueryRowContext(ctx, getIdentity, id)
+	var i Identity
+	err := row.Scan(&i.ID, &i.Email, &i.CreatedAt)
+	return i, err
+}
+
+const getIdentityByCognitoUsername = `-- name: GetIdentityByCognitoUsername :one
+SELECT identity.id, identity.email, identity.created_at, cognito_identity.username, cognito_identity.subject
+FROM identity JOIN cognito_identity ON cognito_identity.identity_id = identity.id
+WHERE cognito_identity.username = ?
+`
+
+type GetIdentityByCognitoUsernameRow struct {
+	Identity Identity
+	Username string
+	Subject  sql.NullString
+}
+
+func (q *Queries) GetIdentityByCognitoUsername(ctx context.Context, username string) (GetIdentityByCognitoUsernameRow, error) {
+	row := q.db.QueryRowContext(ctx, getIdentityByCognitoUsername, username)
+	var i GetIdentityByCognitoUsernameRow
+	err := row.Scan(
+		&i.Identity.ID,
+		&i.Identity.Email,
+		&i.Identity.CreatedAt,
+		&i.Username,
+		&i.Subject,
+	)
+	return i, err
+}
+
+const getIdentityByEmail = `-- name: GetIdentityByEmail :one
+SELECT id, email, created_at FROM identity WHERE email = ?
+`
+
+func (q *Queries) GetIdentityByEmail(ctx context.Context, email sql.NullString) (Identity, error) {
+	row := q.db.QueryRowContext(ctx, getIdentityByEmail, email)
+	var i Identity
+	err := row.Scan(&i.ID, &i.Email, &i.CreatedAt)
+	return i, err
+}
+
+const getIdentityCompetitor = `-- name: GetIdentityCompetitor :one
+SELECT competitor_id FROM identity_competitor WHERE identity_id = ? AND competition_id = ? FOR UPDATE
+`
+
+type GetIdentityCompetitorParams struct {
+	IdentityID    string
+	CompetitionID string
+}
+
+func (q *Queries) GetIdentityCompetitor(ctx context.Context, arg GetIdentityCompetitorParams) (int32, error) {
+	row := q.db.QueryRowContext(ctx, getIdentityCompetitor, arg.IdentityID, arg.CompetitionID)
+	var competitor_id int32
+	err := row.Scan(&competitor_id)
+	return competitor_id, err
+}
+
+const getLegacyIdentity = `-- name: GetLegacyIdentity :one
+SELECT identity_id FROM legacy_identity WHERE user_id = ?
+`
+
+func (q *Queries) GetLegacyIdentity(ctx context.Context, userID int32) (string, error) {
+	row := q.db.QueryRowContext(ctx, getLegacyIdentity, userID)
+	var identity_id string
+	err := row.Scan(&identity_id)
+	return identity_id, err
+}
+
 const getOrganizer = `-- name: GetOrganizer :one
 SELECT id, name
 FROM organizer
@@ -1406,6 +1555,49 @@ func (q *Queries) GetUsersByOrganizer(ctx context.Context, organizerID int32) ([
 	return items, nil
 }
 
+const hasIdentityAdmin = `-- name: HasIdentityAdmin :one
+SELECT EXISTS(SELECT 1 FROM identity_admin WHERE identity_id = ?)
+`
+
+func (q *Queries) HasIdentityAdmin(ctx context.Context, identityID string) (bool, error) {
+	row := q.db.QueryRowContext(ctx, hasIdentityAdmin, identityID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const hasIdentityCompetitor = `-- name: HasIdentityCompetitor :one
+SELECT EXISTS(SELECT 1 FROM identity_competitor WHERE identity_id = ? AND competitor_id = ?)
+`
+
+type HasIdentityCompetitorParams struct {
+	IdentityID   string
+	CompetitorID int32
+}
+
+func (q *Queries) HasIdentityCompetitor(ctx context.Context, arg HasIdentityCompetitorParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, hasIdentityCompetitor, arg.IdentityID, arg.CompetitorID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
+const hasIdentityOrganizer = `-- name: HasIdentityOrganizer :one
+SELECT EXISTS(SELECT 1 FROM identity_organizer WHERE identity_id = ? AND organizer_id = ?)
+`
+
+type HasIdentityOrganizerParams struct {
+	IdentityID  string
+	OrganizerID int32
+}
+
+func (q *Queries) HasIdentityOrganizer(ctx context.Context, arg HasIdentityOrganizerParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, hasIdentityOrganizer, arg.IdentityID, arg.OrganizerID)
+	var exists bool
+	err := row.Scan(&exists)
+	return exists, err
+}
+
 const insertCompetitor = `-- name: InsertCompetitor :execlastid
 INSERT INTO
 	competitor (id, organizer_id, competition_id, registration_code, name, category_id, entered, disqualified, withdrawn_from_finals, scrubbed_at, scrub_before)
@@ -1445,6 +1637,21 @@ func (q *Queries) InsertCompetitor(ctx context.Context, arg InsertCompetitorPara
 		return 0, err
 	}
 	return result.LastInsertId()
+}
+
+const insertIdentity = `-- name: InsertIdentity :exec
+INSERT INTO identity (id, email, created_at) VALUES (?, ?, ?)
+`
+
+type InsertIdentityParams struct {
+	ID        string
+	Email     sql.NullString
+	CreatedAt time.Time
+}
+
+func (q *Queries) InsertIdentity(ctx context.Context, arg InsertIdentityParams) error {
+	_, err := q.db.ExecContext(ctx, insertIdentity, arg.ID, arg.Email, arg.CreatedAt)
+	return err
 }
 
 const insertOrganizerInvite = `-- name: InsertOrganizerInvite :exec
@@ -1969,6 +2176,7 @@ INSERT INTO
 VALUES
     (?, ?, ?)
 ON DUPLICATE KEY UPDATE
+	id = LAST_INSERT_ID(id),
     username = VALUES(username),
     admin = VALUES(admin)
 `

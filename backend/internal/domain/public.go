@@ -285,6 +285,12 @@ type User struct {
 	Organizers []Organizer `json:"organizers"`
 }
 
+type Identity struct {
+	ID        IdentityID `json:"id"`
+	Email     string     `json:"email,omitzero"`
+	CreatedAt time.Time  `json:"createdAt"`
+}
+
 type ServiceStatus struct {
 	Name      string    `json:"name"`
 	Healthy   bool      `json:"healthy"`

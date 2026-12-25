@@ -15,6 +15,7 @@ export type TickID = ResourceID;
 export type TicketID = ResourceID;
 export type OrganizerInviteID = string;
 export type CompetitionID = string;
+export type IdentityID = string;
 export type ResourceIDType =
   | CategoryID
   | CompetitorID
@@ -264,6 +265,11 @@ export interface User {
   username: string;
   admin: boolean;
   organizers: Organizer[];
+}
+export interface Identity {
+  id: IdentityID;
+  email?: string;
+  createdAt: Date;
 }
 export interface ServiceStatus {
   name: string;

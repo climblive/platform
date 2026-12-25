@@ -39,7 +39,7 @@ func TestTicketMigration(t *testing.T) {
 		_, err := db.ExecContext(ctx, query)
 		require.NoError(t, err)
 	}
-	_, err = provider.Up(ctx)
+	_, err = provider.UpTo(ctx, 53)
 	require.NoError(t, err)
 	var count int
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FROM competitor`).Scan(&count))
@@ -60,7 +60,7 @@ func TestTicketMigration(t *testing.T) {
 	require.NoError(t, err)
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FROM competitor WHERE registration_code IN ('OLD00010', 'OLD00011')`).Scan(&count))
 	assert.Equal(t, 2, count)
-	_, err = provider.Up(ctx)
+	_, err = provider.UpTo(ctx, 53)
 	require.NoError(t, err)
 	require.NoError(t, db.QueryRowContext(ctx, `SELECT COUNT(*) FROM ticket`).Scan(&count))
 	assert.Equal(t, 2, count)

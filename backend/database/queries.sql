@@ -4,6 +4,53 @@ FROM competitor
 LEFT JOIN result ON result.competitor_id = id
 WHERE id = ?;
 
+-- name: GetIdentity :one
+SELECT * FROM identity WHERE id = ?;
+
+-- name: GetIdentityByEmail :one
+SELECT * FROM identity WHERE email = ?;
+
+-- name: InsertIdentity :exec
+INSERT INTO identity (id, email, created_at) VALUES (?, ?, ?);
+
+-- name: GetIdentityByCognitoUsername :one
+SELECT sqlc.embed(identity), cognito_identity.username, cognito_identity.subject
+FROM identity JOIN cognito_identity ON cognito_identity.identity_id = identity.id
+WHERE cognito_identity.username = ?;
+
+-- name: GetIdentityCompetitor :one
+SELECT competitor_id FROM identity_competitor WHERE identity_id = ? AND competition_id = ? FOR UPDATE;
+
+-- name: AssignIdentityCompetitor :exec
+INSERT INTO identity_competitor (identity_id, competition_id, competitor_id) VALUES (?, ?, ?)
+ON DUPLICATE KEY UPDATE competitor_id = competitor_id;
+
+-- name: AssignIdentityOrganizer :exec
+INSERT INTO identity_organizer (identity_id, organizer_id, verified_email) VALUES (?, ?, ?)
+ON DUPLICATE KEY UPDATE identity_id = identity_id;
+
+-- name: AssignIdentityAdmin :exec
+INSERT INTO identity_admin (identity_id, verified_email) VALUES (?, ?)
+ON DUPLICATE KEY UPDATE identity_id = identity_id;
+
+-- name: HasIdentityAdmin :one
+SELECT EXISTS(SELECT 1 FROM identity_admin WHERE identity_id = ?);
+
+-- name: HasIdentityOrganizer :one
+SELECT EXISTS(SELECT 1 FROM identity_organizer WHERE identity_id = ? AND organizer_id = ?);
+
+-- name: HasIdentityCompetitor :one
+SELECT EXISTS(SELECT 1 FROM identity_competitor WHERE identity_id = ? AND competitor_id = ?);
+
+-- name: GetLegacyIdentity :one
+SELECT identity_id FROM legacy_identity WHERE user_id = ?;
+
+-- name: BindLegacyIdentity :exec
+INSERT INTO legacy_identity (user_id, identity_id) VALUES (?, ?);
+
+-- name: BindCognitoIdentity :exec
+INSERT INTO cognito_identity (identity_id, username) VALUES (?, ?);
+
 -- name: GetTicketByCode :one
 SELECT * FROM ticket WHERE registration_code = ?;
 
@@ -295,6 +342,7 @@ INSERT INTO
 VALUES
     (?, ?, ?)
 ON DUPLICATE KEY UPDATE
+	id = LAST_INSERT_ID(id),
     username = VALUES(username),
     admin = VALUES(admin);
 
