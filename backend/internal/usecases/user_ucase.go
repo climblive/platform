@@ -31,8 +31,6 @@ func (uc *UserUseCase) GetSelf(ctx context.Context) (domain.User, error) {
 		return domain.User{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
 	}
 
-	_ = uc.Authorizer.Authorize(ctx, domain.ManagePlatform, domain.PlatformScope())
-
 	user, err := uc.Repo.GetUserByUsername(ctx, nil, authentication.Username)
 	if err != nil {
 		return domain.User{}, errors.Wrap(err, 0)

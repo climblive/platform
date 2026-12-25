@@ -16,7 +16,31 @@ INSERT INTO identity (id, email, created_at) VALUES (?, ?, ?);
 -- name: GetIdentityByCognitoUsername :one
 SELECT sqlc.embed(identity), cognito_identity.username, cognito_identity.subject
 FROM identity JOIN cognito_identity ON cognito_identity.identity_id = identity.id
-WHERE cognito_identity.username = ?;
+WHERE cognito_identity.username = ? FOR UPDATE;
+
+-- name: BindCognitoSubject :execrows
+UPDATE cognito_identity SET subject = ? WHERE username = ? AND subject IS NULL;
+
+-- name: GetUsernameByIdentity :one
+SELECT user.username FROM user JOIN legacy_identity ON legacy_identity.user_id = user.id
+WHERE legacy_identity.identity_id = ?;
+
+-- name: GetOrganizersByIdentity :many
+SELECT organizer.* FROM organizer JOIN identity_organizer ON identity_organizer.organizer_id = organizer.id
+WHERE identity_organizer.identity_id = ?;
+
+-- name: GetSessionByHash :one
+SELECT * FROM session WHERE secret_hash = ? FOR UPDATE;
+
+-- name: InsertSession :exec
+INSERT INTO session (id, identity_id, secret_hash, created_at, last_seen_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?);
+
+-- name: RenewSession :exec
+UPDATE session SET last_seen_at = ?, expires_at = ? WHERE id = ? AND revoked_at IS NULL;
+
+-- name: RevokeSession :exec
+UPDATE session SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL;
 
 -- name: GetIdentityCompetitor :one
 SELECT competitor_id FROM identity_competitor WHERE identity_id = ? AND competition_id = ? FOR UPDATE;
@@ -226,10 +250,11 @@ GROUP BY competition.id;
 -- name: GetCompetitionsByUser :many
 SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
-JOIN user_organizer uo ON uo.organizer_id = competition.organizer_id
+JOIN identity_organizer io ON io.organizer_id = competition.organizer_id
+JOIN legacy_identity li ON li.identity_id = io.identity_id
 LEFT JOIN category cc ON cc.competition_id = competition.id
 LEFT JOIN competitor c ON c.competition_id = competition.id
-WHERE uo.user_id = ?
+WHERE li.user_id = ?
 GROUP BY competition.id;
 
 -- name: GetCompetitionsCurrentlyRunningOrByStartTime :many
@@ -346,24 +371,27 @@ ON DUPLICATE KEY UPDATE
     username = VALUES(username),
     admin = VALUES(admin);
 
--- name: GetUserByUsername :many
-SELECT sqlc.embed(user), sqlc.embed(organizer)
+-- name: GetUserByUsername :one
+SELECT user.id, user.username, li.identity_id,
+    EXISTS(SELECT 1 FROM identity_admin WHERE identity_admin.identity_id = li.identity_id) AS admin
 FROM user
-LEFT JOIN user_organizer uo ON uo.user_id = user.id
-LEFT JOIN organizer ON organizer.id = uo.organizer_id
-WHERE username = ?;
+JOIN legacy_identity li ON li.user_id = user.id
+WHERE user.username COLLATE utf8mb4_bin = ?;
 
 -- name: GetUsersByOrganizer :many
-SELECT user.*
+SELECT user.id, user.username,
+    EXISTS(SELECT 1 FROM identity_admin WHERE identity_admin.identity_id = li.identity_id) AS admin
 FROM user
-LEFT JOIN user_organizer uo ON uo.user_id = user.id
-WHERE uo.organizer_id = ?;
+JOIN legacy_identity li ON li.user_id = user.id
+JOIN identity_organizer io ON io.identity_id = li.identity_id
+WHERE io.organizer_id = ?;
 
 -- name: AddUserToOrganizer :exec
 INSERT INTO
     user_organizer (user_id, organizer_id)
 VALUES
-    (?, ?);
+    (?, ?)
+ON DUPLICATE KEY UPDATE user_id = user_id;
 
 -- name: GetOrganizer :one
 SELECT *

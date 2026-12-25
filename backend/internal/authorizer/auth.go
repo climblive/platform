@@ -2,55 +2,47 @@ package authorizer
 
 import (
 	"context"
-	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/climblive/platform/backend/internal/domain"
-	"github.com/climblive/platform/backend/internal/utils"
+	"github.com/climblive/platform/backend/internal/sessions"
 	"github.com/go-errors/errors"
 )
 
 type contextKey struct{}
 
 type authenticationResult struct {
-	regcode  string
-	username string
-	err      error
+	regcode   string
+	username  string
+	identity  domain.Identity
+	sessionID domain.SessionID
+	err       error
 }
 
 type authorizerRepository interface {
-	domain.Transactor
-
 	GetCompetitorByCode(ctx context.Context, tx domain.Transaction, registrationCode string) (domain.Competitor, error)
-	GetUserByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.User, error)
-	StoreUser(ctx context.Context, tx domain.Transaction, user domain.User) (domain.User, error)
-	StoreOrganizer(ctx context.Context, tx domain.Transaction, organizer domain.Organizer) (domain.Organizer, error)
-	AddUserToOrganizer(ctx context.Context, tx domain.Transaction, userID domain.UserID, organizerID domain.OrganizerID) error
+	GetUsernameByIdentity(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID) (string, error)
+	HasIdentityAdmin(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID) (bool, error)
+	HasIdentityOrganizer(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID, organizerID domain.OrganizerID) (bool, error)
 }
 
-type Claims struct {
-	Username   string `json:"username"`
-	Expiration int64  `json:"exp"`
-}
-
-type JWTDecoder interface {
-	Decode(jwt string) (Claims, error)
+type SessionResolver interface {
+	Resolve(ctx context.Context, secret string) (domain.Session, domain.Identity, bool, error)
 }
 
 type Authorizer struct {
 	repo           authorizerRepository
 	regcodePattern *regexp.Regexp
-	jwtDecoder     JWTDecoder
+	sessions       SessionResolver
 }
 
-func NewAuthorizer(repo authorizerRepository, jwtDecoder JWTDecoder) *Authorizer {
+func NewAuthorizer(repo authorizerRepository, sessions SessionResolver) *Authorizer {
 	return &Authorizer{
 		repo:           repo,
 		regcodePattern: regexp.MustCompile(`^Regcode ([A-Za-z0-9]{8})$`),
-		jwtDecoder:     jwtDecoder,
+		sessions:       sessions,
 	}
 }
 
@@ -65,8 +57,8 @@ func (a *Authorizer) HasOwnership(ctx context.Context, resourceOwnership domain.
 		return domain.NilRole, errors.Errorf("%w: %w", domain.ErrNotAuthenticated, authenticationResult.err)
 	case authenticationResult.regcode != "":
 		return a.authorizeByRegCode(ctx, authenticationResult.regcode, resourceOwnership)
-	case authenticationResult.username != "":
-		return a.authorizeByUsername(ctx, authenticationResult.username, resourceOwnership)
+	case authenticationResult.identity.ID != (domain.IdentityID{}):
+		return a.authorizeIdentity(ctx, authenticationResult.identity, resourceOwnership)
 	}
 
 	return domain.NilRole, domain.ErrNoOwnership
@@ -83,8 +75,10 @@ func (a *Authorizer) GetAuthentication(ctx context.Context) (domain.Authenticati
 	}
 
 	return domain.Authentication{
-		Regcode:  authenticationResult.regcode,
-		Username: authenticationResult.username,
+		Regcode:   authenticationResult.regcode,
+		Username:  authenticationResult.username,
+		Identity:  authenticationResult.identity,
+		SessionID: authenticationResult.sessionID,
 	}, nil
 }
 
@@ -101,120 +95,59 @@ func (a *Authorizer) authorizeByRegCode(ctx context.Context, regcode string, res
 	return domain.NilRole, domain.ErrNoOwnership
 }
 
-func (a *Authorizer) authorizeByUsername(ctx context.Context, username string, resourceOwnership domain.OwnershipData) (domain.AuthRole, error) {
-	user, err := a.repo.GetUserByUsername(ctx, nil, username)
-
-	switch {
-	case errors.Is(err, domain.ErrNotFound):
-		err := a.createUser(ctx, username)
+func (a *Authorizer) authorizeIdentity(ctx context.Context, identity domain.Identity, ownership domain.OwnershipData) (domain.AuthRole, error) {
+	if identity.Email == "" {
+		return domain.NilRole, errors.Wrap(domain.ErrNoOwnership, 0)
+	}
+	admin, err := a.repo.HasIdentityAdmin(ctx, nil, identity.ID)
+	if err != nil {
+		return domain.NilRole, errors.Wrap(err, 0)
+	}
+	if admin {
+		return domain.AdminRole, nil
+	}
+	if ownership.OrganizerID > 0 {
+		organizer, err := a.repo.HasIdentityOrganizer(ctx, nil, identity.ID, ownership.OrganizerID)
 		if err != nil {
 			return domain.NilRole, errors.Wrap(err, 0)
 		}
-
-		return domain.NilRole, domain.ErrNoOwnership
-	case err != nil:
-		return domain.NilRole, errors.Wrap(err, 0)
-	}
-
-	if user.Admin {
-		return domain.AdminRole, nil
-	}
-
-	for _, organizer := range user.Organizers {
-		if organizer.ID == resourceOwnership.OrganizerID {
+		if organizer {
 			return domain.OrganizerRole, nil
 		}
 	}
-
-	return domain.NilRole, domain.ErrNoOwnership
-}
-
-func (a *Authorizer) createUser(ctx context.Context, username string) error {
-	if utf8.RuneCountInString(username) > 64 {
-		return errors.Wrap(domain.ErrInvalidData, 0)
-	}
-
-	tx, err := a.repo.Begin()
-	if err != nil {
-		return errors.Wrap(err, 0)
-	}
-
-	runTransaction := func() error {
-		const suffix = "'s organizer"
-		name := utils.TruncateString(username, 32-len(suffix)) + suffix
-		organizer, err := a.repo.StoreOrganizer(ctx, tx, domain.Organizer{
-			ID:        0,
-			Ownership: domain.OwnershipData{},
-			Name:      name,
-		})
-		if err != nil {
-			return errors.Wrap(err, 0)
-		}
-
-		user, err := a.repo.StoreUser(ctx, tx, domain.User{
-			ID:         0,
-			Username:   username,
-			Admin:      false,
-			Organizers: nil,
-		})
-		if err != nil {
-			return errors.Wrap(err, 0)
-		}
-
-		err = a.repo.AddUserToOrganizer(ctx, tx, user.ID, organizer.ID)
-		if err != nil {
-			return errors.Wrap(err, 0)
-		}
-
-		return nil
-	}
-
-	err = runTransaction()
-	if err != nil {
-		tx.Rollback()
-
-		return errors.Wrap(err, 0)
-	}
-
-	err = tx.Commit()
-	if err != nil {
-		return errors.Wrap(err, 0)
-	}
-
-	return nil
+	return domain.NilRole, errors.Wrap(domain.ErrNoOwnership, 0)
 }
 
 func (a *Authorizer) Middleware(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		result := authenticationResult{}
 		header := r.Header.Get("Authorization")
-		nextCtx := r.Context()
-
-		var bearer string
-		var err error
-		var claims Claims
-
-		matches := a.regcodePattern.FindStringSubmatch(header)
-		if matches != nil {
-			nextCtx = context.WithValue(nextCtx, contextKey{}, authenticationResult{
-				regcode:  matches[1],
-				username: "",
-				err:      nil,
-			})
-			goto Next
+		if header != "" {
+			if matches := a.regcodePattern.FindStringSubmatch(header); matches != nil && len(r.Header.Values("Authorization")) == 1 {
+				result.regcode = matches[1]
+			} else {
+				result.err = domain.ErrNotAuthenticated
+			}
+		} else {
+			secret, err := sessions.ReadCookie(r)
+			result.err = err
+			if err == nil && secret != "" {
+				session, identity, renewed, err := a.sessions.Resolve(r.Context(), secret)
+				result.err = err
+				if err == nil {
+					result.identity, result.sessionID = identity, session.ID
+					if identity.Email != "" {
+						result.username, result.err = a.repo.GetUsernameByIdentity(r.Context(), nil, identity.ID)
+					}
+					if renewed {
+						sessions.SetCookie(w, secret, session.ExpiresAt)
+					}
+				}
+			}
 		}
-
-		if n, err := fmt.Sscanf(header, "Bearer %s", &bearer); err != nil || n != 1 {
-			goto Next
+		if result.regcode == "" && result.identity.ID == (domain.IdentityID{}) && result.err == nil {
+			result.err = domain.ErrNotAuthenticated
 		}
-
-		claims, err = a.jwtDecoder.Decode(bearer)
-		nextCtx = context.WithValue(nextCtx, contextKey{}, authenticationResult{
-			username: claims.Username,
-			err:      err,
-			regcode:  "",
-		})
-
-	Next:
-		next.ServeHTTP(w, r.WithContext(nextCtx))
+		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), contextKey{}, result)))
 	})
 }

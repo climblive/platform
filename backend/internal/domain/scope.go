@@ -31,6 +31,13 @@ func OrganizerScope(organizer Organizer) Scope {
 	return Scope{kind: organizerScope, organizerID: organizer.ID, competitionID: CompetitionID{}, competitorID: 0}
 }
 
+func OrganizerScopeFromInvite(invite OrganizerInvite) Scope {
+	if invite.ID == (OrganizerInviteID{}) || invite.OrganizerID <= 0 {
+		return Scope{}
+	}
+	return Scope{kind: organizerScope, organizerID: invite.OrganizerID, competitionID: CompetitionID{}, competitorID: 0}
+}
+
 func CompetitionScope(competition Competition) Scope {
 	return newCompetitionScope(competitionScope, competition.Ownership.OrganizerID, competition.ID, 0)
 }

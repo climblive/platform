@@ -25,12 +25,14 @@ import (
 
 	_ "github.com/climblive/platform/backend/cmd/api/migrations"
 	"github.com/climblive/platform/backend/internal/authorizer"
+	"github.com/climblive/platform/backend/internal/cognito"
 	"github.com/climblive/platform/backend/internal/domain"
 	"github.com/climblive/platform/backend/internal/events"
 	"github.com/climblive/platform/backend/internal/handlers/rest"
 	"github.com/climblive/platform/backend/internal/repository"
 	"github.com/climblive/platform/backend/internal/scores"
 	"github.com/climblive/platform/backend/internal/scrubber"
+	"github.com/climblive/platform/backend/internal/sessions"
 	"github.com/climblive/platform/backend/internal/usecases"
 	"github.com/climblive/platform/backend/internal/utils"
 	"github.com/go-errors/errors"
@@ -145,7 +147,7 @@ func main() {
 		panic(err)
 	}
 
-	jwtDecoder, err := authorizer.NewStandardJWTDecoder(ctx)
+	jwtDecoder, err := cognito.NewStandardJWTDecoder(ctx)
 	if err != nil {
 		if stack := utils.GetErrorStack(err); stack != "" {
 			log.Println(stack)
@@ -157,7 +159,8 @@ func main() {
 	scoreEngineMaxLifetime := getScoreEngineMaxLifetime()
 	slog.Info("score engine maximum lifetime cap enabled", "max_lifetime", scoreEngineMaxLifetime)
 
-	authorizer := authorizer.NewAuthorizer(database, jwtDecoder)
+	sessionService := &sessions.Service{Repo: database}
+	authorizer := authorizer.NewAuthorizer(database, sessionService)
 	eventBroker := events.NewBroker()
 	resultKeeper := scores.NewResultKeeper(eventBroker, database)
 	pointValueKeeper := scores.NewPointValueKeeper(eventBroker, scoreEngineMaxLifetime+time.Hour)
@@ -182,7 +185,7 @@ func main() {
 		scrubberRunner.Run(ctx, scrubber.WithPanicRecovery()),
 		pointValueKeeper.Run(ctx, scores.WithPanicRecovery()))
 
-	apiMux := setupMux(database, authorizer, eventBroker, resultKeeper, &scoreEngineManager, scrubberRunner, pointValueKeeper)
+	apiMux := setupMux(database, authorizer, eventBroker, resultKeeper, &scoreEngineManager, scrubberRunner, pointValueKeeper, sessionService, jwtDecoder)
 
 	appMux := http.NewServeMux()
 	appMux.Handle("/api/", http.StripPrefix("/api", noCacheHandler(apiMux)))
@@ -284,6 +287,8 @@ func setupMux(
 	scoreEngineManager *scores.ScoreEngineManager,
 	scrubber *scrubber.Scrubber,
 	pointValueKeeper *scores.PointValueKeeper,
+	sessionService *sessions.Service,
+	cognitoDecoder usecases.CognitoDecoder,
 ) *rest.Mux {
 	competitorUseCase := usecases.CompetitorUseCase{
 		Repo:             repo,
@@ -353,6 +358,16 @@ func setupMux(
 
 	mux := rest.NewMux()
 	mux.RegisterMiddleware(rest.CORS)
+	appOrigin := os.Getenv("APP_ORIGIN")
+	if appOrigin == "" {
+		appOrigin = "https://climblive.app"
+	}
+	requestSecurity, err := rest.RequestSecurity(appOrigin)
+	if err != nil {
+		panic("APP_ORIGIN must be an exact HTTPS origin (HTTP is allowed only for local development hosts)")
+	}
+	mux.RegisterMiddleware(requestSecurity)
+	rest.InstallSessionHandler(mux, &usecases.SessionUseCase{Repo: repo, Decoder: cognitoDecoder, Sessions: sessionService}, sessionService)
 	mux.RegisterMiddleware(authorizer.Middleware)
 
 	mux.HandleFunc("OPTIONS", "/*", HandleCORSPreFlight)

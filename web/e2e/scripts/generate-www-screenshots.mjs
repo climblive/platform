@@ -27,9 +27,6 @@ try {
   });
 
   await context.addInitScript(() => {
-    const payload = btoa(JSON.stringify({ exp: 4102444800 }));
-    localStorage.setItem("access_token", `demo.${payload}.demo`);
-    localStorage.setItem("refresh_token", "demo");
     window.EventSource = class extends EventTarget {
       readyState = 1;
       constructor() {
@@ -43,6 +40,14 @@ try {
   });
 
   const responses = new Map([
+    [
+      "/api/auth/identity",
+      {
+        id: "00000000-0000-4000-8000-000000000001",
+        email: "demo@example.com",
+        createdAt: "2026-01-01T00:00:00Z",
+      },
+    ],
     [
       "/api/users/self",
       { id: 1, username: "Demo organizer", admin: false, organizers: [] },

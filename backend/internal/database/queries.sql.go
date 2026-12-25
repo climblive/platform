@@ -16,6 +16,7 @@ INSERT INTO
     user_organizer (user_id, organizer_id)
 VALUES
     (?, ?)
+ON DUPLICATE KEY UPDATE user_id = user_id
 `
 
 type AddUserToOrganizerParams struct {
@@ -87,6 +88,23 @@ type BindCognitoIdentityParams struct {
 func (q *Queries) BindCognitoIdentity(ctx context.Context, arg BindCognitoIdentityParams) error {
 	_, err := q.db.ExecContext(ctx, bindCognitoIdentity, arg.IdentityID, arg.Username)
 	return err
+}
+
+const bindCognitoSubject = `-- name: BindCognitoSubject :execrows
+UPDATE cognito_identity SET subject = ? WHERE username = ? AND subject IS NULL
+`
+
+type BindCognitoSubjectParams struct {
+	Subject  sql.NullString
+	Username string
+}
+
+func (q *Queries) BindCognitoSubject(ctx context.Context, arg BindCognitoSubjectParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, bindCognitoSubject, arg.Subject, arg.Username)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const bindLegacyIdentity = `-- name: BindLegacyIdentity :exec
@@ -493,10 +511,11 @@ func (q *Queries) GetCompetitionsByOrganizer(ctx context.Context, organizerID in
 const getCompetitionsByUser = `-- name: GetCompetitionsByUser :many
 SELECT competition.id, competition.organizer_id, competition.archived_at, competition.name, competition.description, competition.location, competition.country, competition.qualifying_problems, competition.finalists, competition.use_points, competition.pooled_points, competition.max_attempts, competition.point_deduction, competition.info, competition.grace_period, competition.name_retention_time, competition.created, competition.created_by, competition.duplicated_from, MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
-JOIN user_organizer uo ON uo.organizer_id = competition.organizer_id
+JOIN identity_organizer io ON io.organizer_id = competition.organizer_id
+JOIN legacy_identity li ON li.identity_id = io.identity_id
 LEFT JOIN category cc ON cc.competition_id = competition.id
 LEFT JOIN competitor c ON c.competition_id = competition.id
-WHERE uo.user_id = ?
+WHERE li.user_id = ?
 GROUP BY competition.id
 `
 
@@ -858,7 +877,7 @@ func (q *Queries) GetIdentity(ctx context.Context, id string) (Identity, error) 
 const getIdentityByCognitoUsername = `-- name: GetIdentityByCognitoUsername :one
 SELECT identity.id, identity.email, identity.created_at, cognito_identity.username, cognito_identity.subject
 FROM identity JOIN cognito_identity ON cognito_identity.identity_id = identity.id
-WHERE cognito_identity.username = ?
+WHERE cognito_identity.username = ? FOR UPDATE
 `
 
 type GetIdentityByCognitoUsernameRow struct {
@@ -982,6 +1001,34 @@ func (q *Queries) GetOrganizerInvitesByOrganizer(ctx context.Context, organizerI
 			&i.OrganizerInvite.ExpiresAt,
 			&i.Name,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getOrganizersByIdentity = `-- name: GetOrganizersByIdentity :many
+SELECT organizer.id, organizer.name FROM organizer JOIN identity_organizer ON identity_organizer.organizer_id = organizer.id
+WHERE identity_organizer.identity_id = ?
+`
+
+func (q *Queries) GetOrganizersByIdentity(ctx context.Context, identityID string) ([]Organizer, error) {
+	rows, err := q.db.QueryContext(ctx, getOrganizersByIdentity, identityID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []Organizer
+	for rows.Next() {
+		var i Organizer
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -1243,6 +1290,25 @@ func (q *Queries) GetScrubEligibleCompetitors(ctx context.Context, scrubBefore s
 	return items, nil
 }
 
+const getSessionByHash = `-- name: GetSessionByHash :one
+SELECT id, identity_id, secret_hash, created_at, last_seen_at, expires_at, revoked_at FROM session WHERE secret_hash = ? FOR UPDATE
+`
+
+func (q *Queries) GetSessionByHash(ctx context.Context, secretHash []byte) (Session, error) {
+	row := q.db.QueryRowContext(ctx, getSessionByHash, secretHash)
+	var i Session
+	err := row.Scan(
+		&i.ID,
+		&i.IdentityID,
+		&i.SecretHash,
+		&i.CreatedAt,
+		&i.LastSeenAt,
+		&i.ExpiresAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
 const getTick = `-- name: GetTick :one
 SELECT id, organizer_id, competition_id, competitor_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
 FROM tick
@@ -1483,64 +1549,69 @@ func (q *Queries) GetTicksByProblem(ctx context.Context, problemID int32) ([]Tic
 	return items, nil
 }
 
-const getUserByUsername = `-- name: GetUserByUsername :many
-SELECT user.id, user.username, user.admin, organizer.id, organizer.name
+const getUserByUsername = `-- name: GetUserByUsername :one
+SELECT user.id, user.username, li.identity_id,
+    EXISTS(SELECT 1 FROM identity_admin WHERE identity_admin.identity_id = li.identity_id) AS admin
 FROM user
-LEFT JOIN user_organizer uo ON uo.user_id = user.id
-LEFT JOIN organizer ON organizer.id = uo.organizer_id
-WHERE username = ?
+JOIN legacy_identity li ON li.user_id = user.id
+WHERE user.username COLLATE utf8mb4_bin = ?
 `
 
 type GetUserByUsernameRow struct {
-	User      User
-	Organizer Organizer
+	ID         int32
+	Username   string
+	IdentityID string
+	Admin      bool
 }
 
-func (q *Queries) GetUserByUsername(ctx context.Context, username string) ([]GetUserByUsernameRow, error) {
-	rows, err := q.db.QueryContext(ctx, getUserByUsername, username)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []GetUserByUsernameRow
-	for rows.Next() {
-		var i GetUserByUsernameRow
-		if err := rows.Scan(
-			&i.User.ID,
-			&i.User.Username,
-			&i.User.Admin,
-			&i.Organizer.ID,
-			&i.Organizer.Name,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
+func (q *Queries) GetUserByUsername(ctx context.Context, dollar_1 interface{}) (GetUserByUsernameRow, error) {
+	row := q.db.QueryRowContext(ctx, getUserByUsername, dollar_1)
+	var i GetUserByUsernameRow
+	err := row.Scan(
+		&i.ID,
+		&i.Username,
+		&i.IdentityID,
+		&i.Admin,
+	)
+	return i, err
+}
+
+const getUsernameByIdentity = `-- name: GetUsernameByIdentity :one
+SELECT user.username FROM user JOIN legacy_identity ON legacy_identity.user_id = user.id
+WHERE legacy_identity.identity_id = ?
+`
+
+func (q *Queries) GetUsernameByIdentity(ctx context.Context, identityID string) (string, error) {
+	row := q.db.QueryRowContext(ctx, getUsernameByIdentity, identityID)
+	var username string
+	err := row.Scan(&username)
+	return username, err
 }
 
 const getUsersByOrganizer = `-- name: GetUsersByOrganizer :many
-SELECT user.id, user.username, user.admin
+SELECT user.id, user.username,
+    EXISTS(SELECT 1 FROM identity_admin WHERE identity_admin.identity_id = li.identity_id) AS admin
 FROM user
-LEFT JOIN user_organizer uo ON uo.user_id = user.id
-WHERE uo.organizer_id = ?
+JOIN legacy_identity li ON li.user_id = user.id
+JOIN identity_organizer io ON io.identity_id = li.identity_id
+WHERE io.organizer_id = ?
 `
 
-func (q *Queries) GetUsersByOrganizer(ctx context.Context, organizerID int32) ([]User, error) {
+type GetUsersByOrganizerRow struct {
+	ID       int32
+	Username string
+	Admin    bool
+}
+
+func (q *Queries) GetUsersByOrganizer(ctx context.Context, organizerID int32) ([]GetUsersByOrganizerRow, error) {
 	rows, err := q.db.QueryContext(ctx, getUsersByOrganizer, organizerID)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	var items []User
+	var items []GetUsersByOrganizerRow
 	for rows.Next() {
-		var i User
+		var i GetUsersByOrganizerRow
 		if err := rows.Scan(&i.ID, &i.Username, &i.Admin); err != nil {
 			return nil, err
 		}
@@ -1672,6 +1743,32 @@ func (q *Queries) InsertOrganizerInvite(ctx context.Context, arg InsertOrganizer
 	return err
 }
 
+const insertSession = `-- name: InsertSession :exec
+INSERT INTO session (id, identity_id, secret_hash, created_at, last_seen_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?)
+`
+
+type InsertSessionParams struct {
+	ID         string
+	IdentityID string
+	SecretHash []byte
+	CreatedAt  time.Time
+	LastSeenAt time.Time
+	ExpiresAt  time.Time
+}
+
+func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) error {
+	_, err := q.db.ExecContext(ctx, insertSession,
+		arg.ID,
+		arg.IdentityID,
+		arg.SecretHash,
+		arg.CreatedAt,
+		arg.LastSeenAt,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
 const insertTicket = `-- name: InsertTicket :execlastid
 INSERT INTO ticket (competition_id, registration_code, created_at) VALUES (?, ?, ?)
 `
@@ -1753,6 +1850,21 @@ func (q *Queries) LockTicketsByCompetition(ctx context.Context, competitionID st
 	return items, nil
 }
 
+const renewSession = `-- name: RenewSession :exec
+UPDATE session SET last_seen_at = ?, expires_at = ? WHERE id = ? AND revoked_at IS NULL
+`
+
+type RenewSessionParams struct {
+	LastSeenAt time.Time
+	ExpiresAt  time.Time
+	ID         string
+}
+
+func (q *Queries) RenewSession(ctx context.Context, arg RenewSessionParams) error {
+	_, err := q.db.ExecContext(ctx, renewSession, arg.LastSeenAt, arg.ExpiresAt, arg.ID)
+	return err
+}
+
 const restoreTicket = `-- name: RestoreTicket :exec
 INSERT INTO ticket (id, competition_id, registration_code, competitor_id, created_at, claimed_at)
 VALUES (?, ?, ?, ?, ?, ?)
@@ -1776,6 +1888,20 @@ func (q *Queries) RestoreTicket(ctx context.Context, arg RestoreTicketParams) er
 		arg.CreatedAt,
 		arg.ClaimedAt,
 	)
+	return err
+}
+
+const revokeSession = `-- name: RevokeSession :exec
+UPDATE session SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL
+`
+
+type RevokeSessionParams struct {
+	RevokedAt sql.NullTime
+	ID        string
+}
+
+func (q *Queries) RevokeSession(ctx context.Context, arg RevokeSessionParams) error {
+	_, err := q.db.ExecContext(ctx, revokeSession, arg.RevokedAt, arg.ID)
 	return err
 }
 

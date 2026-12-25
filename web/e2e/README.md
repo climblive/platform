@@ -21,12 +21,35 @@ Cognito authentication still uses HTTPS with normal certificate validation.
 Global setup signs in through Cognito once and exchanges the
 authorization code for an access token. It captures the request to the registered
 `http://localhost:5173/admin` callback, so no local server is needed on port 5173.
-The access token is kept in memory. Seeding uses Axios so bearer
-tokens are not recorded in Playwright traces, and login runs outside test tracing.
+The access token is kept in memory and used only for one `POST /api/auth/cognito`
+bridge request. Seeding uses Axios with the resulting session cookie and explicit
+`Origin`, so credentials are not recorded in Playwright traces; login runs outside
+test tracing. Ordinary API calls never use bearer authentication.
+
+After migrations, the disposable test database explicitly provisions a fictional
+verified-email identity mapped to the signed token's username. It has no imported
+organizer/admin privileges. Creating the test organizer assigns its first-party
+role normally. This fixture is not a production email-import recipe: production
+requires authoritative verified Cognito data as documented in `docs/auth-rollout.md`.
+The API container's `APP_ORIGIN` matches `BASE_URL`, including its port. The secure
+cookie policy is unchanged even on this local HTTP test transport; seed requests
+forward the cookie explicitly rather than weakening browser cookie settings.
 
 ```bash
 make test
 ```
+
+## Offline admin authentication checks
+
+```bash
+pnpm exec playwright test -c auth.playwright.config.ts
+```
+
+These focused Chromium checks start the admin development server automatically,
+mock the API/provider completely, and require no Cognito account, backend, or AWS
+access. They cover explicit callback-to-cookie conversion, no ordinary bearer
+injection, missing-import feedback, OAuth state validation, and no silent session
+recreation after logout or from legacy localStorage credentials.
 
 ## Refresh the website screenshots
 

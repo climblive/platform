@@ -15,7 +15,27 @@ export default defineConfig(({ command }) => ({
       "@": path.resolve(__dirname, "src"),
     },
   },
+  server: {
+    proxy: {
+      "/api": "http://127.0.0.1:8090",
+    },
+  },
   plugins: [
+    {
+      name: "admin-login-callback",
+      configureServer(server) {
+        server.middlewares.use((request, response, next) => {
+          if (request.url === "/admin" || request.url?.startsWith("/admin?")) {
+            response.writeHead(302, {
+              Location: request.url.replace("/admin", "/admin/"),
+            });
+            response.end();
+            return;
+          }
+          next();
+        });
+      },
+    },
     svelte(),
     sentryVitePlugin({
       org: "climblive",

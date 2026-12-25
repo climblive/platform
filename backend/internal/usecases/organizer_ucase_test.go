@@ -274,10 +274,12 @@ func TestGetOrganizerInvite(t *testing.T) {
 
 func TestDeleteOrganizerInvite(t *testing.T) {
 	fakedInviteID := domain.OrganizerInviteID(uuid.New())
-	fakedInvite := domain.OrganizerInvite{ID: fakedInviteID}
+	fakedInvite := domain.OrganizerInvite{ID: fakedInviteID, OrganizerID: 1}
 
 	t.Run("HappyPath", func(t *testing.T) {
 		mockedRepo := new(repositoryMock)
+		mockedAuthorizer := new(authorizerMock)
+		mockedAuthorizer.On("Authorize", mock.Anything, domain.ManageOrganizer, domain.OrganizerScopeFromInvite(fakedInvite)).Return(nil)
 
 		mockedRepo.
 			On("GetOrganizerInvite", mock.Anything, mock.Anything, fakedInviteID).
@@ -287,15 +289,22 @@ func TestDeleteOrganizerInvite(t *testing.T) {
 			On("DeleteOrganizerInvite", mock.Anything, mock.Anything, fakedInviteID).
 			Return(nil)
 
-		ucase := usecases.OrganizerUseCase{
-			Repo: mockedRepo,
-		}
+		ucase := usecases.OrganizerUseCase{Repo: mockedRepo, Authorizer: mockedAuthorizer}
 
 		err := ucase.DeleteOrganizerInvite(context.Background(), fakedInviteID)
 
 		require.NoError(t, err)
 
 		mockedRepo.AssertExpectations(t)
+		mockedAuthorizer.AssertExpectations(t)
+	})
+	t.Run("CrossOrganizerDenied", func(t *testing.T) {
+		repo, auth := new(repositoryMock), new(authorizerMock)
+		repo.On("GetOrganizerInvite", mock.Anything, nil, fakedInviteID).Return(fakedInvite, nil)
+		auth.On("Authorize", mock.Anything, domain.ManageOrganizer, domain.OrganizerScopeFromInvite(fakedInvite)).Return(domain.ErrNoOwnership)
+		uc := usecases.OrganizerUseCase{Repo: repo, Authorizer: auth}
+		assert.ErrorIs(t, uc.DeleteOrganizerInvite(t.Context(), fakedInviteID), domain.ErrNoOwnership)
+		repo.AssertNotCalled(t, "DeleteOrganizerInvite", mock.Anything, mock.Anything, mock.Anything)
 	})
 }
 

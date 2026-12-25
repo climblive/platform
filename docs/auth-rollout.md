@@ -8,7 +8,7 @@ Implementation follows `ClimbLive-Auth-Plan.md` in eleven dependent PRs, rooted 
 - Add focused automated coverage for security, business logic, and migrations.
 - Genuinely new verified email identities receive a new default organizer. Existing
   organizer or administrator access is never inferred from email verification.
-- Named-account sessions have a seven-day lifetime. Anonymous sessions retain the
+- Named-account sessions have a seven-day sliding lifetime. Anonymous sessions retain the
   planned 365-day sliding lifetime.
 - Deploy PR 05 between competitions. Removing legacy code authentication invalidates
   old scorecard credentials, and organizer-assisted recovery becomes available in
@@ -52,6 +52,11 @@ authentication and applicable role lookups remain its responsibility.
 The centralized permission matrix denies unknown permissions, zero/invalid scopes,
 and incompatible scope kinds, including for administrators. `domain.Resource`
 remains separate from authorization scopes for low-level role-assignment targets.
+
+PR 04 retains this boundary for cookie authentication: sessions and current role
+associations are resolved server-side, without loading the target hierarchy again.
+Deleting an organizer invitation uses the persisted invitation's organizer scope,
+not an organizer ID supplied separately by the request.
 
 The legacy credential and ownership implementation remains inside the authorizer
 until identity/session cutover. It is not part of the use-case authorization
@@ -108,3 +113,121 @@ legacy identity. Keep both username mappings after Cognito application removal.
 Migration 55 is intentionally irreversible: rolling back application code must not
 regenerate permanent identity IDs. Restore a database backup only as an explicit
 operational recovery action.
+
+## PR 04: coordinated admin session cutover
+
+Deploy the backend and admin assets together. Migration 56 adds persistent sessions;
+it does not import email addresses or grant roles. Finish the manual verified-email
+import, run the backfill, and review exact role memberships **before** cutover in
+each environment. The missing-import query above must return no privileged users.
+Also check that every account expected to sign in has its verified email imported.
+No production/AWS data is fetched by this implementation.
+
+The temporary bridge accepts only RS256-signed Cognito **access** tokens from
+`https://cognito-idp.eu-west-1.amazonaws.com/eu-west-1_Jftnyms2n`, bound to client
+`3f4kaboftp5u3piqa6nfao5qpp`, with an unexpired `exp`, UUID subject, and username.
+These fixed values match the existing frontend provider configuration. It looks up
+the retained, case-sensitive username mapping inside a transaction, checks any
+already-bound subject, and binds an unbound subject only from that validated token.
+Unique subject constraints prevent reusing a subject for another identity. Token
+email claims are not used to find, merge, or elevate identities.
+
+An unknown mapping, missing imported verified email, or invalid/unnormalized import
+returns `403 {"code":"identity_import_required"}` without creating a session or
+changing access. The admin displays a support/migration message. Resolve the
+authoritative import manually; do not make emails up, infer them from usernames,
+or fall back to legacy permissions. New-account onboarding is deferred to PR 08;
+the transitional admin no longer advertises Cognito sign-up.
+
+### Session API and credentials
+
+Paths below are relative to `/api`:
+
+| Endpoint | Behavior |
+| --- | --- |
+| `POST /auth/cognito` | Explicit OAuth callback supplies `Authorization: Bearer <access-token>`; creates a fresh session and revokes the replaced cookie session atomically. |
+| `GET /auth/identity` | Returns the current identity; `401` if no active session. Never creates an identity/session. |
+| `POST /auth/logout` | Revokes the active session and clears its cookie; safe to repeat without a session. |
+
+Ordinary protected admin APIs no longer accept Cognito bearer authentication.
+They use the host-only `__Host-session` cookie with `Secure`, `HttpOnly`,
+`SameSite=Strict`, `Path=/`, and no `Domain`. Each secret is 32 random bytes encoded
+as unpadded base64url; only its SHA-256 hash is persisted. Named sessions slide by
+seven days and anonymous sessions by 365 days. Database expiry and cookie expiry
+renew together after 24 hours of activity since the previous renewal, not on every
+request. Expired/revoked sessions cannot renew. Browser/network failures can prevent
+delivery of a renewal cookie; the old browser expiry remains a conservative limit.
+
+Every login creates a fresh session ID and secret, including signing back in as the
+same account. Switching accounts revokes only the replaced active session, does
+not copy roles, and invalidates operations bound to that session ID. Other devices'
+sessions remain independent. Logout must successfully revoke the server session
+before redirecting through Cognito logout; failures are shown for retry. Legacy
+localStorage access/refresh tokens are removed, never refreshed or silently bridged.
+An expired cookie requires a new explicit sign-in. No refresh-token system is added.
+
+First-party roles are now authoritative on every protected request. Legacy user IDs
+and usernames remain for `GetSelf`, competition creator attribution, and existing
+frontend response shapes, but admin flags, organizer lists, competition lists, and
+organizer member lists resolve from the identity role tables. Organizer creation
+and invitation acceptance assign verified first-party roles transactionally. Do not
+rerun the legacy privilege backfill after cutover: it is an import tool, not an
+ongoing synchronization mechanism, and could restore deliberately revoked roles.
+
+Legacy competitor `Regcode` credentials remain exclusively selected when supplied;
+their permissions are never combined with a simultaneous admin cookie. Their
+removal and anonymous registration/session UX belong to PR 05, between competitions.
+
+### Origins, environments, and local setup
+
+`APP_ORIGIN` is exactly one browser-facing origin, with no trailing slash/path.
+It defaults to `https://climblive.app`; the deployment workflows explicitly select
+`https://climblive.app` for production and `https://labs.climblive.app` for labs.
+All unsafe API requests, including login/logout and legacy competitor mutations,
+must carry that exact `Origin`. Missing, `null`, sibling-subdomain, wrong-scheme,
+and wrong-port origins are rejected. When `Sec-Fetch-Site` is present it must be
+`same-origin`. Nonbrowser maintenance/E2E clients must explicitly send `Origin` too.
+Cookie-bearing reads also require a matching `Origin` or `Sec-Fetch-Site:
+same-origin`; sibling-origin GETs cannot read private data or silently extend a
+privileged session. Nonbrowser session clients must send the exact `Origin` even
+on GETs.
+Public GETs and initial external QR navigations stay read-only and do not create
+sessions. A subsequent same-origin API request resolves the Strict cookie.
+
+Keep production/labs databases isolated. Host-only cookies are never shared between
+the hosts; neither origin is accepted for the other's mutations. CORS does not grant
+credentialed cross-origin access. No grant/completion signing infrastructure is
+introduced in this phase.
+
+For local development set `APP_ORIGIN` to the actual frontend origin and proxy
+`/api` to the backend under that same browser origin. HTTPS is recommended and is
+required to exercise Secure cookies consistently across browsers. Cookie attributes
+are never relaxed for development. Explicit HTTP origins are accepted only for
+loopback/`localhost` and the local Docker hostname `host.docker.internal`; the latter
+supports the existing containerized E2E runner, whose API seed client explicitly
+forwards cookies. This is not a production HTTP deployment option. `NO_TLS=true`
+does not disable origin protection or Secure cookies.
+
+For the existing local Cognito callback, run the API with
+`NO_TLS=true APP_ORIGIN=http://localhost:5173` and start the admin with
+`pnpm --filter admin dev --port 5173` from `web`. Its development proxy forwards
+`/api` to `127.0.0.1:8090` without changing the browser origin, and preserves OAuth
+callback parameters when redirecting `/admin` to Vite's `/admin/` entry. Chromium's
+localhost Secure-cookie exception supports this HTTP-only local setup; use a local
+HTTPS proxy and registered callback when testing other browsers. Do not copy this
+HTTP setup to labs or production.
+
+Expired/revoked rows can be removed during scheduled database maintenance after a
+conservative retention period (for example 30 days). Retain active sessions and
+review foreign-key dependencies before cleanup in later phases. No Redis or
+in-memory authentication state is required.
+
+### Rollout verification gate
+
+In labs, verify an imported organizer and admin retain their exact prior scopes,
+an unimported account fails clearly, ordinary bearer requests fail, role revocation
+takes effect without issuing a new cookie, and logout/account-switch cookie replay
+fails. Check the actual Set-Cookie attributes, periodic DB/cookie renewal, and
+production-versus-labs origin rejection. Production rollout remains gated on that
+review and the manual verified-email import; automated tests use fictional local
+fixtures and do not validate real imported accounts.

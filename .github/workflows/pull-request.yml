@@ -115,6 +115,10 @@ jobs:
           E2E_ADMIN_USERNAME: ${{ secrets.E2E_ADMIN_USERNAME }}
           E2E_ADMIN_PASSWORD: ${{ secrets.E2E_ADMIN_PASSWORD }}
 
+      - name: Check admin session cutover without external authentication
+        run: pnpm exec playwright test -c auth.playwright.config.ts
+        working-directory: web/e2e
+
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
         with:
@@ -239,4 +243,5 @@ jobs:
           deploy-host: ${{ vars.DEPLOY_SSH_HOST }}
           deploy-user: ${{ vars.DEPLOY_SSH_USER }}
           database-password: ${{ secrets.DATABASE_PASSWORD }}
+          app-origin: https://labs.climblive.app
           ssh-auth-sock: ${{ steps.start-agent.outputs.ssh-auth-sock }}

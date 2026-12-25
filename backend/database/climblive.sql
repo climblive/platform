@@ -422,6 +422,21 @@ CREATE TABLE IF NOT EXISTS identity_admin (
     CONSTRAINT fk_admin_verified_identity FOREIGN KEY (identity_id, verified_email) REFERENCES identity (id, email) ON DELETE RESTRICT ON UPDATE RESTRICT
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS session (
+    id VARCHAR(36) NOT NULL,
+    identity_id VARCHAR(36) NOT NULL,
+    secret_hash BINARY(32) NOT NULL,
+    created_at TIMESTAMP NOT NULL,
+    last_seen_at TIMESTAMP NOT NULL,
+    expires_at TIMESTAMP NOT NULL,
+    revoked_at TIMESTAMP NULL,
+    PRIMARY KEY (id),
+    UNIQUE INDEX uq_session_secret (secret_hash),
+    INDEX ix_session_identity (identity_id),
+    INDEX ix_session_expiry (expires_at),
+    CONSTRAINT fk_session_identity FOREIGN KEY (identity_id) REFERENCES identity (id) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+
 SET SQL_MODE=@OLD_SQL_MODE;
 SET FOREIGN_KEY_CHECKS=@OLD_FOREIGN_KEY_CHECKS;
 SET UNIQUE_CHECKS=@OLD_UNIQUE_CHECKS;

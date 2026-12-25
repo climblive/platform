@@ -1,4 +1,4 @@
-package authorizer
+package cognito
 
 import (
 	"context"
@@ -8,9 +8,11 @@ import (
 	"log/slog"
 	"net/http"
 	"time"
+	"uuid"
 
 	_ "embed"
 
+	"github.com/climblive/platform/backend/internal/domain"
 	"github.com/go-errors/errors"
 	"github.com/go-jose/go-jose/v4"
 )
@@ -25,10 +27,14 @@ var ErrEmptyJWKS = errors.New("empty jwks")
 var jwks []byte
 
 type StandardJWTDecoder struct {
-	keys jose.JSONWebKeySet
+	keys     jose.JSONWebKeySet
+	issuer   string
+	clientID string
 }
 
-const cognitoJWKSURL = "https://cognito-idp.eu-west-1.amazonaws.com/eu-west-1_Jftnyms2n/.well-known/jwks.json"
+const Issuer = "https://cognito-idp.eu-west-1.amazonaws.com/eu-west-1_Jftnyms2n"
+const ClientID = "3f4kaboftp5u3piqa6nfao5qpp"
+const cognitoJWKSURL = Issuer + "/.well-known/jwks.json"
 
 func NewStandardJWTDecoder(ctx context.Context) (*StandardJWTDecoder, error) {
 	builtInKeys, err := parseJWKS(jwks)
@@ -46,7 +52,7 @@ func NewStandardJWTDecoder(ctx context.Context) (*StandardJWTDecoder, error) {
 		slog.Info("fetched cognito jwks", "url", cognitoJWKSURL, "keys_count", len(keys.Keys))
 	}
 
-	return &StandardJWTDecoder{keys: keys}, nil
+	return &StandardJWTDecoder{keys: keys, issuer: Issuer, clientID: ClientID}, nil
 }
 
 func fetchJWKS(ctx context.Context, client *http.Client, url string) (jose.JSONWebKeySet, error) {
@@ -101,10 +107,10 @@ func parseJWKS(data []byte) (jose.JSONWebKeySet, error) {
 	return keys, nil
 }
 
-func (d *StandardJWTDecoder) Decode(jwt string) (Claims, error) {
+func (d *StandardJWTDecoder) Decode(jwt string) (domain.CognitoClaims, error) {
 	signature, err := jose.ParseSignedCompact(jwt, []jose.SignatureAlgorithm{jose.RS256})
 	if err != nil {
-		return Claims{}, errors.Wrap(err, 0)
+		return domain.CognitoClaims{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
 	}
 
 	kid := signature.Signatures[0].Header.KeyID
@@ -112,22 +118,31 @@ func (d *StandardJWTDecoder) Decode(jwt string) (Claims, error) {
 	if result := d.keys.Key(kid); len(result) == 1 {
 		key = result[0].Key
 	} else {
-		return Claims{}, errors.Wrap(ErrUnexpectedIssuer, 0)
+		return domain.CognitoClaims{}, errors.Wrap(ErrUnexpectedIssuer, 0)
 	}
 
 	payload, err := signature.Verify(key)
 	if err != nil {
-		return Claims{}, errors.Wrap(ErrBadSignature, 0)
+		return domain.CognitoClaims{}, errors.Wrap(ErrBadSignature, 0)
 	}
 
-	var claims Claims
+	var claims domain.CognitoClaims
 
 	if err := json.Unmarshal(payload, &claims); err != nil {
-		return Claims{}, errors.Wrap(err, 0)
+		return domain.CognitoClaims{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
 	}
 
-	if time.Unix(claims.Expiration, 0).Before(time.Now()) {
-		return Claims{}, errors.Wrap(ErrExpiredCredentials, 0)
+	if claims.Issuer != d.issuer || claims.ClientID != d.clientID || claims.TokenUse != "access" {
+		return domain.CognitoClaims{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
+	}
+	if claims.Username == "" || len(claims.Username) > 64 {
+		return domain.CognitoClaims{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
+	}
+	if _, err := uuid.Parse(claims.Subject); err != nil {
+		return domain.CognitoClaims{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
+	}
+	if claims.Expiration == 0 || !time.Now().Before(time.Unix(claims.Expiration, 0)) {
+		return domain.CognitoClaims{}, errors.Wrap(ErrExpiredCredentials, 0)
 	}
 
 	return claims, nil
