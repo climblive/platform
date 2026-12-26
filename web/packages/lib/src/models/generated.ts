@@ -84,6 +84,22 @@ export interface CompetitorRegistrationRequest {
   name: string;
   withdrawnFromFinals: boolean;
 }
+export interface SignedToken {
+  token: string;
+  expiresAt: Date;
+}
+export interface RecoveryConfirmation {
+  completion: SignedToken;
+  competitorId: CompetitorID;
+  competitorName: string;
+  competitionId: CompetitionID;
+  competitionName: string;
+  identity: Identity;
+}
+export interface CompetitorAssociation {
+  identityId: IdentityID;
+  email?: string;
+}
 export interface Ticket {
   id: TicketID;
   competitionId: CompetitionID;

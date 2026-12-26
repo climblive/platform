@@ -34,6 +34,11 @@ import { tickSchema } from "./models/tick";
 import { userSchema } from "./models/user";
 import { ticketSchema } from "./models/ticket";
 import { identitySchema } from "./models/identity";
+import {
+  signedTokenSchema,
+  recoveryConfirmationSchema,
+  competitorAssociationSchema,
+} from "./models/recovery";
 
 export class ApiClient {
   private static instance: ApiClient;
@@ -57,6 +62,37 @@ export class ApiClient {
   getCurrentIdentity = async () => {
     const result = await this.axiosInstance.get("/auth/identity");
     return identitySchema.parse(result.data);
+  };
+
+  issueRecovery = async (id: number) => {
+    const result = await this.axiosInstance.post(`/competitors/${id}/recovery`);
+    return signedTokenSchema.parse(result.data);
+  };
+
+  exchangeGrant = async (token: string) => {
+    const result = await this.axiosInstance.post("/grants/exchange", { token });
+    return recoveryConfirmationSchema.parse(result.data);
+  };
+
+  completeRecovery = async (token: string) => {
+    const result = await this.axiosInstance.post("/grants/complete", {
+      token,
+      confirmed: true,
+    });
+    return competitorSchema.parse(result.data);
+  };
+
+  getCompetitorAssociations = async (id: number) => {
+    const result = await this.axiosInstance.get(
+      `/competitors/${id}/associations`,
+    );
+    return z.array(competitorAssociationSchema).parse(result.data);
+  };
+
+  revokeCompetitorAssociation = async (id: number, identityId: string) => {
+    await this.axiosInstance.delete(
+      `/competitors/${id}/associations/${identityId}`,
+    );
   };
 
   establishAnonymousSession = async () => {

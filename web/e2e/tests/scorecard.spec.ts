@@ -43,6 +43,7 @@ async function openScorecard(
 }
 
 test.describe.configure({ mode: "serial" });
+test.use({ trace: "off", screenshot: "off" });
 
 test.beforeAll(async ({ baseURL }) => {
   if (!baseURL) {
@@ -69,6 +70,7 @@ test.beforeAll(async ({ baseURL }) => {
       RUN_AS_USER: "climblive",
       NO_TLS: "true",
       APP_ORIGIN: new URL(baseURL).origin,
+      GRANT_SIGNING_KEY: Buffer.alloc(32, 6).toString("base64"),
     })
     .withNetwork(network)
     .withExposedPorts({ container: 8090, host: 8090 })
@@ -157,6 +159,39 @@ test("scorecard links do not grant access on a different device", async ({
   await expect(page.getByRole("alert")).toContainText(
     "cannot open this scorecard",
   );
+});
+
+test("one organizer recovery grant restores the existing scorecard on independent devices", async ({
+  browser,
+  baseURL,
+}) => {
+  const grant = await samples.issueRecovery(samples.scorecards.albert);
+  for (const basic of [false, true]) {
+    const context = await browser.newContext({ baseURL });
+    try {
+      const page = await context.newPage();
+      const prefix = basic ? "/failsafe" : "";
+      await page.goto(
+        `${prefix}/recover#grant=${encodeURIComponent(grant.token)}`,
+      );
+      await expect(
+        page.getByText("Albert Einstein", { exact: true }),
+      ).toBeVisible();
+      await expect(page).toHaveURL(new URL(`${prefix}/recover`, baseURL).href);
+      await page
+        .getByRole("button", { name: "Confirm and open scorecard" })
+        .click();
+      await page.waitForURL(
+        `${prefix}/scorecards/${samples.scorecards.albert}`,
+      );
+      await page.reload();
+      await expect(
+        page.getByText("Albert Einstein", { exact: true }).first(),
+      ).toBeVisible();
+    } finally {
+      await context.close();
+    }
+  }
 });
 
 test("edit name", async ({ page }) => {

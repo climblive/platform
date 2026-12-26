@@ -1,5 +1,6 @@
 <script lang="ts">
   import TickList from "@/components/TickList.svelte";
+  import RecoveryAccess from "@/components/RecoveryAccess.svelte";
   import "@awesome.me/webawesome/dist/components/breadcrumb-item/breadcrumb-item.js";
   import "@awesome.me/webawesome/dist/components/breadcrumb/breadcrumb.js";
   import "@awesome.me/webawesome/dist/components/button/button.js";
@@ -333,6 +334,7 @@
       Opening this link requires existing access. Registration tickets cannot
       recover scorecards.
     </p>
+    {#key competitor.id}<RecoveryAccess competitorId={competitor.id} />{/key}
     <section>
       <article>
         <LabeledText label="Category">

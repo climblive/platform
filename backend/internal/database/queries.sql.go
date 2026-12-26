@@ -679,6 +679,42 @@ func (q *Queries) GetCompetitor(ctx context.Context, id int32) (GetCompetitorRow
 	return i, err
 }
 
+const getCompetitorAssociations = `-- name: GetCompetitorAssociations :many
+SELECT identity.id, identity.email
+FROM identity_competitor
+JOIN identity ON identity.id = identity_competitor.identity_id
+WHERE identity_competitor.competitor_id = ?
+ORDER BY identity.id
+`
+
+type GetCompetitorAssociationsRow struct {
+	ID    string
+	Email sql.NullString
+}
+
+func (q *Queries) GetCompetitorAssociations(ctx context.Context, competitorID int32) ([]GetCompetitorAssociationsRow, error) {
+	rows, err := q.db.QueryContext(ctx, getCompetitorAssociations, competitorID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetCompetitorAssociationsRow
+	for rows.Next() {
+		var i GetCompetitorAssociationsRow
+		if err := rows.Scan(&i.ID, &i.Email); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getCompetitorsByCategory = `-- name: GetCompetitorsByCategory :many
 SELECT competitor.id, competitor.organizer_id, competitor.competition_id, competitor.name, competitor.category_id, competitor.entered, competitor.disqualified, competitor.withdrawn_from_finals, competitor.scrubbed_at, competitor.scrub_before, result.competitor_id, result.timestamp, result.score, result.placement, result.finalist, result.rank_order
 FROM competitor
@@ -1348,6 +1384,25 @@ func (q *Queries) GetSessionByHash(ctx context.Context, secretHash []byte) (Sess
 	return i, err
 }
 
+const getSessionByID = `-- name: GetSessionByID :one
+SELECT id, identity_id, secret_hash, created_at, last_seen_at, expires_at, revoked_at FROM session WHERE id = ? FOR UPDATE
+`
+
+func (q *Queries) GetSessionByID(ctx context.Context, id string) (Session, error) {
+	row := q.db.QueryRowContext(ctx, getSessionByID, id)
+	var i Session
+	err := row.Scan(
+		&i.ID,
+		&i.IdentityID,
+		&i.SecretHash,
+		&i.CreatedAt,
+		&i.LastSeenAt,
+		&i.ExpiresAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
 const getTick = `-- name: GetTick :one
 SELECT id, organizer_id, competition_id, competitor_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
 FROM tick
@@ -1925,6 +1980,20 @@ func (q *Queries) RestoreTicket(ctx context.Context, arg RestoreTicketParams) er
 		arg.CreatedAt,
 		arg.ClaimedAt,
 	)
+	return err
+}
+
+const revokeCompetitorAssociation = `-- name: RevokeCompetitorAssociation :exec
+DELETE FROM identity_competitor WHERE competitor_id = ? AND identity_id = ?
+`
+
+type RevokeCompetitorAssociationParams struct {
+	CompetitorID int32
+	IdentityID   string
+}
+
+func (q *Queries) RevokeCompetitorAssociation(ctx context.Context, arg RevokeCompetitorAssociationParams) error {
+	_, err := q.db.ExecContext(ctx, revokeCompetitorAssociation, arg.CompetitorID, arg.IdentityID)
 	return err
 }
 

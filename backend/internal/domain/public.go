@@ -69,6 +69,25 @@ type CompetitorRegistrationRequest struct {
 	WithdrawnFromFinals bool       `json:"withdrawnFromFinals"`
 }
 
+type SignedToken struct {
+	Token     string    `json:"token"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+type RecoveryConfirmation struct {
+	Completion      SignedToken   `json:"completion"`
+	CompetitorID    CompetitorID  `json:"competitorId"`
+	CompetitorName  string        `json:"competitorName"`
+	CompetitionID   CompetitionID `json:"competitionId"`
+	CompetitionName string        `json:"competitionName"`
+	Identity        Identity      `json:"identity"`
+}
+
+type CompetitorAssociation struct {
+	IdentityID IdentityID `json:"identityId"`
+	Email      string     `json:"email,omitzero"`
+}
+
 type Ticket struct {
 	ID               TicketID      `json:"id"`
 	CompetitionID    CompetitionID `json:"competitionId"`

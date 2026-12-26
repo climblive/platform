@@ -244,4 +244,5 @@ jobs:
           deploy-user: ${{ vars.DEPLOY_SSH_USER }}
           database-password: ${{ secrets.DATABASE_PASSWORD }}
           app-origin: https://labs.climblive.app
+          grant-signing-key: ${{ secrets.GRANT_SIGNING_KEY }}
           ssh-auth-sock: ${{ steps.start-agent.outputs.ssh-auth-sock }}

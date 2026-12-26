@@ -196,7 +196,7 @@ sessions. A subsequent same-origin API request resolves the Strict cookie.
 Keep production/labs databases isolated. Host-only cookies are never shared between
 the hosts; neither origin is accepted for the other's mutations. CORS does not grant
 credentialed cross-origin access. No grant/completion signing infrastructure is
-introduced in this phase.
+introduced in PR 04; PR 06 adds the environment-isolated signing key below.
 
 For local development set `APP_ORIGIN` to the actual frontend origin and proxy
 `/api` to the backend under that same browser origin. HTTPS is recommended and is
@@ -306,3 +306,110 @@ attributes remain correct, then exercise registration, scoring, reload/restart,
 session revocation, transfer, strict external QR navigation, and environment-origin
 isolation in labs. Keep PR 06 recovery readiness and the between-competitions
 deployment window as explicit operational gates.
+
+## PR 06: organizer-assisted competitor recovery
+
+Deploy API, admin, standard scorecard, and basic scorecard assets together after
+PR 05. No database migration or grant/reservation/redemption table is added. Existing
+competitors, printed tickets, ticks, results, identities, and associations are retained.
+This is organizer-assisted recovery only, not self-service or device transfer.
+
+### Signing configuration
+
+Provision a **different** `GRANT_SIGNING_KEY` secret in each GitHub deployment
+environment (`test` and `production`). It is a standard-base64-encoded random
+32-byte Ed25519 seed, for example generated offline with `openssl rand -base64 32`.
+Never commit, print, reuse across environments, or include it in support logs. The
+deploy action requires it and supplies it over SSH stdin into the root-only (0600)
+`/etc/climblive-grants.env` environment file loaded by systemd, not command arguments
+or deployment output. Local API runs
+also require their own development key. Startup fails closed if the key is absent
+or malformed. Do not copy the deterministic keys used in automated fixtures.
+
+The JWT issuer is the validated exact `APP_ORIGIN`: production expects
+`https://climblive.app`, labs expects `https://labs.climblive.app`. Both issuer and
+the isolated signature key must match. Only EdDSA signatures are accepted. Original
+role grants require `climblive-grant` audience and `climblive-grant+jwt` header type;
+completion tokens require `climblive-completion` and `climblive-completion+jwt`.
+Both require the role operation discriminator, allowlisted Competitor role, positive
+competitor ID, issuing identity attribution, issued-at, expiration, and token ID.
+Only completion tokens carry a required nonzero internal session ID. Neither token
+is accepted as a cookie or ordinary Authorization credential.
+
+Recovery grants last **two minutes**. Each successful exchange creates a newly
+signed independent **five-minute** completion, even if the original grant expires
+sooner. Durations are code constants, never deployment configuration. Replacing the
+key invalidates all outstanding grants and confirmations in that environment;
+sessions and established associations are unaffected. Coordinate key changes across
+all API instances. There is no key overlap/rotation service in this layer.
+
+### Recovery API and UI
+
+Paths below are relative to `/api`; unsafe requests require the exact Origin as before.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `POST /competitors/{id}/recovery` | Loads the competitor and authorizes ManageCompetition against its trusted persisted scope, then issues an attributed reusable role grant. |
+| `POST /grants/exchange` | Accepts `{token}` with an original grant. Reuses the active cookie identity/session, including named accounts; creates anonymous identity/session only when none is active. Returns confirmation details and an independent completion JWT, without assigning access. |
+| `POST /grants/complete` | Accepts `{token, confirmed: true}` with a completion JWT and its active initiating cookie. Locks/rechecks the session and competition and assigns the existing competitor through `roles.Assigner` transactionally. |
+| `GET /competitors/{id}/associations` | Organizer-only identity list, including verified email when present. |
+| `DELETE /competitors/{id}/associations/{identityId}` | Organizer-only removal of exactly that competitor association. Idempotent; does not revoke sessions or delete participation data. |
+
+The admin competitor view manually generates a static QR, shows its expiry, hides
+it after expiry, and supports manual regeneration. There is no rotation or SSE.
+Recipients open `/recover#grant=...` (or `/failsafe/recover#grant=...`): the fragment
+is not sent in HTTP requests or referrers and is removed from visible history before
+telemetry starts. Same-document rescans are also read and stripped. Grant and
+completion credentials are sent only in POST JSON, kept in transient memory, and
+excluded from query keys and persistent browser storage. Recovery navigation
+breadcrumbs are suppressed; request telemetry strips fragments. Do not enable
+proxy/body logging, session replay, or credential-bearing diagnostic captures for
+these endpoints. API responses remain `no-store`; access logs record paths only.
+
+After frontend load, a same-origin identity request resolves the Strict cookie
+before exchange. Initial QR navigation and GET/link previews never create identities
+or change roles. Confirmation shows competition, competitor, and the current named
+account when applicable. It explicitly explains anonymous/named identity reuse and
+requires the recipient to confirm before opening the existing scorecard. Switching
+accounts is not part of recovery. Refreshing loses the transient confirmation and
+requires rescanning a still-valid grant or obtaining a new QR.
+
+### Retry and revocation policy
+
+- Multiple devices may exchange the same original grant while valid; each has its
+  own session-bound completion. Copying a completion to another session fails.
+- Issuer authorization is checked **only at issuance**, never at exchange or
+  completion. Revoking the organizer's role stops new issuance, but valid existing
+  grants and confirmations retain their expiry windows.
+- Completion requires the active original session, including a transactional
+  recheck after request authentication. Logout, reset, account switch, and session
+  revocation invalidate its ability to complete; other devices remain independent.
+- Assignment is idempotent and preserves previous associations. The unique
+  identity/competition key prevents taking a different competitor in that competition,
+  including concurrent confirmations; conflicts leave existing access unchanged.
+- Cancel only discards the frontend token. The server does not consume, track,
+  cancel, or individually revoke stateless confirmations. A retained completion
+  remains reusable with its active session until expiry.
+- Removing an association does **not** invalidate an outstanding completion. It can
+  restore that association before expiry. Closing/regenerating the organizer QR also
+  does not revoke previously issued tokens. The UI warns about these accepted windows.
+- A claimed ticket still cannot recover access. Recovery never transfers the old
+  identity, merges accounts, or infers privileges from an email address.
+
+### Verification gate
+
+Focused JWT, business-logic, real-MariaDB/API infrastructure, race, and offline
+browser tests cover original reuse across devices, independent expiry, wrong token
+kind/issuer/audience/signature/role/claims, session binding, explicit confirmation,
+idempotency, concurrent conflicting associations, issuer-role revocation, recipient
+logout/account switch, and the outstanding-token policy after association revocation.
+The live browser suite also includes standard/basic multi-device recovery, but still
+requires its externally authenticated test account and must be run separately when
+those credentials are available.
+
+Before production, provision/review isolated environment keys and verify labs tokens
+fail in production. Exercise real camera/Strict-cookie navigation on phones,
+named-account reuse, manual QR expiry/regeneration, completion after original expiry,
+multiple recipients, existing results, revocation/retry, and logout/account switching
+in labs. Do not capture live QR screenshots or JWTs in logs. The PR 04 verified-email
+import/backfill review and PR 05 between-competitions cutover remain mandatory.

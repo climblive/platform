@@ -18,13 +18,24 @@ inputs:
   app-origin:
     description: "Exact public application origin"
     required: true
+  grant-signing-key:
+    description: "Environment-specific base64 Ed25519 seed"
+    required: true
 runs:
   using: "composite"
   steps:
     - shell: bash
+      env:
+        GRANT_SIGNING_KEY: ${{ inputs.grant-signing-key }}
       run: |
+        if [[ ! "$GRANT_SIGNING_KEY" =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
+          echo "A base64-encoded 32-byte GRANT_SIGNING_KEY is required"
+          exit 1
+        fi
         export SSH_AUTH_SOCK=${{ inputs.ssh-auth-sock }}
         scp -o StrictHostKeyChecking=accept-new ${{ inputs.package-file-name }} ${{ inputs.deploy-user }}@${{ inputs.deploy-host }}:
+        ssh ${{ inputs.deploy-user }}@${{ inputs.deploy-host }} "sudo -n install -m 600 /dev/null /etc/climblive-grants.env"
+        printf 'GRANT_SIGNING_KEY=%s\n' "$GRANT_SIGNING_KEY" | ssh ${{ inputs.deploy-user }}@${{ inputs.deploy-host }} "sudo -n tee /etc/climblive-grants.env >/dev/null"
         ssh -t ${{ inputs.deploy-user }}@${{ inputs.deploy-host }} "sudo apt-get install -y --allow-downgrades ~/${{ inputs.package-file-name }}"
         ssh -t ${{ inputs.deploy-user }}@${{ inputs.deploy-host }} 'sudo sed -i "s/DB_PASSWORD=.*/DB_PASSWORD=${{ inputs.database-password }}\"/g" /etc/systemd/system/climblive.service.d/override.conf'
         ssh -t ${{ inputs.deploy-user }}@${{ inputs.deploy-host }} 'sudo sed -i "s|APP_ORIGIN=.*|APP_ORIGIN=${{ inputs.app-origin }}\"|g" /etc/systemd/system/climblive.service.d/override.conf'

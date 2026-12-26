@@ -11,4 +11,5 @@ export * from "./scoreEngines";
 export * from "./ticks";
 export * from "./users";
 export * from "./tickets";
+export * from "./recovery";
 export * from "./sessions";
