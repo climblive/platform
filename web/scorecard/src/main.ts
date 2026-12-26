@@ -1,4 +1,5 @@
 import "@/main.css";
+import "@/utils/recovery";
 import { Fallback } from "@climblive/lib/components";
 import {
   checkCompat,
@@ -14,6 +15,23 @@ import TryFailsafe from "./TryFailsafe.svelte";
 
 if (import.meta.env.PROD) {
   Sentry.init({
+    beforeBreadcrumb: (breadcrumb) => {
+      if (
+        breadcrumb.category === "navigation" &&
+        [breadcrumb.data?.from, breadcrumb.data?.to].some(
+          (url) => typeof url === "string" && url.includes("/recover"),
+        )
+      ) {
+        return null;
+      }
+      return breadcrumb;
+    },
+    beforeSend: (event) => {
+      if (event.request?.url) {
+        event.request.url = event.request.url.split("#")[0];
+      }
+      return event;
+    },
     dsn: "https://019099d850441f60cea5d465e217f768@o4509937603641344.ingest.de.sentry.io/4509937616093264",
     dataCollection: {
       userInfo: false,

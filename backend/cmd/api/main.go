@@ -28,6 +28,8 @@ import (
 	"github.com/climblive/platform/backend/internal/cognito"
 	"github.com/climblive/platform/backend/internal/domain"
 	"github.com/climblive/platform/backend/internal/events"
+	"github.com/climblive/platform/backend/internal/grantjwt"
+	"github.com/climblive/platform/backend/internal/grants"
 	"github.com/climblive/platform/backend/internal/handlers/rest"
 	"github.com/climblive/platform/backend/internal/repository"
 	"github.com/climblive/platform/backend/internal/roles"
@@ -370,6 +372,14 @@ func setupMux(
 	mux.RegisterMiddleware(requestSecurity)
 	rest.InstallSessionHandler(mux, &usecases.SessionUseCase{Repo: repo, Decoder: cognitoDecoder, Sessions: sessionService}, sessionService)
 	mux.RegisterMiddleware(authorizer.Middleware)
+	grantCodec, err := grantjwt.New(appOrigin, os.Getenv("GRANT_SIGNING_KEY"))
+	if err != nil {
+		panic(err)
+	}
+	rest.InstallRecoveryHandler(mux, &usecases.RecoveryUseCase{
+		Repo: repo, Authorizer: authorizer, Grants: &grants.Service{Codec: grantCodec},
+		Sessions: sessionService, Roles: &roles.Assigner{Repo: repo},
+	})
 
 	mux.HandleFunc("OPTIONS", "/*", HandleCORSPreFlight)
 

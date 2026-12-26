@@ -29,6 +29,28 @@ func (d *Database) GetIdentity(ctx context.Context, tx domain.Transaction, id do
 	return identityToDomain(record), nil
 }
 
+func (d *Database) GetCompetitorAssociations(ctx context.Context, tx domain.Transaction, competitorID domain.CompetitorID) ([]domain.CompetitorAssociation, error) {
+	records, err := d.WithTx(tx).GetCompetitorAssociations(ctx, int32(competitorID))
+	if err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+	associations := make([]domain.CompetitorAssociation, 0, len(records))
+	for _, record := range records {
+		associations = append(associations, domain.CompetitorAssociation{IdentityID: uuid.MustParse(record.ID), Email: record.Email.String})
+	}
+	return associations, nil
+}
+
+func (d *Database) RevokeCompetitorAssociation(ctx context.Context, tx domain.Transaction, competitorID domain.CompetitorID, identityID domain.IdentityID) error {
+	if tx == nil {
+		return errors.Wrap(domain.ErrInvalidData, 0)
+	}
+	if err := d.WithTx(tx).RevokeCompetitorAssociation(ctx, database.RevokeCompetitorAssociationParams{CompetitorID: int32(competitorID), IdentityID: identityID.String()}); err != nil {
+		return errors.Wrap(err, 0)
+	}
+	return nil
+}
+
 func (d *Database) GetIdentityByEmail(ctx context.Context, tx domain.Transaction, email string) (domain.Identity, error) {
 	email, err := domain.NormalizeEmail(email)
 	if err != nil {

@@ -3,6 +3,7 @@
   import { HOUR, MINUTE } from "@climblive/lib/queries";
   import { QueryClient, QueryClientProvider } from "@tanstack/svelte-query";
   import Start from "./failsafe/Start.svelte";
+  import Recovery from "./pages/Recovery.svelte";
 
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -18,7 +19,9 @@
 <ErrorBoundary>
   <QueryClientProvider client={queryClient}>
     <main>
-      <Start />
+      {#if location.pathname === "/failsafe/recover"}<Recovery
+          basic
+        />{:else}<Start />{/if}
     </main>
   </QueryClientProvider>
 </ErrorBoundary>
