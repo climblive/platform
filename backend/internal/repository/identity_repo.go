@@ -123,6 +123,29 @@ func (d *Database) HasIdentityOrganizer(ctx context.Context, tx domain.Transacti
 	return allowed, nil
 }
 
+func (d *Database) HasIdentityCompetitor(ctx context.Context, tx domain.Transaction, id domain.IdentityID, competitorID domain.CompetitorID) (bool, error) {
+	allowed, err := d.WithTx(tx).HasIdentityCompetitor(ctx, database.HasIdentityCompetitorParams{IdentityID: id.String(), CompetitorID: int32(competitorID)})
+	if err != nil {
+		return false, errors.Wrap(err, 0)
+	}
+	return allowed, nil
+}
+
+func (d *Database) GetIdentityCompetitorsByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) ([]domain.IdentityCompetitor, error) {
+	if tx == nil {
+		return nil, errors.Wrap(domain.ErrInvalidData, 0)
+	}
+	records, err := d.WithTx(tx).GetIdentityCompetitorsByCompetition(ctx, competitionID.String())
+	if err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+	associations := make([]domain.IdentityCompetitor, 0, len(records))
+	for _, record := range records {
+		associations = append(associations, domain.IdentityCompetitor{IdentityID: uuid.MustParse(record.IdentityID), CompetitionID: uuid.MustParse(record.CompetitionID), CompetitorID: domain.CompetitorID(record.CompetitorID)})
+	}
+	return associations, nil
+}
+
 func (d *Database) AssignIdentityCompetitor(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID, competitionID domain.CompetitionID, competitorID domain.CompetitorID) error {
 	if tx == nil {
 		return errors.Wrap(domain.ErrInvalidData, 0)

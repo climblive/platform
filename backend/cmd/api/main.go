@@ -30,6 +30,7 @@ import (
 	"github.com/climblive/platform/backend/internal/events"
 	"github.com/climblive/platform/backend/internal/handlers/rest"
 	"github.com/climblive/platform/backend/internal/repository"
+	"github.com/climblive/platform/backend/internal/roles"
 	"github.com/climblive/platform/backend/internal/scores"
 	"github.com/climblive/platform/backend/internal/scrubber"
 	"github.com/climblive/platform/backend/internal/sessions"
@@ -374,7 +375,7 @@ func setupMux(
 
 	rest.InstallCompetitorHandler(mux, &competitorUseCase)
 	rest.InstallTicketHandler(mux, &usecases.TicketUseCase{
-		Repo: repo, Authorizer: authorizer, CodeGenerator: &registrationCodeGenerator{}, EventBroker: eventBroker,
+		Repo: repo, Authorizer: authorizer, CodeGenerator: &registrationCodeGenerator{}, EventBroker: eventBroker, Roles: &roles.Assigner{Repo: repo},
 	})
 	rest.InstallCompetitionHandler(mux, &competitionUseCase, &categoryUseCase, &tickUseCase, &problemUseCase)
 	rest.InstallCategoryHandler(mux, &categoryUseCase)

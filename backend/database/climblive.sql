@@ -116,7 +116,6 @@ CREATE TABLE IF NOT EXISTS `competitor` (
   `id` INT NOT NULL AUTO_INCREMENT,
   `organizer_id` INT NOT NULL,
   `competition_id` VARCHAR(36) NOT NULL,
-  `registration_code` VARCHAR(16) NOT NULL,
   `name` VARCHAR(64) NULL,
   `category_id` INT NULL,
   `entered` TIMESTAMP NULL DEFAULT NULL,
@@ -140,8 +139,6 @@ DEFAULT CHARACTER SET = utf8mb4
 COLLATE = utf8mb4_unicode_ci;
 
 CREATE INDEX `fk_competitor_1_idx` ON `competitor` (`category_id` ASC, `competition_id` ASC);
-
-CREATE UNIQUE INDEX `registration_code_UNIQUE` ON `competitor` (`registration_code` ASC);
 
 CREATE INDEX `fk_competitor_2_idx` ON `competitor` (`competition_id` ASC, `organizer_id` ASC);
 
@@ -400,7 +397,7 @@ CREATE TABLE IF NOT EXISTS identity_competitor (
     PRIMARY KEY (identity_id, competition_id),
     INDEX ix_identity_competitor_scope (competitor_id, competition_id),
     CONSTRAINT fk_competitor_identity FOREIGN KEY (identity_id) REFERENCES identity (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
-    CONSTRAINT fk_identity_competitor FOREIGN KEY (competitor_id, competition_id) REFERENCES competitor (id, competition_id) ON DELETE RESTRICT ON UPDATE RESTRICT
+    CONSTRAINT fk_identity_competitor FOREIGN KEY (competitor_id, competition_id) REFERENCES competitor (id, competition_id) ON DELETE CASCADE ON UPDATE RESTRICT
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 CREATE TABLE IF NOT EXISTS identity_organizer (

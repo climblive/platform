@@ -14,6 +14,7 @@ import (
 	"log/slog"
 	"math/rand"
 	"net/http"
+	"net/url"
 	"os"
 	"slices"
 	"strings"
@@ -27,6 +28,7 @@ import (
 )
 
 type Config struct {
+	AppOrigin         string   `json:"appOrigin"`
 	APIUrl            string   `json:"apiUrl"`
 	RegistrationCodes []string `json:"registrationCodes"`
 	Iterations        int      `json:"iterations"`
@@ -105,6 +107,7 @@ func main() {
 			RegistrationCode: code,
 			apiURL:           apiURL,
 			maxSleep:         maxSleep,
+			client:           newSessionClient(apiURL, cfg.AppOrigin),
 			competitor:       domain.Competitor{},
 			ticks:            nil,
 			events:           nil,
@@ -197,6 +200,7 @@ func buildTick(problem domain.Problem) domain.Tick {
 type CompetitorRunner struct {
 	RegistrationCode string
 	apiURL           string
+	client           *http.Client
 	maxSleep         time.Duration
 	competitor       domain.Competitor
 	ticks            map[domain.ProblemID]domain.Tick
@@ -212,7 +216,7 @@ func mustStatus(resp *http.Response, expected int) {
 func (r *CompetitorRunner) Run(requests int, wg *sync.WaitGroup, events chan<- SimulatorEvent) {
 	defer func() {
 		if err := recover(); err != nil {
-			slog.Error("runner panicked", "code", r.RegistrationCode, "error", err)
+			slog.Error("runner panicked", "error", err)
 		}
 	}()
 
@@ -222,10 +226,8 @@ func (r *CompetitorRunner) Run(requests int, wg *sync.WaitGroup, events chan<- S
 	r.events = events
 
 	r.sleep()
+	r.EstablishSession(context.Background())
 	ticket := r.GetTicket(context.Background())
-	if ticket.CompetitorID != 0 {
-		r.competitor = r.GetCompetitor()
-	}
 
 	r.sleep()
 	categories := r.GetCategories(ticket.CompetitionID)
@@ -247,14 +249,7 @@ func (r *CompetitorRunner) Run(requests int, wg *sync.WaitGroup, events chan<- S
 	}
 
 	r.sleep()
-	if ticket.CompetitorID == 0 {
-		r.competitor = r.ClaimTicket(context.Background(), ticket.CompetitionID, registration)
-	} else {
-		patch := domain.CompetitorPatch{}
-		patch.Name = domain.NewPatch(registration.Name)
-		patch.CategoryID = domain.NewPatch(registration.CategoryID)
-		r.competitor = r.PatchCompetitor(r.competitor.ID, patch)
-	}
+	r.competitor = r.ClaimTicket(context.Background(), ticket.CompetitionID, registration)
 
 	r.sleep()
 	problems := r.GetProblems(r.competitor.CompetitionID)
@@ -290,34 +285,12 @@ func (r *CompetitorRunner) sleep() {
 	time.Sleep(time.Duration(rand.Int() % int(r.maxSleep)))
 }
 
-func (r *CompetitorRunner) GetCompetitor() domain.Competitor {
-	resp, err := http.Get(fmt.Sprintf("%s/codes/%s/competitor", r.apiURL, r.RegistrationCode))
-	if err != nil {
-		panic(err)
-	}
-
-	r.events <- RequestSent
-
-	defer func() { _ = resp.Body.Close() }()
-
-	mustStatus(resp, http.StatusOK)
-
-	competitor := domain.Competitor{}
-
-	err = json.UnmarshalRead(resp.Body, &competitor)
-	if err != nil {
-		panic(err)
-	}
-
-	return competitor
-}
-
 func (r *CompetitorRunner) GetTicket(ctx context.Context) domain.Ticket {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/codes/%s/ticket", r.apiURL, r.RegistrationCode), nil)
 	if err != nil {
 		panic(err)
 	}
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := r.client.Do(req)
 	if err != nil {
 		panic(err)
 	}
@@ -342,11 +315,9 @@ func (r *CompetitorRunner) ClaimTicket(ctx context.Context, competitionID domain
 	if err != nil {
 		panic(err)
 	}
-
-	req.Header.Set("Authorization", fmt.Sprintf("Regcode %s", r.RegistrationCode))
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := r.client.Do(req)
 	if err != nil {
 		panic(err)
 	}
@@ -374,11 +345,9 @@ func (r *CompetitorRunner) PatchCompetitor(competitorID domain.CompetitorID, pat
 	if err != nil {
 		panic(err)
 	}
-
-	req.Header.Set("Authorization", fmt.Sprintf("Regcode %s", r.RegistrationCode))
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := r.client.Do(req)
 	if err != nil {
 		panic(err)
 	}
@@ -449,9 +418,7 @@ func (r *CompetitorRunner) GetTicks(competitorID domain.CompetitorID) []domain.T
 		panic(err)
 	}
 
-	req.Header.Set("Authorization", fmt.Sprintf("Regcode %s", r.RegistrationCode))
-
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := r.client.Do(req)
 	if err != nil {
 		panic(err)
 	}
@@ -478,9 +445,7 @@ func (r *CompetitorRunner) DeleteTick(tickID domain.TickID) {
 		panic(err)
 	}
 
-	req.Header.Set("Authorization", fmt.Sprintf("Regcode %s", r.RegistrationCode))
-
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := r.client.Do(req)
 	if err != nil {
 		panic(err)
 	}
@@ -505,11 +470,9 @@ func (r *CompetitorRunner) PutTick(competitorID domain.CompetitorID, tick domain
 	if err != nil {
 		panic(err)
 	}
-
-	req.Header.Set("Authorization", fmt.Sprintf("Regcode %s", r.RegistrationCode))
 	req.Header.Set("Content-Type", "application/json")
 
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := r.client.Do(req)
 	if err != nil {
 		panic(err)
 	}
@@ -560,9 +523,7 @@ func (r *CompetitorRunner) ReadEvents(competitorID domain.CompetitorID) {
 		panic(err)
 	}
 
-	req.Header.Set("Authorization", fmt.Sprintf("Regcode %s", r.RegistrationCode))
-
-	resp, err := http.DefaultClient.Do(req)
+	resp, err := r.client.Do(req)
 	if err != nil {
 		panic(err)
 	}
@@ -589,4 +550,67 @@ func (r *CompetitorRunner) ReadEvents(competitorID domain.CompetitorID) {
 			r.events <- EventReceived
 		}
 	}
+}
+
+type sessionTransport struct {
+	origin string
+	cookie *http.Cookie
+	mu     sync.Mutex
+}
+
+func (t *sessionTransport) RoundTrip(req *http.Request) (*http.Response, error) {
+	req.Header.Set("Origin", t.origin)
+	t.mu.Lock()
+	if t.cookie != nil {
+		req.AddCookie(t.cookie)
+	}
+	t.mu.Unlock()
+	resp, err := http.DefaultTransport.RoundTrip(req)
+	if err == nil {
+		t.mu.Lock()
+		for _, cookie := range resp.Cookies() {
+			if cookie.Name == "__Host-session" {
+				t.cookie = cookie
+			}
+		}
+		t.mu.Unlock()
+	}
+	return resp, err
+}
+
+func newSessionClient(apiURL, origin string) *http.Client {
+	parsed, err := url.Parse(apiURL)
+	if err != nil {
+		panic(err)
+	}
+	if origin == "" {
+		origin = parsed.Scheme + "://" + parsed.Host
+	}
+	return &http.Client{Transport: &sessionTransport{origin: origin, cookie: nil, mu: sync.Mutex{}}, Jar: nil, Timeout: 0, CheckRedirect: func(_ *http.Request, _ []*http.Request) error { return http.ErrUseLastResponse }}
+}
+
+func (r *CompetitorRunner) EstablishSession(ctx context.Context) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, r.apiURL+"/auth/identity", nil)
+	if err != nil {
+		panic(err)
+	}
+	resp, err := r.client.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	_ = resp.Body.Close()
+	if resp.StatusCode == http.StatusOK {
+		return
+	}
+	mustStatus(resp, http.StatusUnauthorized)
+	req, err = http.NewRequestWithContext(ctx, http.MethodPost, r.apiURL+"/auth/anonymous", nil)
+	if err != nil {
+		panic(err)
+	}
+	resp, err = r.client.Do(req)
+	if err != nil {
+		panic(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	mustStatus(resp, http.StatusOK)
 }

@@ -1,5 +1,4 @@
 <script lang="ts">
-  import type { ScorecardSession } from "@/types";
   import "@awesome.me/webawesome/dist/components/input/input.js";
   import "@awesome.me/webawesome/dist/components/option/option.js";
   import "@awesome.me/webawesome/dist/components/select/select.js";
@@ -10,8 +9,7 @@
   import type { CompetitionState } from "@climblive/lib/types";
   import { z } from "@climblive/lib/utils";
   import { isAfter } from "date-fns";
-  import { getContext, type Snippet } from "svelte";
-  import type { Readable } from "svelte/store";
+  import type { Snippet } from "svelte";
 
   const registrationFormSchema: z.ZodType<CompetitorRegistrationRequest> =
     z.object({
@@ -21,6 +19,7 @@
     });
 
   interface Props {
+    competitionId: string;
     data: Partial<CompetitorRegistrationRequest>;
     submit: (request: CompetitorRegistrationRequest) => void;
     callout?: Snippet;
@@ -29,12 +28,17 @@
     disabled?: boolean;
   }
 
-  const { data, submit, callout, children, competitionState, ...rest }: Props =
-    $props();
+  const {
+    competitionId,
+    data,
+    submit,
+    callout,
+    children,
+    competitionState,
+    ...rest
+  }: Props = $props();
 
-  const session = getContext<Readable<ScorecardSession>>("scorecardSession");
-
-  let categoriesQuery = $derived(getCategoriesQuery($session.competitionId));
+  let categoriesQuery = $derived(getCategoriesQuery(competitionId));
 
   const availableCategories = $derived(
     categoriesQuery.data?.filter(

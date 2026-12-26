@@ -23,11 +23,16 @@ type ticketUseCaseRepository interface {
 	StoreCompetitor(ctx context.Context, tx domain.Transaction, competitor domain.Competitor) (domain.Competitor, error)
 }
 
+type roleAssigner interface {
+	Assign(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID, role domain.Role, resource domain.Resource) error
+}
+
 type TicketUseCase struct {
 	Repo          ticketUseCaseRepository
 	Authorizer    domain.Authorizer
 	CodeGenerator domain.CodeGenerator
 	EventBroker   domain.EventBroker
+	Roles         roleAssigner
 }
 
 func (uc *TicketUseCase) GetTicketByCode(ctx context.Context, code string) (domain.Ticket, error) {
@@ -37,6 +42,9 @@ func (uc *TicketUseCase) GetTicketByCode(ctx context.Context, code string) (doma
 	ticket, err := uc.Repo.GetTicketByCode(ctx, nil, strings.ToUpper(code), false)
 	if err != nil {
 		return domain.Ticket{}, errors.Wrap(err, 0)
+	}
+	if ticket.CompetitorID != 0 || !ticket.ClaimedAt.IsZero() {
+		return domain.Ticket{}, errors.Wrap(domain.ErrAlreadyRegistered, 0)
 	}
 	return ticket, nil
 }
@@ -113,11 +121,21 @@ func (uc *TicketUseCase) ClaimTicket(ctx context.Context, competitionID domain.C
 	if len(code) != registrationCodeLength {
 		return domain.Competitor{}, errors.Wrap(domain.ErrInvalidData, 0)
 	}
+	authentication, err := uc.Authorizer.GetAuthentication(ctx)
+	if err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+	if authentication.Identity.ID == (domain.IdentityID{}) || authentication.SessionID == (domain.SessionID{}) {
+		return domain.Competitor{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
+	}
 	tx, err := uc.Repo.Begin()
 	if err != nil {
 		return domain.Competitor{}, errors.Wrap(err, 0)
 	}
 	defer tx.Rollback()
+	if err := uc.Repo.LockCompetition(ctx, tx, competitionID); err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
 	ticket, err := uc.Repo.GetTicketByCode(ctx, tx, strings.ToUpper(code), true)
 	if err != nil {
 		return domain.Competitor{}, errors.Wrap(err, 0)
@@ -147,7 +165,6 @@ func (uc *TicketUseCase) ClaimTicket(ctx context.Context, competitionID domain.C
 		Ownership:           competition.Ownership,
 		CompetitionID:       competitionID,
 		CategoryID:          request.CategoryID,
-		RegistrationCode:    ticket.RegistrationCode,
 		Name:                strings.TrimSpace(request.Name),
 		Entered:             time.Now(),
 		WithdrawnFromFinals: request.WithdrawnFromFinals,
@@ -164,6 +181,9 @@ func (uc *TicketUseCase) ClaimTicket(ctx context.Context, competitionID domain.C
 	}
 	competitor, err = uc.Repo.StoreCompetitor(ctx, tx, competitor)
 	if err != nil {
+		return domain.Competitor{}, errors.Wrap(err, 0)
+	}
+	if err := uc.Roles.Assign(ctx, tx, authentication.Identity.ID, domain.CompetitorRole, competitor); err != nil {
 		return domain.Competitor{}, errors.Wrap(err, 0)
 	}
 	ticket.CompetitorID, ticket.ClaimedAt = competitor.ID, competitor.Entered

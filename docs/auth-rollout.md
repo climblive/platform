@@ -174,16 +174,15 @@ and invitation acceptance assign verified first-party roles transactionally. Do 
 rerun the legacy privilege backfill after cutover: it is an import tool, not an
 ongoing synchronization mechanism, and could restore deliberately revoked roles.
 
-Legacy competitor `Regcode` credentials remain exclusively selected when supplied;
-their permissions are never combined with a simultaneous admin cookie. Their
-removal and anonymous registration/session UX belong to PR 05, between competitions.
+PR 04 temporarily selected legacy competitor credentials exclusively, never combining
+them with an admin cookie. PR 05 removes that authentication path completely.
 
 ### Origins, environments, and local setup
 
 `APP_ORIGIN` is exactly one browser-facing origin, with no trailing slash/path.
 It defaults to `https://climblive.app`; the deployment workflows explicitly select
 `https://climblive.app` for production and `https://labs.climblive.app` for labs.
-All unsafe API requests, including login/logout and legacy competitor mutations,
+All unsafe API requests, including login/logout and competitor mutations,
 must carry that exact `Origin`. Missing, `null`, sibling-subdomain, wrong-scheme,
 and wrong-port origins are rejected. When `Sec-Fetch-Site` is present it must be
 `same-origin`. Nonbrowser maintenance/E2E clients must explicitly send `Origin` too.
@@ -231,3 +230,79 @@ fails. Check the actual Set-Cookie attributes, periodic DB/cookie renewal, and
 production-versus-labs origin rejection. Production rollout remains gated on that
 review and the manual verified-email import; automated tests use fictional local
 fixtures and do not validate real imported accounts.
+
+## PR 05: competitor session cutover
+
+**Deploy between competitions only**, with API, standard scorecard, failsafe
+scorecard, and admin assets together. Migration 57 removes the obsolete competitor
+credential column and its unique index. Independent ticket codes, competitor IDs,
+names, ticks, and results are preserved. No identity associations are inferred from
+old codes, devices, usernames, or email addresses. The migration is deliberately
+irreversible; application rollback cannot restore legacy credentials. Take and
+verify an operational database backup before this coordinated cutover.
+
+Previously saved scorecard devices lose their old code-based access. Their results
+are not deleted. **Organizer-assisted recovery is not available until PR 06.** Do
+not deploy PR 05 while competitors still need their existing scorecards, and do not
+promise access recovery during the gap. After PR 06, organizers must explicitly
+restore each relevant competitor association. A claimed printed ticket can never
+serve as recovery or scorecard authentication, including after reset or sign-in.
+Unused printed eight-digit links and manual entry still work for registration.
+
+### Registration and scorecards
+
+- `GET /auth/identity` resolves the existing cookie after frontend load. The
+  same-origin API request, not the initial external camera navigation, is the
+  session trust boundary. GETs and link previews do not create identities or access.
+- `POST /auth/anonymous` creates a persistent anonymous identity/session only when
+  needed by explicit registration submission. An existing active session is reused,
+  including a named account, rather than replaced or upgraded. Registration shows
+  the named account currently associated with the browser.
+- `POST /competitions/{id}/tickets/{code}:claim` requires an active first-party
+  session. The competition and ticket are locked; competitor creation, scoped
+  competitor-role assignment, and ticket claim commit together. Failed/conflicting
+  registrations leave the ticket unused and create no orphan competitor. The unique
+  identity/competition key prevents concurrent duplicate participation.
+- `GET /codes/{code}/ticket` accepts only unused tickets. Claimed tickets are
+  rejected without exposing the competitor. `/codes/{code}/competitor` and
+  `/competitors/{id}:register` are removed. `Authorization: Regcode ...` is rejected,
+  even with a valid cookie. Ordinary bearer authentication remains rejected too.
+- `GET /scorecards` lists only the current identity’s competitor associations.
+  `/scorecards/{competitorId}` and `/scorecards/{competitorId}/edit` are ordinary
+  noncredential frontend routes. Basic-mode equivalents use `/failsafe/scorecards/`.
+  Knowing a competitor ID/link is not authorization. Reads and writes require the
+  applicable scoped first-party role; anonymous competitor roles do not require
+  verified email and never grant competition/organizer/platform management.
+- Scorecard credentials are no longer read from or written to localStorage.
+  There is no old-device compatibility or credential-to-session bridge. Old browser
+  data has no effect; the server cookie and current role associations are authoritative.
+- The secondary **Device options → Reset this device** action warns about anonymous
+  access loss, revokes the active session, and clears its cookie without deleting
+  competitors or results. Named sessions are also signed out. Admin email sign-in
+  warns before replacing anonymous scorecard access; it does not transfer roles.
+
+Competition transfer snapshots the competitor associations while holding the same
+competition lock as claims, then restores them transactionally with the tickets and
+competitors. Intentional competitor deletion cascades its associations; session
+reset/logout never deletes participation data.
+
+### Verification and tooling
+
+Automated tests cover first-party competitor scoping, anonymous/named session reuse,
+claimed-ticket rejection, atomic rollback, real-database concurrent claims and
+competition transfer, migration preservation, and both browser scorecard variants.
+Offline browser tests also exercise external-site navigation followed by same-origin
+cookie resolution, named-account display, reset, and no creation from public loads.
+These are local Chromium checks, not real-camera/device or production/labs validation.
+
+The simulator now consumes **unused tickets only** and establishes an independent
+anonymous session per runner. It retains cookies only in memory for that run; reruns
+need new unused tickets. Its exported `appOrigin` must exactly match `APP_ORIGIN`.
+Maintenance clients explicitly send Origin and forward cookies, including local HTTP
+transport; browser cookie security is unchanged. No tests are added to the simulator.
+
+Before production, verify the existing admin import/backfill gate and actual cookie
+attributes remain correct, then exercise registration, scoring, reload/restart,
+session revocation, transfer, strict external QR navigation, and environment-origin
+isolation in labs. Keep PR 06 recovery readiness and the between-competitions
+deployment window as explicit operational gates.

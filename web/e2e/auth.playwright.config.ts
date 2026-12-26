@@ -12,9 +12,16 @@ export default defineConfig({
     ...devices["Desktop Chrome"],
     trace: "off",
   },
-  webServer: {
-    command: "pnpm --filter admin dev --host 127.0.0.1 --port 4174",
-    url: "http://localhost:4174/admin/",
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: [
+    {
+      command: "pnpm --filter admin dev --host 127.0.0.1 --port 4174",
+      url: "http://localhost:4174/admin/",
+      reuseExistingServer: !process.env.CI,
+    },
+    {
+      command: "pnpm --filter scorecard dev --host 127.0.0.1 --port 4175",
+      url: "http://localhost:4175/",
+      reuseExistingServer: !process.env.CI,
+    },
+  ],
 });

@@ -24,18 +24,16 @@ func (d *Database) GetCompetitor(ctx context.Context, tx domain.Transaction, com
 	return competitor, nil
 }
 
-func (d *Database) GetCompetitorByCode(ctx context.Context, tx domain.Transaction, registrationCode string) (domain.Competitor, error) {
-	record, err := d.WithTx(tx).GetCompetitorByCode(ctx, registrationCode)
-	switch {
-	case errors.Is(err, sql.ErrNoRows):
-		return domain.Competitor{}, errors.Wrap(domain.ErrNotFound, 0)
-	case err != nil:
-		return domain.Competitor{}, errors.Wrap(err, 0)
+func (d *Database) GetCompetitorsByIdentity(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID) ([]domain.Competitor, error) {
+	records, err := d.WithTx(tx).GetCompetitorsByIdentity(ctx, identityID.String())
+	if err != nil {
+		return nil, errors.Wrap(err, 0)
 	}
-
-	competitor := competitorToDomain(database.GetCompetitorRow(record))
-
-	return competitor, nil
+	competitors := make([]domain.Competitor, 0, len(records))
+	for _, record := range records {
+		competitors = append(competitors, competitorToDomain(database.GetCompetitorRow(record)))
+	}
+	return competitors, nil
 }
 
 func (d *Database) GetCompetitorsByCategory(ctx context.Context, tx domain.Transaction, categoryID domain.CategoryID) ([]domain.Competitor, error) {
@@ -77,7 +75,6 @@ func (d *Database) StoreCompetitor(ctx context.Context, tx domain.Transaction, c
 		ID:                  int32(competitor.ID),
 		OrganizerID:         int32(competitor.Ownership.OrganizerID),
 		CompetitionID:       competitor.CompetitionID.String(),
-		RegistrationCode:    competitor.RegistrationCode,
 		Name:                makeNullString(competitor.Name),
 		CategoryID:          makeNullInt32(int32(competitor.CategoryID)),
 		Entered:             makeNullTime(competitor.Entered),

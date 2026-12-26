@@ -5,6 +5,7 @@ import {
 } from "@tanstack/svelte-query";
 import { ApiClient } from "../Api";
 import type { CompetitorRegistrationRequest, Ticket } from "../models";
+import { ensureRegistrationSession } from "./sessions";
 
 export const getTicketQuery = (code: string) =>
   createQuery(() => ({
@@ -36,11 +37,14 @@ export const createTicketsMutation = (competitionId: string) => {
 export const claimTicketMutation = (competitionId: string, code: string) => {
   const client = useQueryClient();
   return createMutation(() => ({
-    mutationFn: (request: CompetitorRegistrationRequest) =>
-      ApiClient.getInstance().claimTicket(competitionId, code, request),
+    mutationFn: async (request: CompetitorRegistrationRequest) => {
+      await ensureRegistrationSession(client);
+      return ApiClient.getInstance().claimTicket(competitionId, code, request);
+    },
     onSuccess: async (competitor) => {
       client.setQueryData(["competitor", { id: competitor.id }], competitor);
-      await client.invalidateQueries({ queryKey: ["ticket", { code }] });
+      client.removeQueries({ queryKey: ["ticket", { code }] });
+      await client.invalidateQueries({ queryKey: ["my-scorecards"] });
       await client.invalidateQueries({
         queryKey: ["tickets", { competitionId }],
       });

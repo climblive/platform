@@ -71,7 +71,6 @@ export interface Competitor {
   id: CompetitorID;
   competitionId: CompetitionID;
   categoryId?: CategoryID;
-  registrationCode: string;
   name?: string;
   entered?: Date;
   withdrawnFromFinals: boolean;

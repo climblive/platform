@@ -14,9 +14,9 @@ type competitorUseCaseRepository interface {
 	domain.Transactor
 
 	GetCompetitor(ctx context.Context, tx domain.Transaction, competitorID domain.CompetitorID) (domain.Competitor, error)
-	GetCompetitorByCode(ctx context.Context, tx domain.Transaction, registrationCode string) (domain.Competitor, error)
 	GetCompetitorsByCategory(ctx context.Context, tx domain.Transaction, categoryID domain.CategoryID) ([]domain.Competitor, error)
 	GetCompetitorsByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) ([]domain.Competitor, error)
+	GetCompetitorsByIdentity(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID) ([]domain.Competitor, error)
 	StoreCompetitor(ctx context.Context, tx domain.Transaction, competitor domain.Competitor) (domain.Competitor, error)
 	DeleteCompetitor(ctx context.Context, tx domain.Transaction, competitorID domain.CompetitorID) error
 	GetCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) (domain.Competition, error)
@@ -36,6 +36,24 @@ type CompetitorUseCase struct {
 	PointValueKeeper pointValueKeeper
 }
 
+func (uc *CompetitorUseCase) GetMyScorecards(ctx context.Context) ([]domain.Competitor, error) {
+	authentication, err := uc.Authorizer.GetAuthentication(ctx)
+	if err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+	if authentication.Identity.ID == (domain.IdentityID{}) || authentication.SessionID == (domain.SessionID{}) {
+		return nil, errors.Wrap(domain.ErrNotAuthenticated, 0)
+	}
+	competitors, err := uc.Repo.GetCompetitorsByIdentity(ctx, nil, authentication.Identity.ID)
+	if err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+	for i, competitor := range competitors {
+		competitors[i] = withResult(competitor, uc.ResultKeeper)
+	}
+	return competitors, nil
+}
+
 func (uc *CompetitorUseCase) GetCompetitor(ctx context.Context, competitorID domain.CompetitorID) (domain.Competitor, error) {
 	competitor, err := uc.Repo.GetCompetitor(ctx, nil, competitorID)
 	if err != nil {
@@ -43,15 +61,6 @@ func (uc *CompetitorUseCase) GetCompetitor(ctx context.Context, competitorID dom
 	}
 
 	if err := uc.Authorizer.Authorize(ctx, domain.ManageScorecard, domain.CompetitorScope(competitor)); err != nil {
-		return domain.Competitor{}, errors.Wrap(err, 0)
-	}
-
-	return withResult(competitor, uc.ResultKeeper), nil
-}
-
-func (uc *CompetitorUseCase) GetCompetitorByCode(ctx context.Context, registrationCode string) (domain.Competitor, error) {
-	competitor, err := uc.Repo.GetCompetitorByCode(ctx, nil, registrationCode)
-	if err != nil {
 		return domain.Competitor{}, errors.Wrap(err, 0)
 	}
 
@@ -113,91 +122,6 @@ func (uc *CompetitorUseCase) GetCompetitorsByCompetition(ctx context.Context, co
 	}
 
 	return competitors, nil
-}
-
-func (uc *CompetitorUseCase) RegisterCompetitor(ctx context.Context, competitorID domain.CompetitorID, request domain.CompetitorRegistrationRequest) (domain.Competitor, error) {
-	competitor, err := uc.Repo.GetCompetitor(ctx, nil, competitorID)
-	if err != nil {
-		return domain.Competitor{}, errors.Wrap(err, 0)
-	}
-
-	if err := uc.Authorizer.Authorize(ctx, domain.ManageScorecard, domain.CompetitorScope(competitor)); err != nil {
-		return domain.Competitor{}, errors.Wrap(err, 0)
-	}
-
-	if competitor.CategoryID != 0 || !competitor.Entered.IsZero() {
-		return domain.Competitor{}, errors.Wrap(domain.ErrAlreadyRegistered, 0)
-	}
-
-	if !competitor.ScrubbedAt.IsZero() {
-		return domain.Competitor{}, errors.Wrap(domain.ErrNotAllowed, 0)
-	}
-
-	name := strings.TrimSpace(request.Name)
-	if name == "" {
-		return domain.Competitor{}, errors.Errorf("%w: %w", domain.ErrInvalidData, domain.ErrEmptyName)
-	}
-
-	if request.CategoryID == 0 {
-		return domain.Competitor{}, errors.Wrap(domain.ErrInvalidData, 0)
-	}
-
-	competition, err := uc.Repo.GetCompetition(ctx, nil, competitor.CompetitionID)
-	if err != nil {
-		return domain.Competitor{}, errors.Errorf("%w: %w", domain.ErrRepositoryIntegrityViolation, err)
-	}
-
-	category, err := uc.Repo.GetCategory(ctx, nil, request.CategoryID)
-	if err != nil {
-		return domain.Competitor{}, errors.Wrap(err, 0)
-	}
-
-	if category.CompetitionID != competitor.CompetitionID {
-		return domain.Competitor{}, errors.Wrap(domain.ErrInvalidData, 0)
-	}
-
-	now := time.Now()
-	if now.After(category.TimeEnd.Add(competition.GracePeriod)) && uc.Authorizer.Authorize(ctx, domain.ManageCompetition, domain.CompetitorScope(competitor)) != nil {
-		return domain.Competitor{}, errors.Wrap(domain.ErrCompetitionEnded, 0)
-	}
-
-	competitor.Name = name
-	competitor.CategoryID = category.ID
-	competitor.Entered = now
-	competitor.ScrubBefore = category.TimeEnd.Add(competition.NameRetentionTime)
-	competitor.WithdrawnFromFinals = request.WithdrawnFromFinals
-	if err := (validators.CompetitorValidator{}).Validate(competitor); err != nil {
-		return domain.Competitor{}, errors.Wrap(err, 0)
-	}
-
-	competitor, err = uc.Repo.StoreCompetitor(ctx, nil, competitor)
-	if err != nil {
-		return domain.Competitor{}, errors.Wrap(err, 0)
-	}
-
-	uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorEnteredEvent{
-		CompetitorID: competitorID,
-		CategoryID:   competitor.CategoryID,
-	})
-	if competitor.WithdrawnFromFinals {
-		uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorWithdrewFromFinalsEvent{
-			CompetitorID: competitorID,
-		})
-	} else {
-		uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorReenteredFinalsEvent{
-			CompetitorID: competitorID,
-		})
-	}
-	uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorPublicInfoUpdatedEvent{
-		CompetitorID:        competitor.ID,
-		CategoryID:          competitor.CategoryID,
-		Name:                competitor.Name,
-		WithdrawnFromFinals: competitor.WithdrawnFromFinals,
-		Disqualified:        competitor.Disqualified,
-		ScrubbedAt:          competitor.ScrubbedAt,
-	})
-
-	return withResult(competitor, uc.ResultKeeper), nil
 }
 
 func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID domain.CompetitorID, patch domain.CompetitorPatch) (domain.Competitor, error) {

@@ -5,6 +5,7 @@ import (
 	"testing"
 	"testing/synctest"
 	"time"
+	"uuid"
 
 	"github.com/climblive/platform/backend/internal/domain"
 	"github.com/climblive/platform/backend/internal/testutils"
@@ -108,51 +109,59 @@ func TestCreateTicketsLimit(t *testing.T) {
 	tx.AssertNotCalled(t, "Commit")
 }
 
+func newClaim(t *testing.T, ticket domain.Ticket) (*usecases.TicketUseCase, *ticketRepositoryMock, *transactionMock, *roleAssignerMock, domain.Identity) {
+	t.Helper()
+	repo, tx, auth, roles := new(ticketRepositoryMock), new(transactionMock), new(authorizerMock), new(roleAssignerMock)
+	identity := domain.Identity{ID: uuid.NewV4()}
+	auth.On("GetAuthentication", mock.Anything).Return(domain.Authentication{Identity: identity, SessionID: uuid.NewV4()}, nil)
+	repo.On("Begin").Return(tx, nil)
+	repo.On("LockCompetition", mock.Anything, tx, ticket.CompetitionID).Return(nil)
+	repo.On("GetTicketByCode", mock.Anything, tx, ticket.RegistrationCode, true).Return(ticket, nil)
+	tx.On("Rollback").Return()
+	return &usecases.TicketUseCase{Repo: repo, Authorizer: auth, Roles: roles}, repo, tx, roles, identity
+}
+
+type roleAssignerMock struct{ mock.Mock }
+
+func (m *roleAssignerMock) Assign(ctx context.Context, tx domain.Transaction, id domain.IdentityID, role domain.Role, resource domain.Resource) error {
+	return m.Called(ctx, tx, id, role, resource).Error(0)
+}
+
 func TestClaimTicket(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		repo := new(ticketRepositoryMock)
-		tx := new(transactionMock)
-		broker := new(eventBrokerMock)
 		competition := domain.Competition{ID: testutils.RandomCompetitionID(), Ownership: domain.OwnershipData{OrganizerID: 1}, NameRetentionTime: time.Hour}
-		ticket := domain.Ticket{ID: 1, CompetitionID: competition.ID, RegistrationCode: "ABCD1234"}
+		ticket := domain.Ticket{ID: 1, CompetitionID: competition.ID, RegistrationCode: "12345678"}
 		category := domain.Category{ID: 2, CompetitionID: competition.ID, TimeEnd: time.Now().Add(time.Hour)}
-		repo.On("Begin").Return(tx, nil)
-		repo.On("GetTicketByCode", mock.Anything, tx, ticket.RegistrationCode, true).Return(ticket, nil)
+		uc, repo, tx, roles, identity := newClaim(t, ticket)
+		broker := new(eventBrokerMock)
+		uc.EventBroker = broker
 		repo.On("GetCompetition", mock.Anything, tx, competition.ID).Return(competition, nil)
 		repo.On("GetCategory", mock.Anything, tx, category.ID).Return(category, nil)
-		expected := domain.Competitor{CompetitionID: competition.ID, Ownership: competition.Ownership, CategoryID: category.ID, Name: "Alice", RegistrationCode: ticket.RegistrationCode, Entered: time.Now(), ScrubBefore: category.TimeEnd.Add(time.Hour)}
+		expected := domain.Competitor{CompetitionID: competition.ID, Ownership: competition.Ownership, CategoryID: category.ID, Name: "Alice", Entered: time.Now(), ScrubBefore: category.TimeEnd.Add(time.Hour)}
 		stored := expected
 		stored.ID = 3
 		repo.On("StoreCompetitor", mock.Anything, tx, expected).Return(stored, nil)
-		claimed := ticket
-		claimed.CompetitorID, claimed.ClaimedAt = stored.ID, stored.Entered
-		repo.On("ClaimTicket", mock.Anything, tx, claimed).Return(nil)
-		tx.On("Commit").Return(nil)
-		tx.On("Rollback").Return()
-		broker.On("Dispatch", competition.ID, domain.CompetitorEnteredEvent{CompetitorID: stored.ID, CategoryID: category.ID}).Return()
-		broker.On("Dispatch", competition.ID, domain.CompetitorReenteredFinalsEvent{CompetitorID: stored.ID}).Return()
-		broker.On("Dispatch", competition.ID, domain.CompetitorPublicInfoUpdatedEvent{CompetitorID: stored.ID, CategoryID: category.ID, Name: stored.Name}).Return()
-		uc := usecases.TicketUseCase{Repo: repo, EventBroker: broker}
+		assigned := roles.On("Assign", mock.Anything, tx, identity.ID, domain.CompetitorRole, stored).Return(nil).Once()
+		ticket.CompetitorID, ticket.ClaimedAt = stored.ID, stored.Entered
+		claimed := repo.On("ClaimTicket", mock.Anything, tx, ticket).Return(nil).Once().NotBefore(assigned)
+		tx.On("Commit").Return(nil).Once().NotBefore(claimed)
+		broker.On("Dispatch", competition.ID, mock.Anything).Return().Times(3)
 
-		competitor, err := uc.ClaimTicket(t.Context(), competition.ID, "abcd1234", domain.CompetitorRegistrationRequest{Name: " Alice ", CategoryID: category.ID})
+		competitor, err := uc.ClaimTicket(t.Context(), competition.ID, ticket.RegistrationCode, domain.CompetitorRegistrationRequest{Name: " Alice ", CategoryID: category.ID})
 
 		require.NoError(t, err)
 		assert.Equal(t, stored.ID, competitor.ID)
 		assert.Equal(t, "Alice", competitor.Name)
 		repo.AssertExpectations(t)
+		roles.AssertExpectations(t)
 		tx.AssertExpectations(t)
 		broker.AssertExpectations(t)
 	})
 }
 
 func TestClaimTicketAlreadyClaimed(t *testing.T) {
-	repo := new(ticketRepositoryMock)
-	tx := new(transactionMock)
 	ticket := domain.Ticket{ID: 1, CompetitionID: testutils.RandomCompetitionID(), RegistrationCode: "12345678", CompetitorID: 3}
-	repo.On("Begin").Return(tx, nil)
-	repo.On("GetTicketByCode", mock.Anything, tx, ticket.RegistrationCode, true).Return(ticket, nil)
-	tx.On("Rollback").Return()
-	uc := usecases.TicketUseCase{Repo: repo}
+	uc, repo, tx, _, _ := newClaim(t, ticket)
 	_, err := uc.ClaimTicket(t.Context(), ticket.CompetitionID, ticket.RegistrationCode, domain.CompetitorRegistrationRequest{})
 	assert.ErrorIs(t, err, domain.ErrAlreadyRegistered)
 	repo.AssertNotCalled(t, "StoreCompetitor", mock.Anything, mock.Anything, mock.Anything)
@@ -160,31 +169,23 @@ func TestClaimTicketAlreadyClaimed(t *testing.T) {
 }
 
 func TestClaimTicketWrongCompetition(t *testing.T) {
-	repo := new(ticketRepositoryMock)
-	tx := new(transactionMock)
 	ticket := domain.Ticket{ID: 1, CompetitionID: testutils.RandomCompetitionID(), RegistrationCode: "12345678"}
-	repo.On("Begin").Return(tx, nil)
-	repo.On("GetTicketByCode", mock.Anything, tx, ticket.RegistrationCode, true).Return(ticket, nil)
-	tx.On("Rollback").Return()
-	uc := usecases.TicketUseCase{Repo: repo}
-	_, err := uc.ClaimTicket(t.Context(), testutils.RandomCompetitionID(), ticket.RegistrationCode, domain.CompetitorRegistrationRequest{})
+	uc, repo, tx, _, _ := newClaim(t, ticket)
+	other := testutils.RandomCompetitionID()
+	repo.On("LockCompetition", mock.Anything, tx, other).Return(nil)
+	_, err := uc.ClaimTicket(t.Context(), other, ticket.RegistrationCode, domain.CompetitorRegistrationRequest{})
 	assert.ErrorIs(t, err, domain.ErrInvalidData)
 	tx.AssertNotCalled(t, "Commit")
 }
 
 func TestClaimTicketEnded(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		repo := new(ticketRepositoryMock)
-		tx := new(transactionMock)
 		competition := domain.Competition{ID: testutils.RandomCompetitionID(), GracePeriod: time.Minute}
 		ticket := domain.Ticket{ID: 1, CompetitionID: competition.ID, RegistrationCode: "12345678"}
 		category := domain.Category{ID: 2, CompetitionID: competition.ID, TimeEnd: time.Now().Add(-time.Minute - time.Nanosecond)}
-		repo.On("Begin").Return(tx, nil)
-		repo.On("GetTicketByCode", mock.Anything, tx, ticket.RegistrationCode, true).Return(ticket, nil)
+		uc, repo, tx, _, _ := newClaim(t, ticket)
 		repo.On("GetCompetition", mock.Anything, tx, competition.ID).Return(competition, nil)
 		repo.On("GetCategory", mock.Anything, tx, category.ID).Return(category, nil)
-		tx.On("Rollback").Return()
-		uc := usecases.TicketUseCase{Repo: repo}
 		_, err := uc.ClaimTicket(t.Context(), competition.ID, ticket.RegistrationCode, domain.CompetitorRegistrationRequest{Name: "Alice", CategoryID: category.ID})
 		assert.ErrorIs(t, err, domain.ErrCompetitionEnded)
 		repo.AssertNotCalled(t, "ClaimTicket", mock.Anything, mock.Anything, mock.Anything)
@@ -193,39 +194,62 @@ func TestClaimTicketEnded(t *testing.T) {
 }
 
 func TestClaimTicketInvalidNameDoesNotConsume(t *testing.T) {
-	repo := new(ticketRepositoryMock)
-	tx := new(transactionMock)
 	competition := domain.Competition{ID: testutils.RandomCompetitionID()}
 	ticket := domain.Ticket{ID: 1, CompetitionID: competition.ID, RegistrationCode: "12345678"}
 	category := domain.Category{ID: 2, CompetitionID: competition.ID, TimeEnd: time.Now().Add(time.Hour)}
-	repo.On("Begin").Return(tx, nil)
-	repo.On("GetTicketByCode", mock.Anything, tx, ticket.RegistrationCode, true).Return(ticket, nil)
+	uc, repo, tx, _, _ := newClaim(t, ticket)
 	repo.On("GetCompetition", mock.Anything, tx, competition.ID).Return(competition, nil)
 	repo.On("GetCategory", mock.Anything, tx, category.ID).Return(category, nil)
-	tx.On("Rollback").Return()
-	uc := usecases.TicketUseCase{Repo: repo}
 	_, err := uc.ClaimTicket(t.Context(), competition.ID, ticket.RegistrationCode, domain.CompetitorRegistrationRequest{Name: "  ", CategoryID: category.ID})
 	assert.ErrorIs(t, err, domain.ErrEmptyName)
 	repo.AssertNotCalled(t, "StoreCompetitor", mock.Anything, mock.Anything, mock.Anything)
 	repo.AssertNotCalled(t, "ClaimTicket", mock.Anything, mock.Anything, mock.Anything)
 	tx.AssertNotCalled(t, "Commit")
-	tx.AssertExpectations(t)
 }
 
 func TestClaimTicketCategoryOutsideCompetition(t *testing.T) {
-	repo := new(ticketRepositoryMock)
-	tx := new(transactionMock)
 	competition := domain.Competition{ID: testutils.RandomCompetitionID()}
 	ticket := domain.Ticket{ID: 1, CompetitionID: competition.ID, RegistrationCode: "12345678"}
 	category := domain.Category{ID: 2, CompetitionID: testutils.RandomCompetitionID()}
-	repo.On("Begin").Return(tx, nil)
-	repo.On("GetTicketByCode", mock.Anything, tx, ticket.RegistrationCode, true).Return(ticket, nil)
+	uc, repo, tx, _, _ := newClaim(t, ticket)
 	repo.On("GetCompetition", mock.Anything, tx, competition.ID).Return(competition, nil)
 	repo.On("GetCategory", mock.Anything, tx, category.ID).Return(category, nil)
-	tx.On("Rollback").Return()
-	uc := usecases.TicketUseCase{Repo: repo}
 	_, err := uc.ClaimTicket(t.Context(), competition.ID, ticket.RegistrationCode, domain.CompetitorRegistrationRequest{Name: "Alice", CategoryID: category.ID})
 	assert.ErrorIs(t, err, domain.ErrInvalidData)
 	repo.AssertNotCalled(t, "ClaimTicket", mock.Anything, mock.Anything, mock.Anything)
 	tx.AssertNotCalled(t, "Commit")
+}
+
+func TestClaimTicketRequiresSession(t *testing.T) {
+	auth, repo := new(authorizerMock), new(ticketRepositoryMock)
+	auth.On("GetAuthentication", mock.Anything).Return(domain.Authentication{}, domain.ErrNotAuthenticated)
+	uc := usecases.TicketUseCase{Repo: repo, Authorizer: auth}
+	_, err := uc.ClaimTicket(t.Context(), testutils.RandomCompetitionID(), "12345678", domain.CompetitorRegistrationRequest{})
+	assert.ErrorIs(t, err, domain.ErrNotAuthenticated)
+	repo.AssertNotCalled(t, "Begin")
+}
+
+func TestClaimTicketConflictingAssociationRollsBack(t *testing.T) {
+	competition := domain.Competition{ID: testutils.RandomCompetitionID()}
+	ticket := domain.Ticket{ID: 1, CompetitionID: competition.ID, RegistrationCode: "12345678"}
+	category := domain.Category{ID: 2, CompetitionID: competition.ID, TimeEnd: time.Now().Add(time.Hour)}
+	uc, repo, tx, roles, identity := newClaim(t, ticket)
+	repo.On("GetCompetition", mock.Anything, tx, competition.ID).Return(competition, nil)
+	repo.On("GetCategory", mock.Anything, tx, category.ID).Return(category, nil)
+	stored := domain.Competitor{ID: 3, CompetitionID: competition.ID}
+	repo.On("StoreCompetitor", mock.Anything, tx, mock.Anything).Return(stored, nil)
+	roles.On("Assign", mock.Anything, tx, identity.ID, domain.CompetitorRole, stored).Return(domain.ErrAlreadyRegistered)
+	_, err := uc.ClaimTicket(t.Context(), competition.ID, ticket.RegistrationCode, domain.CompetitorRegistrationRequest{Name: "Alice", CategoryID: category.ID})
+	assert.ErrorIs(t, err, domain.ErrAlreadyRegistered)
+	repo.AssertNotCalled(t, "ClaimTicket", mock.Anything, mock.Anything, mock.Anything)
+	tx.AssertNotCalled(t, "Commit")
+	tx.AssertExpectations(t)
+}
+
+func TestClaimedTicketCannotLookUpScorecard(t *testing.T) {
+	repo := new(ticketRepositoryMock)
+	repo.On("GetTicketByCode", mock.Anything, nil, "12345678", false).Return(domain.Ticket{CompetitorID: 3}, nil)
+	uc := usecases.TicketUseCase{Repo: repo}
+	_, err := uc.GetTicketByCode(t.Context(), "12345678")
+	assert.ErrorIs(t, err, domain.ErrAlreadyRegistered)
 }

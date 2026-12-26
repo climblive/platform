@@ -1,6 +1,6 @@
-import type { AxiosInstance, RawAxiosRequestHeaders } from "axios";
+import type { AxiosInstance } from "axios";
 import axios from "axios";
-import { z } from "zod/v4";
+import { z } from "@climblive/lib/utils";
 import {
   competitionSchema,
   scoreboardEntrySchema,
@@ -35,30 +35,9 @@ import { userSchema } from "./models/user";
 import { ticketSchema } from "./models/ticket";
 import { identitySchema } from "./models/identity";
 
-interface ApiCredentialsProvider {
-  getAuthHeaders(): RawAxiosRequestHeaders;
-}
-
-export class CompetitorCredentialsProvider implements ApiCredentialsProvider {
-  private registrationCode: string;
-
-  constructor(registrationCode: string) {
-    this.registrationCode = registrationCode;
-  }
-
-  getAuthHeaders = (): RawAxiosRequestHeaders => {
-    const headers: RawAxiosRequestHeaders = {};
-
-    headers["Authorization"] = `Regcode ${this.registrationCode}`;
-
-    return headers;
-  };
-}
-
 export class ApiClient {
   private static instance: ApiClient;
   private axiosInstance: AxiosInstance;
-  private credentialsProvider: ApiCredentialsProvider | undefined;
 
   private constructor() {
     this.axiosInstance = axios.create({
@@ -75,13 +54,19 @@ export class ApiClient {
     return ApiClient.instance;
   }
 
-  setCredentialsProvider = (credentialsProvider: ApiCredentialsProvider) => {
-    this.credentialsProvider = credentialsProvider;
-  };
-
   getCurrentIdentity = async () => {
     const result = await this.axiosInstance.get("/auth/identity");
     return identitySchema.parse(result.data);
+  };
+
+  establishAnonymousSession = async () => {
+    const result = await this.axiosInstance.post("/auth/anonymous");
+    return identitySchema.parse(result.data);
+  };
+
+  getMyScorecards = async () => {
+    const result = await this.axiosInstance.get("/scorecards");
+    return z.array(competitorSchema).parse(result.data);
   };
 
   signInCognito = async (token: string) => {
@@ -97,27 +82,15 @@ export class ApiClient {
   getSelf = async () => {
     const endpoint = "/users/self";
 
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
-
-    return userSchema.parse(result.data);
-  };
-
-  findCompetitor = async (registrationCode: string) => {
-    const endpoint = `/codes/${registrationCode}/competitor`;
-
     const result = await this.axiosInstance.get(endpoint);
 
-    return competitorSchema.parse(result.data);
+    return userSchema.parse(result.data);
   };
 
   getCompetitor = async (id: number) => {
     const endpoint = `/competitors/${id}`;
 
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.get(endpoint);
 
     return competitorSchema.parse(result.data);
   };
@@ -125,9 +98,7 @@ export class ApiClient {
   getPointValuesByCompetitor = async (id: number) => {
     const endpoint = `/competitors/${id}/points`;
 
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.get(endpoint);
 
     return z.array(pointValueSchema).parse(result.data);
   };
@@ -135,32 +106,15 @@ export class ApiClient {
   getCompetitorsByCompetition = async (competitionId: string) => {
     const endpoint = `/competitions/${competitionId}/competitors`;
 
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.get(endpoint);
 
     return z.array(competitorSchema).parse(result.data);
-  };
-
-  registerCompetitor = async (
-    id: number,
-    request: CompetitorRegistrationRequest,
-  ) => {
-    const endpoint = `/competitors/${id}:register`;
-
-    const result = await this.axiosInstance.post(endpoint, request, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
-
-    return competitorSchema.parse(result.data);
   };
 
   patchCompetitor = async (id: number, patch: CompetitorPatch) => {
     const endpoint = `/competitors/${id}`;
 
-    const result = await this.axiosInstance.patch(endpoint, patch, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.patch(endpoint, patch);
 
     return competitorSchema.parse(result.data);
   };
@@ -168,9 +122,7 @@ export class ApiClient {
   scrubCompetitor = async (id: number) => {
     const endpoint = `/competitors/${id}/scrub`;
 
-    const result = await this.axiosInstance.post(endpoint, null, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.post(endpoint, null);
 
     return competitorSchema.parse(result.data);
   };
@@ -191,9 +143,6 @@ export class ApiClient {
   getTicketsByCompetition = async (competitionId: string) => {
     const result = await this.axiosInstance.get(
       `/competitions/${competitionId}/tickets`,
-      {
-        headers: this.credentialsProvider?.getAuthHeaders(),
-      },
     );
     return z.array(ticketSchema).parse(result.data);
   };
@@ -202,9 +151,6 @@ export class ApiClient {
     const result = await this.axiosInstance.post(
       `/competitions/${competitionId}/tickets`,
       args,
-      {
-        headers: this.credentialsProvider?.getAuthHeaders(),
-      },
     );
     return z.array(ticketSchema).parse(result.data);
   };
@@ -217,9 +163,6 @@ export class ApiClient {
     const result = await this.axiosInstance.post(
       `/competitions/${competitionId}/tickets/${code}:claim`,
       request,
-      {
-        headers: this.credentialsProvider?.getAuthHeaders(),
-      },
     );
     return competitorSchema.parse(result.data);
   };
@@ -227,9 +170,7 @@ export class ApiClient {
   getCompetitionsByUser = async (userId: number) => {
     const endpoint = `/users/${userId}/competitions`;
 
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.get(endpoint);
 
     return z.array(competitionSchema).parse(result.data);
   };
@@ -240,9 +181,7 @@ export class ApiClient {
   ) => {
     const endpoint = `/organizers/${organizerId}/competitions`;
 
-    const result = await this.axiosInstance.post(endpoint, template, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.post(endpoint, template);
 
     return competitionSchema.parse(result.data);
   };
@@ -250,9 +189,7 @@ export class ApiClient {
   patchCompetition = async (id: string, patch: CompetitionPatch) => {
     const endpoint = `/competitions/${id}`;
 
-    const result = await this.axiosInstance.patch(endpoint, patch, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.patch(endpoint, patch);
 
     return competitionSchema.parse(result.data);
   };
@@ -263,9 +200,7 @@ export class ApiClient {
   ) => {
     const endpoint = `/competitions/${competitionId}:duplicate`;
 
-    const result = await this.axiosInstance.post(endpoint, request, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.post(endpoint, request);
 
     return competitionSchema.parse(result.data);
   };
@@ -273,9 +208,7 @@ export class ApiClient {
   archiveCompetition = async (competitionId: string) => {
     const endpoint = `/competitions/${competitionId}:archive`;
 
-    const result = await this.axiosInstance.post(endpoint, undefined, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.post(endpoint, undefined);
 
     return competitionSchema.parse(result.data);
   };
@@ -283,9 +216,7 @@ export class ApiClient {
   restoreCompetition = async (competitionId: string) => {
     const endpoint = `/competitions/${competitionId}:restore`;
 
-    const result = await this.axiosInstance.post(endpoint, undefined, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.post(endpoint, undefined);
 
     return competitionSchema.parse(result.data);
   };
@@ -296,13 +227,7 @@ export class ApiClient {
   ) => {
     const endpoint = `/competitions/${competitionId}:transfer`;
 
-    const result = await this.axiosInstance.post(
-      endpoint,
-      { newOrganizerId },
-      {
-        headers: this.credentialsProvider?.getAuthHeaders(),
-      },
-    );
+    const result = await this.axiosInstance.post(endpoint, { newOrganizerId });
 
     return competitionSchema.parse(result.data);
   };
@@ -310,9 +235,7 @@ export class ApiClient {
   getProblem = async (problemId: number) => {
     const endpoint = `/problems/${problemId}`;
 
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.get(endpoint);
 
     return problemSchema.parse(result.data);
   };
@@ -328,9 +251,7 @@ export class ApiClient {
   createProblem = async (competitionId: string, template: ProblemTemplate) => {
     const endpoint = `/competitions/${competitionId}/problems`;
 
-    const result = await this.axiosInstance.post(endpoint, template, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.post(endpoint, template);
 
     return problemSchema.parse(result.data);
   };
@@ -338,9 +259,7 @@ export class ApiClient {
   patchProblem = async (id: number, patch: ProblemPatch) => {
     const endpoint = `/problems/${id}`;
 
-    const result = await this.axiosInstance.patch(endpoint, patch, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.patch(endpoint, patch);
 
     return problemSchema.parse(result.data);
   };
@@ -348,17 +267,13 @@ export class ApiClient {
   deleteProblem = async (id: number) => {
     const endpoint = `/problems/${id}`;
 
-    await this.axiosInstance.delete(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    await this.axiosInstance.delete(endpoint);
   };
 
   getCategory = async (categoryId: number) => {
     const endpoint = `/categories/${categoryId}`;
 
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.get(endpoint);
 
     return categorySchema.parse(result.data);
   };
@@ -377,9 +292,7 @@ export class ApiClient {
   ) => {
     const endpoint = `/competitions/${competitionId}/categories`;
 
-    const result = await this.axiosInstance.post(endpoint, template, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.post(endpoint, template);
 
     return categorySchema.parse(result.data);
   };
@@ -387,17 +300,13 @@ export class ApiClient {
   deleteCategory = async (id: number) => {
     const endpoint = `/categories/${id}`;
 
-    await this.axiosInstance.delete(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    await this.axiosInstance.delete(endpoint);
   };
 
   patchCategory = async (id: number, patch: CategoryPatch) => {
     const endpoint = `/categories/${id}`;
 
-    const result = await this.axiosInstance.patch(endpoint, patch, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.patch(endpoint, patch);
 
     return categorySchema.parse(result.data);
   };
@@ -405,9 +314,7 @@ export class ApiClient {
   getTicksByCompetitor = async (competitorId: number) => {
     const endpoint = `/competitors/${competitorId}/ticks`;
 
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.get(endpoint);
 
     return z.array(tickSchema).parse(result.data);
   };
@@ -415,9 +322,7 @@ export class ApiClient {
   getTicksByCompetition = async (competitionId: string) => {
     const endpoint = `/competitions/${competitionId}/ticks`;
 
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.get(endpoint);
 
     return z.array(tickSchema).parse(result.data);
   };
@@ -428,9 +333,7 @@ export class ApiClient {
   ) => {
     const endpoint = `/competitors/${competitorId}/ticks`;
 
-    const result = await this.axiosInstance.put(endpoint, tick, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.put(endpoint, tick);
 
     return tickSchema.parse(result.data);
   };
@@ -438,9 +341,7 @@ export class ApiClient {
   deleteTick = async (tickId: number) => {
     const endpoint = `/ticks/${tickId}`;
 
-    await this.axiosInstance.delete(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    await this.axiosInstance.delete(endpoint);
   };
 
   getScoreboard = async (competitionId: string) => {
@@ -454,9 +355,7 @@ export class ApiClient {
   getScoreEnginesByCompetition = async (competitionId: CompetitionID) => {
     const endpoint = `/competitions/${competitionId}/score-engines`;
 
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.get(endpoint);
 
     return z.array(scoreEngineDescriptorSchema).parse(result.data);
   };
@@ -464,9 +363,7 @@ export class ApiClient {
   getScoreEngines = async () => {
     const endpoint = "/score-engines";
 
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.get(endpoint);
 
     return z.array(scoreEngineDescriptorSchema).parse(result.data);
   };
@@ -477,9 +374,7 @@ export class ApiClient {
   ) => {
     const endpoint = `/competitions/${competitionId}:start-score-engine`;
 
-    const result = await this.axiosInstance.post(endpoint, args, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.post(endpoint, args);
 
     return z.string().uuid().parse(result.data);
   };
@@ -487,17 +382,13 @@ export class ApiClient {
   stopScoreEngine = async (instanceId: ScoreEngineInstanceID) => {
     const endpoint = `/score-engines/${instanceId}:stop`;
 
-    await this.axiosInstance.post(endpoint, undefined, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    await this.axiosInstance.post(endpoint, undefined);
   };
 
   getRaffle = async (raffleId: number) => {
     const endpoint = `/raffles/${raffleId}`;
 
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.get(endpoint);
 
     return raffleSchema.parse(result.data);
   };
@@ -505,9 +396,7 @@ export class ApiClient {
   getRaffles = async (competitionId: string) => {
     const endpoint = `/competitions/${competitionId}/raffles`;
 
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.get(endpoint);
 
     return z.array(raffleSchema).parse(result.data);
   };
@@ -515,9 +404,7 @@ export class ApiClient {
   createRaffle = async (competitionId: string) => {
     const endpoint = `/competitions/${competitionId}/raffles`;
 
-    const result = await this.axiosInstance.post(endpoint, undefined, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.post(endpoint, undefined);
 
     return raffleSchema.parse(result.data);
   };
@@ -525,17 +412,13 @@ export class ApiClient {
   deleteRaffle = async (raffleId: number) => {
     const endpoint = `/raffles/${raffleId}`;
 
-    await this.axiosInstance.delete(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    await this.axiosInstance.delete(endpoint);
   };
 
   drawRaffleWinner = async (raffleId: number) => {
     const endpoint = `/raffles/${raffleId}:draw-winner`;
 
-    const result = await this.axiosInstance.post(endpoint, undefined, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.post(endpoint, undefined);
 
     return raffleWinnerSchema.parse(result.data);
   };
@@ -543,9 +426,7 @@ export class ApiClient {
   getRaffleWinners = async (raffleId: number) => {
     const endpoint = `/raffles/${raffleId}/winners`;
 
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.get(endpoint);
 
     return z.array(raffleWinnerSchema).parse(result.data);
   };
@@ -553,9 +434,7 @@ export class ApiClient {
   createOrganizer = async (template: OrganizerTemplate) => {
     const endpoint = "/organizers";
 
-    const result = await this.axiosInstance.post(endpoint, template, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.post(endpoint, template);
 
     return organizerSchema.parse(result.data);
   };
@@ -563,9 +442,7 @@ export class ApiClient {
   getOrganizer = async (organizerId: number) => {
     const endpoint = `/organizers/${organizerId}`;
 
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.get(endpoint);
 
     return organizerSchema.parse(result.data);
   };
@@ -573,9 +450,7 @@ export class ApiClient {
   patchOrganizer = async (organizerId: number, patch: OrganizerPatch) => {
     const endpoint = `/organizers/${organizerId}`;
 
-    const result = await this.axiosInstance.patch(endpoint, patch, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.patch(endpoint, patch);
 
     return organizerSchema.parse(result.data);
   };
@@ -583,9 +458,7 @@ export class ApiClient {
   getOrganizerInvites = async (organizerId: number) => {
     const endpoint = `/organizers/${organizerId}/invites`;
 
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.get(endpoint);
 
     return z.array(organizerInviteSchema).parse(result.data);
   };
@@ -593,7 +466,7 @@ export class ApiClient {
   getOrganizerInvite = async (inviteId: OrganizerInviteID) => {
     const endpoint = `/invites/${inviteId}`;
 
-    const result = await this.axiosInstance.get(endpoint, {});
+    const result = await this.axiosInstance.get(endpoint);
 
     return organizerInviteSchema.parse(result.data);
   };
@@ -601,25 +474,19 @@ export class ApiClient {
   deleteOrganizerInvite = async (inviteId: OrganizerInviteID) => {
     const endpoint = `/invites/${inviteId}`;
 
-    await this.axiosInstance.delete(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    await this.axiosInstance.delete(endpoint);
   };
 
   acceptOrganizerInvite = async (inviteId: OrganizerInviteID) => {
     const endpoint = `/invites/${inviteId}:accept`;
 
-    await this.axiosInstance.post(endpoint, undefined, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    await this.axiosInstance.post(endpoint, undefined);
   };
 
   createOrganizerInvite = async (organizerId: number) => {
     const endpoint = `/organizers/${organizerId}/invites`;
 
-    const result = await this.axiosInstance.post(endpoint, undefined, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.post(endpoint, undefined);
 
     return organizerInviteSchema.parse(result.data);
   };
@@ -627,9 +494,7 @@ export class ApiClient {
   getUsersByOrganizer = async (organizerId: number) => {
     const endpoint = `/organizers/${organizerId}/users`;
 
-    const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
+    const result = await this.axiosInstance.get(endpoint);
 
     return z.array(userSchema).parse(result.data);
   };
@@ -638,7 +503,6 @@ export class ApiClient {
     const endpoint = `/competitions/${competitionId}/results`;
 
     const result = await this.axiosInstance.get(endpoint, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
       responseType: "blob",
     });
 
@@ -648,7 +512,7 @@ export class ApiClient {
   getHealth = async () => {
     const endpoint = "/health";
 
-    const result = await this.axiosInstance.get(endpoint, {});
+    const result = await this.axiosInstance.get(endpoint);
 
     return z.array(serviceStatusSchema).parse(result.data);
   };
@@ -656,7 +520,7 @@ export class ApiClient {
   getVersion = async () => {
     const endpoint = "/version";
 
-    const result = await this.axiosInstance.get(endpoint, {});
+    const result = await this.axiosInstance.get(endpoint);
 
     return z.string().parse(result.data);
   };

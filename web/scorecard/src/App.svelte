@@ -1,35 +1,25 @@
 <script lang="ts">
-  import EditProfile from "@/pages/EditProfile.svelte";
   import Loading from "@/pages/Loading.svelte";
-  import Register from "@/pages/Register.svelte";
-  import Scorecard from "@/pages/Scorecard.svelte";
   import Start from "@/pages/Start.svelte";
-  import { type ScorecardSession } from "@/types";
-  import { authenticateCompetitor } from "@/utils/auth";
+  import OpenScorecard from "@/pages/OpenScorecard.svelte";
+  import TicketRegistration from "@/pages/TicketRegistration.svelte";
+  import type { ScorecardSession } from "@/types";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/toast/toast.js";
   import { ErrorBoundary, EventsProvider } from "@climblive/lib/components";
-  import { HOUR, MINUTE } from "@climblive/lib/queries";
-  import { extractCodeFromPath } from "@climblive/lib/utils";
+  import { HOUR, MINUTE, resolveCurrentIdentity } from "@climblive/lib/queries";
   import { QueryClient, QueryClientProvider } from "@tanstack/svelte-query";
   import { SvelteQueryDevtools } from "@tanstack/svelte-query-devtools";
   import { onMount, setContext } from "svelte";
-  import { Route, Router, navigate } from "svelte-routing";
+  import { Route, Router } from "svelte-routing";
   import { writable } from "svelte/store";
-  import { ZodError } from "zod/v4";
-
-  let authenticating = $state(true);
 
   const session = writable<ScorecardSession>({
     competitorId: NaN,
     competitionId: "",
-    registrationCode: "",
-    expiryTime: new Date(0),
   });
-
   setContext("scorecardSession", session);
-
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -39,87 +29,86 @@
       },
     },
   });
-
-  const authenticate = async (code: string) => {
-    try {
-      const { competitor } = await authenticateCompetitor(
-        code,
-        queryClient,
-        session,
-      );
-
-      if (!competitor?.entered) {
-        navigate(`/${code}/register`);
-      }
-    } catch (e) {
-      if (e instanceof ZodError) {
-        // eslint-disable-next-line no-console
-        console.error(e);
-      }
-
-      navigate("/");
-    } finally {
-      authenticating = false;
-    }
-  };
-
-  const parseCodeFromUrl = () => {
-    const result = window.location.pathname.match(
-      /^\/([0-9a-zA-Z]{8})(\/.*)?$/,
-    );
-
-    if (result) {
-      authenticate(result[1]);
-    } else {
-      authenticating = false;
-      navigate("/");
-    }
-  };
-
-  parseCodeFromUrl();
-
-  let compatibilityIgnored = $state(false);
-  let code = $state<string>();
-
+  let ready = $state(false);
+  let error = $state(false);
+  const basicPath = `/failsafe${location.pathname === "/" ? "" : location.pathname}`;
+  const compatibilityIgnored = sessionStorage.getItem("compat") === "ignore";
   onMount(() => {
-    compatibilityIgnored = sessionStorage.getItem("compat") === "ignore";
-
-    const extractedCode = extractCodeFromPath();
-
-    if (extractedCode) {
-      code = extractedCode;
-    }
+    resolveCurrentIdentity(queryClient)
+      .then(() => {
+        ready = true;
+      })
+      .catch(() => {
+        error = true;
+      });
   });
 </script>
 
 <ErrorBoundary>
   <wa-toast placement="bottom-end"></wa-toast>
-
   <QueryClientProvider client={queryClient}>
     {#if compatibilityIgnored}
       <wa-callout variant="neutral" appearance="outlined filled">
         <wa-icon slot="icon" name="life-ring"></wa-icon>
         If you experience issues with the app you can
-        <a href={code ? `/failsafe/${code}` : "/failsafe"}>
-          try a basic version
-        </a> instead.
+        <a href={basicPath}>try a basic version</a> instead.
       </wa-callout>
     {/if}
-    {#if authenticating}
+    {#if error}
+      <p role="alert">
+        Unable to check this device’s session. <a href={location.href}>
+          Try again
+        </a>.
+      </p>
+    {:else if !ready}
       <Loading />
     {:else}
       <EventsProvider>
         <Router>
-          <Route path="/:code/register"><Register /></Route>
-          <Route path="/:code/edit"><EditProfile /></Route>
-          <Route path="/:code"><Scorecard /></Route>
+          <Route path="/scorecards/:competitorId/edit">
+            {#snippet children({
+              params,
+            }: {
+              params: { competitorId: string };
+            })}
+              {#key params.competitorId}<OpenScorecard
+                  competitorId={Number(params.competitorId)}
+                  edit
+                />{/key}
+            {/snippet}
+          </Route>
+          <Route path="/scorecards/:competitorId">
+            {#snippet children({
+              params,
+            }: {
+              params: { competitorId: string };
+            })}
+              {#key params.competitorId}<OpenScorecard
+                  competitorId={Number(params.competitorId)}
+                />{/key}
+            {/snippet}
+          </Route>
+          <Route path="/:code/register">
+            {#snippet children({
+              params,
+            }: {
+              params: { code: string };
+            })}<TicketRegistration code={params.code} />{/snippet}
+          </Route>
+          <Route path="/:code">
+            {#snippet children({
+              params,
+            }: {
+              params: { code: string };
+            })}<TicketRegistration code={params.code} />{/snippet}
+          </Route>
           <Route path="/"><Start /></Route>
         </Router>
       </EventsProvider>
     {/if}
-    {#if import.meta.env.DEV}
-      <SvelteQueryDevtools buttonPosition="bottom-right" />
-    {/if}
+    {#if import.meta.env.DEV}<SvelteQueryDevtools
+        buttonPosition="bottom-right"
+      />{/if}
   </QueryClientProvider>
 </ErrorBoundary>
 

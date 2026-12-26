@@ -39,6 +39,20 @@ type repositoryMock struct {
 	mock.Mock
 }
 
+func (m *repositoryMock) GetCompetitorsByIdentity(ctx context.Context, tx domain.Transaction, id domain.IdentityID) ([]domain.Competitor, error) {
+	args := m.Called(ctx, tx, id)
+	return args.Get(0).([]domain.Competitor), args.Error(1)
+}
+
+func (m *repositoryMock) GetIdentityCompetitorsByCompetition(ctx context.Context, tx domain.Transaction, id domain.CompetitionID) ([]domain.IdentityCompetitor, error) {
+	args := m.Called(ctx, tx, id)
+	return args.Get(0).([]domain.IdentityCompetitor), args.Error(1)
+}
+
+func (m *repositoryMock) AssignIdentityCompetitor(ctx context.Context, tx domain.Transaction, id domain.IdentityID, competitionID domain.CompetitionID, competitorID domain.CompetitorID) error {
+	return m.Called(ctx, tx, id, competitionID, competitorID).Error(0)
+}
+
 func (m *repositoryMock) LockCompetition(ctx context.Context, tx domain.Transaction, id domain.CompetitionID) error {
 	return m.Called(ctx, tx, id).Error(0)
 }
@@ -63,11 +77,6 @@ func (m *repositoryMock) Begin() (domain.Transaction, error) {
 
 func (m *repositoryMock) GetCompetitor(ctx context.Context, tx domain.Transaction, competitorID domain.CompetitorID) (domain.Competitor, error) {
 	args := m.Called(ctx, tx, competitorID)
-	return args.Get(0).(domain.Competitor), args.Error(1)
-}
-
-func (m *repositoryMock) GetCompetitorByCode(ctx context.Context, tx domain.Transaction, registrationCode string) (domain.Competitor, error) {
-	args := m.Called(ctx, tx, registrationCode)
 	return args.Get(0).(domain.Competitor), args.Error(1)
 }
 

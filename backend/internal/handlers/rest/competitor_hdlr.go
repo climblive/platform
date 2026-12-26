@@ -8,12 +8,11 @@ import (
 )
 
 type competitorUseCase interface {
+	GetMyScorecards(ctx context.Context) ([]domain.Competitor, error)
 	GetCompetitor(ctx context.Context, competitorID domain.CompetitorID) (domain.Competitor, error)
-	GetCompetitorByCode(ctx context.Context, registrationCode string) (domain.Competitor, error)
 	GetPointValues(ctx context.Context, competitorID domain.CompetitorID) ([]domain.PointValue, error)
 	GetCompetitorsByCategory(ctx context.Context, categoryID domain.CategoryID) ([]domain.Competitor, error)
 	GetCompetitorsByCompetition(ctx context.Context, competitionID domain.CompetitionID) ([]domain.Competitor, error)
-	RegisterCompetitor(ctx context.Context, competitorID domain.CompetitorID, request domain.CompetitorRegistrationRequest) (domain.Competitor, error)
 	PatchCompetitor(ctx context.Context, competitorID domain.CompetitorID, patch domain.CompetitorPatch) (domain.Competitor, error)
 	ScrubCompetitor(ctx context.Context, competitorID domain.CompetitorID) (domain.Competitor, error)
 	DeleteCompetitor(ctx context.Context, competitorID domain.CompetitorID) error
@@ -29,14 +28,22 @@ func InstallCompetitorHandler(mux *Mux, competitorUseCase competitorUseCase) {
 	}
 
 	mux.HandleFunc("GET", "/competitors/{competitorID}", handler.GetCompetitor)
+	mux.HandleFunc("GET", "/scorecards", handler.GetMyScorecards)
 	mux.HandleFunc("GET", "/competitors/{competitorID}/points", handler.GetPointValues)
-	mux.HandleFunc("GET", "/codes/{registrationCode}/competitor", handler.GetCompetitorByCode)
 	mux.HandleFunc("GET", "/categories/{categoryID}/competitors", handler.GetCompetitorsByCategory)
 	mux.HandleFunc("GET", "/competitions/{competitionID}/competitors", handler.GetCompetitorsByCompetition)
 	mux.HandleFunc("PATCH", "/competitors/{competitorID}", handler.PatchCompetitor)
-	mux.HandleFunc("POST", "/competitors/{competitorID}:register", handler.RegisterCompetitor)
 	mux.HandleFunc("POST", "/competitors/{competitorID}/scrub", handler.ScrubCompetitor)
 	mux.HandleFunc("DELETE", "/competitors/{competitorID}", handler.DeleteCompetitor)
+}
+
+func (hdlr *competitorHandler) GetMyScorecards(w http.ResponseWriter, r *http.Request) {
+	competitors, err := hdlr.competitorUseCase.GetMyScorecards(r.Context())
+	if err != nil {
+		handleError(w, err)
+		return
+	}
+	writeResponse(w, http.StatusOK, competitors)
 }
 
 func (hdlr *competitorHandler) GetPointValues(w http.ResponseWriter, r *http.Request) {
@@ -63,18 +70,6 @@ func (hdlr *competitorHandler) GetCompetitor(w http.ResponseWriter, r *http.Requ
 	}
 
 	competitor, err := hdlr.competitorUseCase.GetCompetitor(r.Context(), competitorID)
-	if err != nil {
-		handleError(w, err)
-		return
-	}
-
-	writeResponse(w, http.StatusOK, competitor)
-}
-
-func (hdlr *competitorHandler) GetCompetitorByCode(w http.ResponseWriter, r *http.Request) {
-	code := r.PathValue("registrationCode")
-
-	competitor, err := hdlr.competitorUseCase.GetCompetitorByCode(r.Context(), code)
 	if err != nil {
 		handleError(w, err)
 		return
@@ -113,27 +108,6 @@ func (hdlr *competitorHandler) GetCompetitorsByCompetition(w http.ResponseWriter
 	}
 
 	writeResponse(w, http.StatusOK, competitors)
-}
-
-func (hdlr *competitorHandler) RegisterCompetitor(w http.ResponseWriter, r *http.Request) {
-	competitorID, err := parseResourceID[domain.CompetitorID](r.PathValue("competitorID"))
-	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		return
-	}
-
-	var request domain.CompetitorRegistrationRequest
-	if !readJSON(w, r, &request) {
-		return
-	}
-
-	competitor, err := hdlr.competitorUseCase.RegisterCompetitor(r.Context(), competitorID, request)
-	if err != nil {
-		handleError(w, err)
-		return
-	}
-
-	writeResponse(w, http.StatusOK, competitor)
 }
 
 func (hdlr *competitorHandler) PatchCompetitor(w http.ResponseWriter, r *http.Request) {

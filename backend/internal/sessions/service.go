@@ -23,10 +23,40 @@ type Repository interface {
 	RenewSession(ctx context.Context, tx domain.Transaction, session domain.Session) error
 	RevokeSession(ctx context.Context, tx domain.Transaction, id domain.SessionID, now time.Time) error
 	GetIdentity(ctx context.Context, tx domain.Transaction, id domain.IdentityID) (domain.Identity, error)
+	InsertIdentity(ctx context.Context, tx domain.Transaction, identity domain.Identity) error
 }
 
 type Service struct {
 	Repo Repository
+}
+
+func (s *Service) Anonymous(ctx context.Context, previousSecret string) (domain.Session, domain.Identity, string, error) {
+	if previousSecret != "" {
+		session, identity, _, err := s.Resolve(ctx, previousSecret)
+		if err == nil {
+			return session, identity, previousSecret, nil
+		}
+		if !errors.Is(err, domain.ErrNotAuthenticated) {
+			return domain.Session{}, domain.Identity{}, "", err
+		}
+	}
+	tx, err := s.Repo.Begin()
+	if err != nil {
+		return domain.Session{}, domain.Identity{}, "", errors.Wrap(err, 0)
+	}
+	defer tx.Rollback()
+	identity := domain.Identity{ID: uuid.NewV4(), Email: "", CreatedAt: time.Now().UTC().Truncate(time.Second)}
+	if err := s.Repo.InsertIdentity(ctx, tx, identity); err != nil {
+		return domain.Session{}, domain.Identity{}, "", errors.Wrap(err, 0)
+	}
+	session, secret, err := s.Establish(ctx, tx, identity, previousSecret)
+	if err != nil {
+		return domain.Session{}, domain.Identity{}, "", err
+	}
+	if err := tx.Commit(); err != nil {
+		return domain.Session{}, domain.Identity{}, "", errors.Wrap(err, 0)
+	}
+	return session, identity, secret, nil
 }
 
 func Hash(secret string) ([32]byte, error) {
