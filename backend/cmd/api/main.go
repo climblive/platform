@@ -36,6 +36,7 @@ import (
 	"github.com/climblive/platform/backend/internal/scores"
 	"github.com/climblive/platform/backend/internal/scrubber"
 	"github.com/climblive/platform/backend/internal/sessions"
+	"github.com/climblive/platform/backend/internal/smtpdelivery"
 	"github.com/climblive/platform/backend/internal/usecases"
 	"github.com/climblive/platform/backend/internal/utils"
 	"github.com/go-errors/errors"
@@ -114,6 +115,15 @@ func main() {
 	))
 
 	slog.SetDefault(logger)
+	smtpProvider, err := smtpdelivery.FromEnvironment()
+	if err != nil {
+		panic(err)
+	}
+	if smtpProvider == nil {
+		slog.Info("SMTP delivery is not configured; email authentication remains unavailable")
+	} else {
+		slog.Info("SMTP delivery configured; email authentication is not enabled yet")
+	}
 
 	noTLS := os.Getenv("NO_TLS") == "true"
 	if noTLS {

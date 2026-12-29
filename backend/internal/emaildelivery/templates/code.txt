@@ -1,0 +1,8 @@
+Your ClimbLive sign-in code is:
+
+{{.Code}}
+
+This code expires in 10 minutes. Enter it only in the browser where you requested it.
+Never share this code. ClimbLive support will never ask for it.
+
+If you did not request this code, you can ignore this email.

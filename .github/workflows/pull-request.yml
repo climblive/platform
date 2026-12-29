@@ -4,6 +4,18 @@ on:
   workflow_dispatch:
 
 jobs:
+  validate-deployment-config:
+    name: Validate deployment configuration
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - run: python -m unittest discover -s .github/actions/deploy -p 'test_*.py'
+
   validate-dependabot-config:
     name: Validate Dependabot configuration
     runs-on: ubuntu-24.04
@@ -243,4 +255,9 @@ jobs:
           database-password: ${{ secrets.DATABASE_PASSWORD }}
           app-origin: https://labs.climblive.app
           grant-signing-key: ${{ secrets.GRANT_SIGNING_KEY }}
+          smtp-host: ${{ vars.SMTP_HOST }}
+          smtp-port: ${{ vars.SMTP_PORT }}
+          smtp-username: ${{ secrets.SMTP_USERNAME }}
+          smtp-password: ${{ secrets.SMTP_PASSWORD }}
+          smtp-from: ${{ vars.SMTP_FROM }}
           ssh-auth-sock: ${{ steps.start-agent.outputs.ssh-auth-sock }}

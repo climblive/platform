@@ -93,4 +93,9 @@ jobs:
           database-password: ${{ secrets.DATABASE_PASSWORD }}
           app-origin: https://climblive.app
           grant-signing-key: ${{ secrets.GRANT_SIGNING_KEY }}
+          smtp-host: ${{ vars.SMTP_HOST }}
+          smtp-port: ${{ vars.SMTP_PORT }}
+          smtp-username: ${{ secrets.SMTP_USERNAME }}
+          smtp-password: ${{ secrets.SMTP_PASSWORD }}
+          smtp-from: ${{ vars.SMTP_FROM }}
           ssh-auth-sock: ${{ steps.start-agent.outputs.ssh-auth-sock }}
