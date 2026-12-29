@@ -96,9 +96,19 @@ func TestCreateTickets(t *testing.T) {
 func TestCreateTicketsBadCredentials(t *testing.T) {
 	repo := new(ticketRepositoryMock)
 	auth := new(authorizerMock)
-	competition := domain.Competition{ID: testutils.RandomCompetitionID()}
+	competition := domain.Competition{
+		ID:        testutils.RandomCompetitionID(),
+		Ownership: domain.OwnershipData{OrganizerID: 1},
+	}
 	repo.On("GetCompetition", mock.Anything, nil, competition.ID).Return(competition, nil)
-	auth.On("HasOwnership", mock.Anything, competition.Ownership).Return(domain.NilRole, domain.ErrNoOwnership)
+	auth.On(
+		"HasOwnership",
+		mock.Anything,
+		competition.Ownership,
+	).Return(
+		domain.NilRole,
+		domain.ErrNoOwnership,
+	)
 	uc := usecases.TicketUseCase{Repo: repo, Authorizer: auth}
 	_, err := uc.CreateTickets(t.Context(), competition.ID, 1)
 	assert.ErrorIs(t, err, domain.ErrNoOwnership)
@@ -109,7 +119,10 @@ func TestCreateTicketsLimit(t *testing.T) {
 	repo := new(ticketRepositoryMock)
 	auth := new(authorizerMock)
 	tx := new(transactionMock)
-	competition := domain.Competition{ID: testutils.RandomCompetitionID()}
+	competition := domain.Competition{
+		ID:        testutils.RandomCompetitionID(),
+		Ownership: domain.OwnershipData{OrganizerID: 1},
+	}
 	repo.On("GetCompetition", mock.Anything, nil, competition.ID).Return(competition, nil)
 	auth.On("HasOwnership", mock.Anything, competition.Ownership).Return(domain.OrganizerRole, nil)
 	repo.On("Begin").Return(tx, nil)
@@ -168,7 +181,11 @@ func TestClaimTicket(t *testing.T) {
 			CompetitorID: stored.ID,
 			CategoryID:   category.ID,
 		}).Return()
-		broker.On("Dispatch", competition.ID, domain.CompetitorReenteredFinalsEvent{CompetitorID: stored.ID}).Return()
+		broker.On(
+			"Dispatch",
+			competition.ID,
+			domain.CompetitorReenteredFinalsEvent{CompetitorID: stored.ID},
+		).Return()
 		broker.On("Dispatch", competition.ID, domain.CompetitorPublicInfoUpdatedEvent{
 			CompetitorID: stored.ID,
 			CategoryID:   category.ID,
@@ -203,7 +220,12 @@ func TestClaimTicketAlreadyClaimed(t *testing.T) {
 	repo.On("LockTicketByCode", mock.Anything, tx, ticket.RegistrationCode).Return(ticket, nil)
 	tx.On("Rollback").Return()
 	uc := usecases.TicketUseCase{Repo: repo}
-	_, err := uc.ClaimTicket(t.Context(), ticket.CompetitionID, ticket.RegistrationCode, domain.CompetitorRegistrationRequest{})
+	_, err := uc.ClaimTicket(
+		t.Context(),
+		ticket.CompetitionID,
+		ticket.RegistrationCode,
+		domain.CompetitorRegistrationRequest{},
+	)
 	assert.ErrorIs(t, err, domain.ErrAlreadyRegistered)
 	repo.AssertNotCalled(t, "StoreCompetitor", mock.Anything, mock.Anything, mock.Anything)
 	tx.AssertNotCalled(t, "Commit")
@@ -221,7 +243,12 @@ func TestClaimTicketWrongCompetition(t *testing.T) {
 	repo.On("LockTicketByCode", mock.Anything, tx, ticket.RegistrationCode).Return(ticket, nil)
 	tx.On("Rollback").Return()
 	uc := usecases.TicketUseCase{Repo: repo}
-	_, err := uc.ClaimTicket(t.Context(), testutils.RandomCompetitionID(), ticket.RegistrationCode, domain.CompetitorRegistrationRequest{})
+	_, err := uc.ClaimTicket(
+		t.Context(),
+		testutils.RandomCompetitionID(),
+		ticket.RegistrationCode,
+		domain.CompetitorRegistrationRequest{},
+	)
 	assert.ErrorIs(t, err, domain.ErrInvalidData)
 	tx.AssertNotCalled(t, "Commit")
 }

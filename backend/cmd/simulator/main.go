@@ -313,7 +313,16 @@ func (r *CompetitorRunner) GetCompetitor() domain.Competitor {
 }
 
 func (r *CompetitorRunner) GetTicket(ctx context.Context) domain.Ticket {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("%s/codes/%s/ticket", r.apiURL, r.RegistrationCode), nil)
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodGet,
+		fmt.Sprintf(
+			"%s/codes/%s/ticket",
+			r.apiURL,
+			r.RegistrationCode,
+		),
+		nil,
+	)
 	if err != nil {
 		panic(err)
 	}
@@ -338,7 +347,17 @@ func (r *CompetitorRunner) ClaimTicket(ctx context.Context, competitionID domain
 		panic(err)
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, fmt.Sprintf("%s/competitions/%s/tickets/%s:claim", r.apiURL, competitionID, r.RegistrationCode), buf)
+	req, err := http.NewRequestWithContext(
+		ctx,
+		http.MethodPost,
+		fmt.Sprintf(
+			"%s/competitions/%s/tickets/%s:claim",
+			r.apiURL,
+			competitionID,
+			r.RegistrationCode,
+		),
+		buf,
+	)
 	if err != nil {
 		panic(err)
 	}
@@ -370,7 +389,15 @@ func (r *CompetitorRunner) PatchCompetitor(competitorID domain.CompetitorID, pat
 		panic(err)
 	}
 
-	req, err := http.NewRequest(http.MethodPatch, fmt.Sprintf("%s/competitors/%d", r.apiURL, competitorID), buf)
+	req, err := http.NewRequest(
+		http.MethodPatch,
+		fmt.Sprintf(
+			"%s/competitors/%d",
+			r.apiURL,
+			competitorID,
+		),
+		buf,
+	)
 	if err != nil {
 		panic(err)
 	}
@@ -444,7 +471,15 @@ func (r *CompetitorRunner) GetProblems(competitionID domain.CompetitionID) []dom
 }
 
 func (r *CompetitorRunner) GetTicks(competitorID domain.CompetitorID) []domain.Tick {
-	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("%s/competitors/%d/ticks", r.apiURL, competitorID), nil)
+	req, err := http.NewRequest(
+		http.MethodGet,
+		fmt.Sprintf(
+			"%s/competitors/%d/ticks",
+			r.apiURL,
+			competitorID,
+		),
+		nil,
+	)
 	if err != nil {
 		panic(err)
 	}
@@ -501,7 +536,15 @@ func (r *CompetitorRunner) PutTick(competitorID domain.CompetitorID, tick domain
 		panic(err)
 	}
 
-	req, err := http.NewRequest(http.MethodPut, fmt.Sprintf("%s/competitors/%d/ticks", r.apiURL, competitorID), buf)
+	req, err := http.NewRequest(
+		http.MethodPut,
+		fmt.Sprintf(
+			"%s/competitors/%d/ticks",
+			r.apiURL,
+			competitorID,
+		),
+		buf,
+	)
 	if err != nil {
 		panic(err)
 	}
@@ -555,7 +598,15 @@ func (r *CompetitorRunner) ReadEvents(competitorID domain.CompetitorID) {
 		panic(err)
 	}
 
-	req, err := http.NewRequest(http.MethodGet, fmt.Sprintf("%s/events?f=%s", r.apiURL, base64.RawURLEncoding.EncodeToString(data)), nil)
+	req, err := http.NewRequest(
+		http.MethodGet,
+		fmt.Sprintf(
+			"%s/events?f=%s",
+			r.apiURL,
+			base64.RawURLEncoding.EncodeToString(data),
+		),
+		nil,
+	)
 	if err != nil {
 		panic(err)
 	}

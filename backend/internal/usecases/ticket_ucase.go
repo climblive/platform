@@ -47,7 +47,11 @@ func (uc *TicketUseCase) GetTicketsByCompetition(ctx context.Context, competitio
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
-	if _, err := uc.Authorizer.HasOwnership(ctx, competition.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(
+		ctx,
+		domain.ManageCompetition,
+		competition,
+	); err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
 	tickets, err := uc.Repo.GetTicketsByCompetition(ctx, nil, competitionID)
@@ -65,7 +69,11 @@ func (uc *TicketUseCase) CreateTickets(ctx context.Context, competitionID domain
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
-	if _, err := uc.Authorizer.HasOwnership(ctx, competition.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(
+		ctx,
+		domain.ManageCompetition,
+		competition,
+	); err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
 	tx, err := uc.Repo.Begin()
@@ -187,9 +195,15 @@ func (uc *TicketUseCase) ClaimTicket(ctx context.Context, competitionID domain.C
 		CategoryID:   competitor.CategoryID,
 	})
 	if competitor.WithdrawnFromFinals {
-		uc.EventBroker.Dispatch(competitionID, domain.CompetitorWithdrewFromFinalsEvent{CompetitorID: competitor.ID})
+		uc.EventBroker.Dispatch(
+			competitionID,
+			domain.CompetitorWithdrewFromFinalsEvent{CompetitorID: competitor.ID},
+		)
 	} else {
-		uc.EventBroker.Dispatch(competitionID, domain.CompetitorReenteredFinalsEvent{CompetitorID: competitor.ID})
+		uc.EventBroker.Dispatch(
+			competitionID,
+			domain.CompetitorReenteredFinalsEvent{CompetitorID: competitor.ID},
+		)
 	}
 	uc.EventBroker.Dispatch(competitionID, domain.CompetitorPublicInfoUpdatedEvent{
 		CompetitorID:        competitor.ID,

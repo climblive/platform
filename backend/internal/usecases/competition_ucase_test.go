@@ -436,7 +436,11 @@ func TestCreateCompetition(t *testing.T) {
 			Authorizer:    mockedAuthorizer,
 		}
 
-		_, err := ucase.CreateCompetition(context.Background(), fakedOrganizerID, domain.CompetitionTemplate{})
+		_, err := ucase.CreateCompetition(
+			context.Background(),
+			fakedOrganizerID,
+			domain.CompetitionTemplate{},
+		)
 
 		assert.ErrorIs(t, err, domain.ErrInvalidData)
 		assert.True(t, validators.CompetitionValidator{}.IsValidationError(err))
@@ -547,7 +551,11 @@ func TestCreateCompetition(t *testing.T) {
 				Authorizer:    mockedAuthorizer,
 			}
 
-			_, err := ucase.CreateCompetition(context.Background(), fakedOrganizerID, domain.CompetitionTemplate{})
+			_, err := ucase.CreateCompetition(
+				context.Background(),
+				fakedOrganizerID,
+				domain.CompetitionTemplate{},
+			)
 
 			require.ErrorIs(t, err, domain.ErrLimitExceeded)
 
@@ -636,7 +644,11 @@ func TestCreateCompetition(t *testing.T) {
 			Authorizer:    mockedAuthorizer,
 		}
 
-		_, err := ucase.CreateCompetition(context.Background(), fakedOrganizerID, domain.CompetitionTemplate{})
+		_, err := ucase.CreateCompetition(
+			context.Background(),
+			fakedOrganizerID,
+			domain.CompetitionTemplate{},
+		)
 
 		require.ErrorIs(t, err, domain.ErrNoOwnership)
 
@@ -854,7 +866,11 @@ func TestDuplicateCompetition(t *testing.T) {
 			UUIDGenerator: mockedUUIDGenerator,
 		}
 
-		_, err := ucase.DuplicateCompetition(context.Background(), fakedCompetitionID, domain.CompetitionDuplicationRequest{})
+		_, err := ucase.DuplicateCompetition(
+			context.Background(),
+			fakedCompetitionID,
+			domain.CompetitionDuplicationRequest{},
+		)
 
 		require.ErrorIs(t, err, domain.ErrNoOwnership)
 
@@ -884,7 +900,11 @@ func TestDuplicateCompetition(t *testing.T) {
 			UUIDGenerator: mockedUUIDGenerator,
 		}
 
-		_, err := ucase.DuplicateCompetition(context.Background(), fakedCompetitionID, domain.CompetitionDuplicationRequest{})
+		_, err := ucase.DuplicateCompetition(
+			context.Background(),
+			fakedCompetitionID,
+			domain.CompetitionDuplicationRequest{},
+		)
 
 		require.ErrorIs(t, err, domain.ErrArchived)
 
@@ -1042,8 +1062,21 @@ func TestTransferCompetition(t *testing.T) {
 		mockedAuthorizer := new(authorizerMock)
 		mockedTx := new(transactionMock)
 		mockedRepo.On("LockCompetition", mock.Anything, mockedTx, fakedCompetitionID).Return(nil).Maybe()
-		mockedRepo.On("LockTicketsByCompetition", mock.Anything, mockedTx, fakedCompetitionID).Return(fakedTickets, nil).Maybe()
-		mockedRepo.On("DeleteTicketsByCompetition", mock.Anything, mockedTx, fakedCompetitionID).Return(nil).Maybe()
+		mockedRepo.On(
+			"LockTicketsByCompetition",
+			mock.Anything,
+			mockedTx,
+			fakedCompetitionID,
+		).Return(
+			fakedTickets,
+			nil,
+		).Maybe()
+		mockedRepo.On(
+			"DeleteTicketsByCompetition",
+			mock.Anything,
+			mockedTx,
+			fakedCompetitionID,
+		).Return(nil).Maybe()
 		for _, ticket := range fakedTickets {
 			mockedRepo.On("StoreTicket", mock.Anything, mockedTx, ticket).Return(nil).Maybe()
 		}
@@ -1218,7 +1251,11 @@ func TestTransferCompetition(t *testing.T) {
 			Authorizer: mockedAuthorizer,
 		}
 
-		competition, err := ucase.TransferCompetition(context.Background(), fakedCompetitionID, fakedNewOrganizerID)
+		competition, err := ucase.TransferCompetition(
+			context.Background(),
+			fakedCompetitionID,
+			fakedNewOrganizerID,
+		)
 
 		require.NoError(t, err)
 		assert.Equal(t, fakedNewOrganizerID, competition.Ownership.OrganizerID)
@@ -1458,7 +1495,11 @@ func TestPatchCompetition(t *testing.T) {
 			Authorizer: mockedAuthorizer,
 		}
 
-		_, err := ucase.PatchCompetition(context.Background(), fakedCompetitionID, domain.CompetitionPatch{})
+		_, err := ucase.PatchCompetition(
+			context.Background(),
+			fakedCompetitionID,
+			domain.CompetitionPatch{},
+		)
 
 		assert.ErrorIs(t, err, domain.ErrNoOwnership)
 
@@ -1485,7 +1526,11 @@ func TestPatchCompetition(t *testing.T) {
 			Authorizer: mockedAuthorizer,
 		}
 
-		_, err := ucase.PatchCompetition(context.Background(), fakedCompetitionID, domain.CompetitionPatch{})
+		_, err := ucase.PatchCompetition(
+			context.Background(),
+			fakedCompetitionID,
+			domain.CompetitionPatch{},
+		)
 
 		assert.ErrorIs(t, err, domain.ErrInvalidData)
 		assert.True(t, validators.CompetitionValidator{}.IsValidationError(err))

@@ -35,7 +35,11 @@ func (uc *ProblemUseCase) GetProblem(ctx context.Context, problemID domain.Probl
 		return domain.Problem{}, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, problem.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(
+		ctx,
+		domain.ManageCompetition,
+		problem,
+	); err != nil {
 		return domain.Problem{}, errors.Wrap(err, 0)
 	}
 
@@ -59,7 +63,7 @@ func (uc *ProblemUseCase) PatchProblem(ctx context.Context, problemID domain.Pro
 		return mty, errors.Wrap(err, 0)
 	}
 
-	_, err = uc.Authorizer.HasOwnership(ctx, problem.Ownership)
+	err = uc.Authorizer.Authorize(ctx, domain.ManageCompetition, problem)
 	if err != nil {
 		return mty, errors.Wrap(err, 0)
 	}
@@ -158,7 +162,7 @@ func (uc *ProblemUseCase) CreateProblem(ctx context.Context, competitionID domai
 		return domain.Problem{}, errors.Wrap(err, 0)
 	}
 
-	_, err = uc.Authorizer.HasOwnership(ctx, competition.Ownership)
+	err = uc.Authorizer.Authorize(ctx, domain.ManageCompetition, competition)
 	if err != nil {
 		return domain.Problem{}, errors.Wrap(err, 0)
 	}
@@ -226,7 +230,11 @@ func (uc *ProblemUseCase) DeleteProblem(ctx context.Context, problemID domain.Pr
 		return errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, problem.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(
+		ctx,
+		domain.ManageCompetition,
+		problem,
+	); err != nil {
 		return errors.Wrap(err, 0)
 	}
 

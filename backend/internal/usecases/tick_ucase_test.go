@@ -27,8 +27,9 @@ func TestGetTicksByCompetitor(t *testing.T) {
 		mockedAuthorizer := new(authorizerMock)
 
 		fakedCompetitor := domain.Competitor{
-			ID:        fakedCompetitorID,
-			Ownership: fakedOwnership,
+			ID:            fakedCompetitorID,
+			Ownership:     fakedOwnership,
+			CompetitionID: testutils.RandomCompetitionID(),
 		}
 
 		mockedRepo.
@@ -129,8 +130,16 @@ func TestGetTicksByCompetition(t *testing.T) {
 			Return(fakedTicks, nil)
 
 		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, fakedOwnership).
-			Return(domain.CompetitorRole, nil)
+			On(
+				"Authorize",
+				mock.Anything,
+				domain.ManageCompetition,
+				domain.Competition{
+					ID:        fakedCompetitionID,
+					Ownership: fakedOwnership,
+				},
+			).
+			Return(nil)
 
 		ucase := usecases.TickUseCase{
 			Repo:       mockedRepo,
@@ -215,15 +224,25 @@ func TestPutTick(t *testing.T) {
 		return mockedRepo, mockedEventBroker
 	}
 
-	t.Run("HappyPath", func(t *testing.T) {
+	t.Run("LoadedScopeIgnoresSubmittedParents", func(t *testing.T) {
 		mockedRepo, mockedEventBroker := makeMocks(time.Now(), time.Now())
 		mockedAuthorizer := new(authorizerMock)
 
 		fakedTickID := testutils.RandomResourceID[domain.TickID]()
 
-		mockedAuthorizer.
-			On("HasOwnership", mock.Anything, fakedOwnership).
-			Return(domain.CompetitorRole, nil)
+		competitor := domain.Competitor{
+			ID:            fakedCompetitorID,
+			CompetitionID: fakedCompetitionID,
+			Ownership:     fakedOwnership,
+			CategoryID:    fakedCategoryID,
+		}
+		mockedAuthorizer.On("Authorize", mock.Anything, domain.ManageScorecard, competitor).Return(nil).Once()
+		mockedAuthorizer.On(
+			"Authorize",
+			mock.Anything,
+			domain.ManageCompetition,
+			competitor,
+		).Return(domain.ErrInsufficientRole).Once()
 
 		mockedRepo.
 			On("GetTickByCompetitorAndProblem", mock.Anything, nil, fakedCompetitorID, fakedProblemID).
@@ -239,6 +258,7 @@ func TestPutTick(t *testing.T) {
 		mockedRepo.
 			On("StoreTick", mock.Anything, nil, mock.MatchedBy(func(tick domain.Tick) bool {
 				tick.Timestamp = time.Time{}
+				tick = testutils.MustTick(tick)
 
 				expected := testutils.MustTick(domain.Tick{
 					Ownership:     fakedOwnership,
@@ -290,7 +310,13 @@ func TestPutTick(t *testing.T) {
 			EventBroker: mockedEventBroker,
 		}
 
+		otherCompetitorID := fakedCompetitorID + 1
 		tick, err := ucase.PutTick(context.Background(), fakedCompetitorID, testutils.MustTick(domain.Tick{
+			Ownership: domain.OwnershipData{
+				OrganizerID:  fakedOwnership.OrganizerID + 1,
+				CompetitorID: &otherCompetitorID,
+			},
+			CompetitionID: testutils.RandomCompetitionID(),
 			Revision:      1,
 			ProblemID:     fakedProblemID,
 			Top:           true,
@@ -317,6 +343,8 @@ func TestPutTick(t *testing.T) {
 		mockedRepo.AssertExpectations(t)
 		mockedEventBroker.AssertExpectations(t)
 		mockedAuthorizer.AssertExpectations(t)
+		mockedRepo.AssertNumberOfCalls(t, "GetCompetitor", 1)
+		mockedRepo.AssertNumberOfCalls(t, "GetCompetition", 1)
 	})
 
 	t.Run("CannotRegisterAscentBeforeCompetitionStart", func(t *testing.T) {
@@ -352,7 +380,10 @@ func TestPutTick(t *testing.T) {
 	})
 
 	t.Run("CompetitorCannotRegisterAscentAfterGracePeriod", func(t *testing.T) {
-		mockedRepo, mockedEventBroker := makeMocks(time.Now().Add(-1*time.Hour), time.Now().Add(-1*gracePeriod))
+		mockedRepo, mockedEventBroker := makeMocks(
+			time.Now().Add(-1*time.Hour),
+			time.Now().Add(-1*gracePeriod),
+		)
 		mockedAuthorizer := new(authorizerMock)
 
 		mockedAuthorizer.
@@ -425,7 +456,10 @@ func TestPutTick(t *testing.T) {
 	})
 
 	t.Run("OrganizerCanRegisterAscentAfterGracePeriod", func(t *testing.T) {
-		mockedRepo, mockedEventBroker := makeMocks(time.Now().Add(-1*time.Hour), time.Now().Add(-1*gracePeriod))
+		mockedRepo, mockedEventBroker := makeMocks(
+			time.Now().Add(-1*time.Hour),
+			time.Now().Add(-1*gracePeriod),
+		)
 		mockedAuthorizer := new(authorizerMock)
 
 		fakedTickID := testutils.RandomResourceID[domain.TickID]()
@@ -523,8 +557,9 @@ func TestPutTick(t *testing.T) {
 		mockedAuthorizer := new(authorizerMock)
 
 		fakedCompetitor := domain.Competitor{
-			ID:        fakedCompetitorID,
-			Ownership: fakedOwnership,
+			ID:            fakedCompetitorID,
+			Ownership:     fakedOwnership,
+			CompetitionID: fakedCompetitionID,
 		}
 
 		mockedRepo.
@@ -540,7 +575,11 @@ func TestPutTick(t *testing.T) {
 			Authorizer: mockedAuthorizer,
 		}
 
-		tick, err := ucase.PutTick(context.Background(), fakedCompetitorID, testutils.MustTick(domain.Tick{Revision: 1}))
+		tick, err := ucase.PutTick(
+			context.Background(),
+			fakedCompetitorID,
+			testutils.MustTick(domain.Tick{Revision: 1}),
+		)
 
 		assert.ErrorIs(t, err, domain.ErrNoOwnership)
 		assert.Empty(t, tick)
@@ -933,9 +972,10 @@ func TestDeleteTick(t *testing.T) {
 		mockedRepo.
 			On("GetTick", mock.Anything, mock.Anything, fakedTickID).
 			Return(testutils.MustTick(domain.Tick{
-				Revision:  1,
-				ID:        fakedTickID,
-				Ownership: fakedOwnership,
+				Revision:      1,
+				ID:            fakedTickID,
+				Ownership:     fakedOwnership,
+				CompetitionID: fakedCompetitionID,
 			}), nil)
 
 		ucase := usecases.TickUseCase{

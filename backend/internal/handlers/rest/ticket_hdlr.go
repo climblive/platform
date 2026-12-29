@@ -63,7 +63,12 @@ func InstallTicketHandler(mux *Mux, uc ticketUseCase) {
 		if !readJSON(w, r, &request) {
 			return
 		}
-		competitor, err := uc.ClaimTicket(r.Context(), competitionID, r.PathValue("registrationCode"), request)
+		competitor, err := uc.ClaimTicket(
+			r.Context(),
+			competitionID,
+			r.PathValue("registrationCode"),
+			request,
+		)
 		if err != nil {
 			handleError(w, err)
 			return
