@@ -13,3 +13,4 @@ export * from "./identities";
 export * from "./tickets";
 export * from "./recovery";
 export * from "./sessions";
+export * from "./registration";

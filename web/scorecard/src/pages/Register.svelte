@@ -17,7 +17,7 @@
     claimTicketMutation,
     currentIdentityQueryOptions,
   } from "@climblive/lib/queries";
-  import { toastError } from "@climblive/lib/utils";
+  import { registrationErrorMessage } from "@climblive/lib/utils";
   import { add, formatDistance, isAfter } from "date-fns";
   import { createQuery } from "@tanstack/svelte-query";
 
@@ -25,6 +25,7 @@
 
   const { ticket }: { ticket: Ticket } = $props();
   const identity = createQuery(currentIdentityQueryOptions);
+  let error = $state("");
 
   const competitionQuery = $derived(getCompetitionQuery(ticket.competitionId));
   const categoriesQuery = $derived(getCategoriesQuery(ticket.competitionId));
@@ -43,10 +44,13 @@
       return;
     }
 
+    error = "";
     registerCompetitor.mutate(form, {
       onSuccess: (competitor) =>
         location.replace(`/scorecards/${competitor.id}`),
-      onError: (error) => toastError(error, "Registration was not successful."),
+      onError: (value) => {
+        error = registrationErrorMessage(value);
+      },
     });
   };
 
@@ -67,6 +71,7 @@
   <SplashScreen onComplete={() => (showSplash = false)} />
 {:else}
   <h1>{competition.name}</h1>
+  {#if error}<p role="alert">{error}</p>{/if}
   {#if identity.data?.email}<p class="account">
       Registering as {identity.data.email}
     </p>{/if}

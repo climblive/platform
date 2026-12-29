@@ -431,6 +431,10 @@ func setupMux(
 		Repo: repo, Authorizer: authorizer, Grants: &grants.Service{Codec: grantCodec},
 		Sessions: sessionService, Roles: &roles.Assigner{Repo: repo},
 	})
+	rest.InstallRegistrationHandler(mux, &usecases.RegistrationUseCase{
+		Repo: repo, Authorizer: authorizer, Grants: &grants.Service{Codec: grantCodec},
+		Sessions: sessionService, Roles: &roles.Assigner{Repo: repo}, EventBroker: eventBroker,
+	})
 
 	mux.HandleFunc("OPTIONS", "/*", HandleCORSPreFlight)
 

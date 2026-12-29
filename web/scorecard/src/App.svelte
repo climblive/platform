@@ -1,6 +1,7 @@
 <script lang="ts">
   import Loading from "@/pages/Loading.svelte";
   import Recovery from "@/pages/Recovery.svelte";
+  import DynamicRegistration from "@/pages/DynamicRegistration.svelte";
   import Start from "@/pages/Start.svelte";
   import EnterRegistrationCode from "@/pages/EnterRegistrationCode.svelte";
   import OpenScorecard from "@/pages/OpenScorecard.svelte";
@@ -68,6 +69,7 @@
       <EventsProvider>
         <Router>
           <Route path="/recover"><Recovery /></Route>
+          <Route path="/register"><DynamicRegistration /></Route>
           <Route path="/scorecards/:competitorId/edit">
             {#snippet children({
               params,

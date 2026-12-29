@@ -179,6 +179,11 @@ export async function createSamples(
   }
 
   return {
+    issueRegistration: () =>
+      post<SignedToken>(
+        `/competitions/${competition.id}/registration`,
+        undefined,
+      ),
     issueRecovery: (id: number) =>
       post<SignedToken>(`/competitors/${id}/recovery`, undefined),
     codes: {

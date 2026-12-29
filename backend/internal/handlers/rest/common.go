@@ -82,6 +82,8 @@ func readJSON[T any](w http.ResponseWriter, r *http.Request, out *T) bool {
 
 func handleError(w http.ResponseWriter, err error) {
 	switch {
+	case errors.Is(err, domain.ErrCompetitionFull):
+		writeResponse(w, http.StatusConflict, map[string]string{"code": "competition_full"})
 	case errors.Is(err, domain.ErrAllWinnersDrawn):
 		fallthrough
 	case errors.Is(err, domain.ErrNotFound):

@@ -11,3 +11,13 @@ type RoleCompletion struct {
 	RoleGrant
 	SessionID SessionID
 }
+
+type RegistrationGrant struct {
+	CompetitionID CompetitionID
+	ExpiresAt     time.Time
+}
+
+type RegistrationCompletion struct {
+	RegistrationGrant
+	SessionID SessionID
+}

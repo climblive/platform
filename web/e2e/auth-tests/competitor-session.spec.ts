@@ -20,6 +20,7 @@ async function mockScorecard(
   page: Page,
   named = false,
   existingScorecard = false,
+  full = false,
 ) {
   let active = named;
   let claimed = existingScorecard;
@@ -107,6 +108,13 @@ async function mockScorecard(
       expect(headers.cookie).toContain(`__Host-session=${secret}`);
       expect(identityReads).toBeGreaterThan(1);
       claimPosts++;
+      if (full) {
+        await route.fulfill({
+          status: 409,
+          json: { code: "competition_full" },
+        });
+        return;
+      }
       claimed = true;
       await route.fulfill({ status: 201, json: scorecardCompetitor });
     } else {
@@ -215,6 +223,38 @@ for (const basic of [false, true]) {
     await page.waitForURL(`${prefix}/scorecards/${scorecardCompetitor.id}`);
     expect(calls.anonymousPosts()).toBe(0);
     expect(calls.claims()).toBe(1);
+  });
+
+  test(`${basic ? "basic" : "standard"} printed tickets explain full capacity without being consumed`, async ({
+    page,
+  }) => {
+    const calls = await mockScorecard(page, true, false, true);
+    await page.goto(`${prefix}/12345678`);
+    await page
+      .getByRole("textbox", { name: basic ? "Name" : "Name *", exact: true })
+      .fill("Alice");
+    if (basic) {
+      await page
+        .getByRole("combobox", { name: "Category", exact: true })
+        .selectOption(String(categories[0].id));
+    } else {
+      await page
+        .getByRole("combobox", { name: "Category *", exact: true })
+        .click();
+      await page.getByRole("option").first().click();
+    }
+    await page.getByRole("button", { name: "Register", exact: true }).click();
+    await expect(page.getByRole("alert")).toContainText(
+      "have not been consumed",
+    );
+    expect(calls.claims()).toBe(1);
+    await page.reload();
+    await expect(
+      page.getByRole("textbox", {
+        name: basic ? "Name" : "Name *",
+        exact: true,
+      }),
+    ).toBeVisible();
   });
 }
 

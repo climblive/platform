@@ -256,6 +256,67 @@ test("one organizer recovery grant restores the existing scorecard on independen
   }
 });
 
+test("one dynamic registration QR creates independent standard and basic scorecards without tickets", async ({
+  browser,
+  baseURL,
+}) => {
+  const grant = await samples.issueRegistration();
+  const ids = new Set<number>();
+  for (const basic of [false, true]) {
+    const context = await browser.newContext({
+      baseURL,
+      ignoreHTTPSErrors: true,
+    });
+    try {
+      const page = await context.newPage();
+      const prefix = basic ? "/failsafe" : "";
+      page.on("request", (request) => {
+        if (new URL(request.url()).pathname.startsWith("/api/")) {
+          expect(new URL(request.url()).pathname).not.toContain("ticket");
+        }
+      });
+      await page.goto(
+        `${prefix}/register#grant=${encodeURIComponent(grant.token)}`,
+      );
+      await page
+        .getByRole("textbox", { name: basic ? "Name" : "Name *", exact: true })
+        .fill(`Dynamic ${basic ? "Basic" : "Standard"}`);
+      if (basic) {
+        await page
+          .getByRole("combobox", { name: "Category", exact: true })
+          .selectOption(String(samples.categories.males.id));
+      } else {
+        await page
+          .getByRole("combobox", { name: "Category *", exact: true })
+          .click();
+        await page
+          .getByRole("option", {
+            name: "Males 16 years and older",
+            exact: true,
+          })
+          .click();
+      }
+      await expect(page).toHaveURL(new URL(`${prefix}/register`, baseURL).href);
+      await page.getByRole("button", { name: "Register", exact: true }).click();
+      await page.waitForURL(/\/scorecards\/\d+$/);
+      ids.add(Number(new URL(page.url()).pathname.split("/").at(-1)));
+      await page.reload();
+      if (basic) {
+        await expect(
+          page.getByRole("textbox", { name: "Name", exact: true }),
+        ).toHaveValue("Dynamic Basic");
+      } else {
+        await expect(
+          page.getByRole("heading", { name: "Dynamic Standard", exact: true }),
+        ).toBeVisible();
+      }
+    } finally {
+      await context.close();
+    }
+  }
+  expect(ids.size).toBe(2);
+});
+
 test("edit name", async ({ page }) => {
   await openScorecard(page, "michael", "");
 
