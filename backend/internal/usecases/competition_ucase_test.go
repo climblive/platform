@@ -189,10 +189,10 @@ func TestGetCompetitionsByIdentity(t *testing.T) {
 
 		mockedAuthorizer.
 			On("GetAuthentication", mock.Anything).
-			Return(domain.Authentication{Username: user.Username}, nil)
+			Return(domain.Authentication{Identity: domain.Identity{ID: user.ID, Email: "member@example.invalid"}}, nil)
 
 		mockedRepo.
-			On("GetIdentityProfileByUsername", mock.Anything, nil, user.Username).
+			On("GetIdentityProfile", mock.Anything, nil, fakedIdentityID).
 			Return(user, nil)
 
 		return mockedRepo, mockedAuthorizer
@@ -303,10 +303,10 @@ func TestCreateCompetition(t *testing.T) {
 
 		mockedAuthorizer.
 			On("GetAuthentication", mock.Anything).
-			Return(domain.Authentication{Username: "creator"}, nil).
+			Return(domain.Authentication{Identity: domain.Identity{ID: fakedIdentityID, Email: "member@example.invalid"}}, nil).
 			Maybe()
 		mockedRepo.
-			On("GetIdentityProfileByUsername", mock.Anything, nil, "creator").
+			On("GetIdentityProfile", mock.Anything, nil, fakedIdentityID).
 			Return(domain.IdentityProfile{ID: fakedIdentityID}, nil).
 			Maybe()
 
@@ -744,10 +744,10 @@ func TestDuplicateCompetition(t *testing.T) {
 
 			mockedAuthorizer.
 				On("GetAuthentication", mock.Anything).
-				Return(domain.Authentication{Username: "duplicator"}, nil).
+				Return(domain.Authentication{Identity: domain.Identity{ID: fakedIdentityID, Email: "member@example.invalid"}}, nil).
 				Once()
 			mockedRepo.
-				On("GetIdentityProfileByUsername", mock.Anything, nil, "duplicator").
+				On("GetIdentityProfile", mock.Anything, nil, fakedIdentityID).
 				Return(domain.IdentityProfile{ID: fakedIdentityID}, nil).
 				Once()
 

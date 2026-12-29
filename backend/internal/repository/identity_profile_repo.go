@@ -3,41 +3,12 @@ package repository
 import (
 	"context"
 	"database/sql"
-	"time"
 	"uuid"
 
-	"github.com/climblive/platform/backend/internal/database"
 	"github.com/climblive/platform/backend/internal/domain"
 	"github.com/climblive/platform/backend/internal/roles"
 	"github.com/go-errors/errors"
 )
-
-func (d *Database) StoreIdentityProfile(ctx context.Context, tx domain.Transaction, profile domain.IdentityProfile) (domain.IdentityProfile, error) {
-	if tx == nil {
-		tx, err := d.Begin()
-		if err != nil {
-			return domain.IdentityProfile{}, errors.Wrap(err, 0)
-		}
-		defer tx.Rollback()
-		profile, err = d.StoreIdentityProfile(ctx, tx, profile)
-		if err != nil {
-			return domain.IdentityProfile{}, errors.Wrap(err, 0)
-		}
-		if err := tx.Commit(); err != nil {
-			return domain.IdentityProfile{}, errors.Wrap(err, 0)
-		}
-		return profile, nil
-	}
-	err := d.WithTx(tx).UpsertIdentityProfile(ctx, database.UpsertIdentityProfileParams{
-		ID:        uuid.NewV4().String(),
-		Username:  makeNullString(profile.Username),
-		CreatedAt: time.Now(),
-	})
-	if err != nil {
-		return domain.IdentityProfile{}, errors.Wrap(err, 0)
-	}
-	return d.GetIdentityProfileByUsername(ctx, tx, profile.Username)
-}
 
 func (d *Database) AddIdentityToOrganizer(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID, organizerID domain.OrganizerID) error {
 	if tx == nil {
@@ -53,8 +24,8 @@ func (d *Database) AddIdentityToOrganizer(ctx context.Context, tx domain.Transac
 	)
 }
 
-func (d *Database) GetIdentityProfileByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.IdentityProfile, error) {
-	record, err := d.WithTx(tx).GetIdentityProfileByUsername(ctx, makeNullString(username))
+func (d *Database) GetIdentityProfile(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID) (domain.IdentityProfile, error) {
+	record, err := d.WithTx(tx).GetIdentityProfile(ctx, identityID.String())
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.IdentityProfile{}, errors.Wrap(domain.ErrNotFound, 0)
 	}

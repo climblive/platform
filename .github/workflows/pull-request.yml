@@ -110,8 +110,12 @@ jobs:
         working-directory: web/e2e
         env:
           HOME: /root
-          BASE_URL: http://host.docker.internal:8090
+          BASE_URL: https://host.docker.internal:8090
           TESTCONTAINERS_HOST_OVERRIDE: host.docker.internal
+
+      - name: Check admin session cutover without external authentication
+        run: pnpm exec playwright test -c auth.playwright.config.ts
+        working-directory: web/e2e
 
       - uses: actions/upload-artifact@v7
         if: ${{ !cancelled() }}
@@ -237,4 +241,5 @@ jobs:
           deploy-host: ${{ vars.DEPLOY_SSH_HOST }}
           deploy-user: ${{ vars.DEPLOY_SSH_USER }}
           database-password: ${{ secrets.DATABASE_PASSWORD }}
+          app-origin: https://labs.climblive.app
           ssh-auth-sock: ${{ steps.start-agent.outputs.ssh-auth-sock }}

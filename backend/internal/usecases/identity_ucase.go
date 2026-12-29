@@ -10,7 +10,7 @@ import (
 type identityUseCaseRepository interface {
 	domain.Transactor
 
-	GetIdentityProfileByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.IdentityProfile, error)
+	GetIdentityProfile(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID) (domain.IdentityProfile, error)
 	GetIdentityProfilesByOrganizer(ctx context.Context, tx domain.Transaction, organizerID domain.OrganizerID) ([]domain.IdentityProfile, error)
 	GetAllOrganizers(ctx context.Context, tx domain.Transaction) ([]domain.Organizer, error)
 	GetOrganizer(ctx context.Context, tx domain.Transaction, organizerID domain.OrganizerID) (domain.Organizer, error)
@@ -27,13 +27,11 @@ func (uc *IdentityUseCase) GetSelf(ctx context.Context) (domain.IdentityProfile,
 		return domain.IdentityProfile{}, errors.Wrap(err, 0)
 	}
 
-	if authentication.Username == "" {
+	if authentication.Identity.ID == (domain.IdentityID{}) || authentication.Identity.Email == "" {
 		return domain.IdentityProfile{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
 	}
 
-	_ = uc.Authorizer.Authorize(ctx, domain.ManagePlatform, domain.PlatformResource{})
-
-	profile, err := uc.Repo.GetIdentityProfileByUsername(ctx, nil, authentication.Username)
+	profile, err := uc.Repo.GetIdentityProfile(ctx, nil, authentication.Identity.ID)
 	if err != nil {
 		return domain.IdentityProfile{}, errors.Wrap(err, 0)
 	}

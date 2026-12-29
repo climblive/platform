@@ -17,11 +17,25 @@ if (import.meta.env.PROD) {
       userInfo: false,
       cookies: false,
       httpHeaders: {
-        request: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
-        response: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+        request: {
+          deny: [
+            "authorization",
+            "cookie",
+            "forwarded",
+            "-ip",
+            "remote-",
+            "via",
+            "-user",
+          ],
+        },
+        response: {
+          deny: ["set-cookie", "forwarded", "-ip", "remote-", "via", "-user"],
+        },
       },
       httpBodies: [],
-      urlQueryParams: { deny: ["forwarded", "-ip", "remote-", "via", "-user"] },
+      urlQueryParams: {
+        deny: ["code", "state", "forwarded", "-ip", "remote-", "via", "-user"],
+      },
       genAI: { inputs: false, outputs: false },
       databaseQueryData: false,
       graphQL: { document: false, variables: false },

@@ -66,6 +66,14 @@ func TestPermissionScopeKinds(t *testing.T) {
 			[]domain.Permission{domain.ManageOrganizer},
 		},
 		{
+			"organizer_invite",
+			domain.OrganizerInvite{
+				ID:          testutils.RandomCompetitionID(),
+				OrganizerID: 1,
+			}.Scope(),
+			[]domain.Permission{domain.ManageOrganizer},
+		},
+		{
 			"competition",
 			domain.Competition{
 				ID:        competitionID,
@@ -158,6 +166,8 @@ func TestInvalidScopeRecordsAreDenied(t *testing.T) {
 	for _, scope := range []domain.Scope{
 		domain.Organizer{}.Scope(),
 		domain.Organizer{ID: -1}.Scope(),
+		domain.OrganizerInvite{OrganizerID: 1}.Scope(),
+		domain.OrganizerInvite{ID: testutils.RandomCompetitionID()}.Scope(),
 		domain.Competition{ID: competitionID}.Scope(),
 		domain.Competition{Ownership: domain.OwnershipData{OrganizerID: 1}}.Scope(),
 		domain.Competitor{

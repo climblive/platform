@@ -23,18 +23,14 @@ func TestGetSelf(t *testing.T) {
 	}
 
 	mockedRepo.
-		On("GetIdentityProfileByUsername", mock.Anything, mock.Anything, "john").
+		On("GetIdentityProfile", mock.Anything, mock.Anything, fakedIdentityID).
 		Return(fakedUser, nil)
 
 	mockedAuthorizer.
 		On("GetAuthentication", mock.Anything).
 		Return(domain.Authentication{
-			Username: "john",
+			Identity: domain.Identity{ID: fakedIdentityID, Email: "member@example.invalid"},
 		}, nil)
-
-	mockedAuthorizer.
-		On("HasOwnership", mock.Anything, mock.AnythingOfType("domain.OwnershipData")).
-		Return(domain.NilRole, domain.ErrNoOwnership)
 
 	ucase := usecases.IdentityUseCase{
 		Repo:       mockedRepo,
