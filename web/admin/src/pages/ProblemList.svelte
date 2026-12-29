@@ -16,7 +16,7 @@
   import { type Problem, type ProblemID } from "@climblive/lib/models";
   import {
     getCompetitionQuery,
-    getCompetitionsByUserQuery,
+    getCompetitionsByIdentityQuery,
     getProblemsQuery,
     getSelfQuery,
     getTicksByCompetitionQuery,
@@ -50,7 +50,7 @@
   const competitionQuery = $derived(getCompetitionQuery(competitionId));
   const selfQuery = $derived(getSelfQuery());
   const competitionsQuery = $derived(
-    getCompetitionsByUserQuery(selfQuery.data?.id),
+    getCompetitionsByIdentityQuery(selfQuery.data?.id),
   );
 
   const ascentsByProblem = $derived.by(() => {

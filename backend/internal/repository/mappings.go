@@ -85,7 +85,7 @@ func competitionToDomain(record database.Competition) domain.Competition {
 		GracePeriod:           time.Duration(record.GracePeriod) * time.Minute,
 		NameRetentionTime:     time.Duration(record.NameRetentionTime) * time.Minute,
 		Created:               record.Created,
-		CreatedBy:             domain.UserID(record.CreatedBy.Int32),
+		CreatedBy:             uuidFromNullString(record.CreatedBy),
 		DuplicatedFrom:        uuidFromNullString(record.DuplicatedFrom),
 	}
 
@@ -132,15 +132,6 @@ func tickToDomain(record database.Tick) domain.Tick {
 		AttemptsZone2: int(record.AttemptsZone2),
 		Top:           record.Top,
 		AttemptsTop:   int(record.AttemptsTop),
-	}
-}
-
-func userToDomain(record database.User) domain.User {
-	return domain.User{
-		ID:         domain.UserID(record.ID),
-		Username:   record.Username,
-		Admin:      record.Admin,
-		Organizers: make([]domain.Organizer, 0),
 	}
 }
 

@@ -318,7 +318,8 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 		}
 	}
 
-	if patch.WithdrawnFromFinals.Present && competitor.WithdrawnFromFinals != patch.WithdrawnFromFinals.Value {
+	if patch.WithdrawnFromFinals.Present &&
+		competitor.WithdrawnFromFinals != patch.WithdrawnFromFinals.Value {
 		if patch.WithdrawnFromFinals.Value {
 			events = append(events, domain.CompetitorWithdrewFromFinalsEvent{
 				CompetitorID: competitorID,
@@ -332,7 +333,8 @@ func (uc *CompetitorUseCase) PatchCompetitor(ctx context.Context, competitorID d
 		competitor.WithdrawnFromFinals = patch.WithdrawnFromFinals.Value
 	}
 
-	if patch.Disqualified.Present && competitor.Disqualified != patch.Disqualified.Value {
+	if patch.Disqualified.Present &&
+		competitor.Disqualified != patch.Disqualified.Value {
 		if !canManageCompetition {
 			return mty, errors.Wrap(domain.ErrInsufficientRole, 0)
 		}

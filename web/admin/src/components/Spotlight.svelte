@@ -7,7 +7,7 @@
   import "@awesome.me/webawesome/dist/components/tooltip/tooltip.js";
   import {
     getCompetitorsByCompetitionQuery,
-    getCompetitionsByUserQuery,
+    getCompetitionsByIdentityQuery,
     getSelfQuery,
   } from "@climblive/lib/queries";
   import { navigate, useLocation } from "svelte-routing";
@@ -22,7 +22,7 @@
 
   const selfQuery = $derived(open ? getSelfQuery() : undefined);
   const competitionsQuery = $derived(
-    open ? getCompetitionsByUserQuery(selfQuery?.data?.id) : undefined,
+    open ? getCompetitionsByIdentityQuery(selfQuery?.data?.id) : undefined,
   );
 
   const competitionId = $derived(

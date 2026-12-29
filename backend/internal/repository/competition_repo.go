@@ -88,8 +88,8 @@ func (d *Database) GetCompetitionsByOrganizer(ctx context.Context, tx domain.Tra
 	return competitions, nil
 }
 
-func (d *Database) GetCompetitionsByUser(ctx context.Context, tx domain.Transaction, userID domain.UserID) ([]domain.Competition, error) {
-	records, err := d.WithTx(tx).GetCompetitionsByUser(ctx, int32(userID))
+func (d *Database) GetCompetitionsByIdentity(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID) ([]domain.Competition, error) {
+	records, err := d.WithTx(tx).GetCompetitionsByIdentity(ctx, identityID.String())
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
@@ -162,7 +162,7 @@ func (d *Database) StoreCompetition(ctx context.Context, tx domain.Transaction, 
 		GracePeriod:          int32(competition.GracePeriod / time.Minute),
 		NameRetentionTime:    int32(competition.NameRetentionTime / time.Minute),
 		Created:              competition.Created,
-		CreatedBy:            makeNullInt32(int32(competition.CreatedBy)),
+		CreatedBy:            makeNullUUID(competition.CreatedBy),
 		DuplicatedFrom:       makeNullUUID(competition.DuplicatedFrom),
 	}
 

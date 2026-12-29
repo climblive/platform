@@ -8,7 +8,7 @@ import type {
   Organizer,
   OrganizerPatch,
   OrganizerTemplate,
-  User,
+  IdentityProfile,
 } from "../models";
 
 export const createOrganizerMutation = () => {
@@ -18,7 +18,7 @@ export const createOrganizerMutation = () => {
     mutationFn: async (template: OrganizerTemplate) =>
       ApiClient.getInstance().createOrganizer(template),
     onSuccess: (newOrganizer: Organizer) => {
-      client.setQueryData<User>(["self"], (current) => {
+      client.setQueryData<IdentityProfile>(["self"], (current) => {
         if (!current) {
           return current;
         }
@@ -47,7 +47,7 @@ export const patchOrganizerMutation = (organizerId: number) => {
     onSuccess: (patchedOrganizer: Organizer) => {
       client.setQueryData(["organizer", { id: organizerId }], patchedOrganizer);
 
-      client.setQueryData<User>(["self"], (current) => {
+      client.setQueryData<IdentityProfile>(["self"], (current) => {
         if (!current) {
           return current;
         }

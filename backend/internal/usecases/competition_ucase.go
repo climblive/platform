@@ -19,8 +19,8 @@ type competitionUseCaseRepository interface {
 
 	GetCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) (domain.Competition, error)
 	GetAllCompetitions(ctx context.Context, tx domain.Transaction) ([]domain.Competition, error)
-	GetCompetitionsByUser(ctx context.Context, tx domain.Transaction, userID domain.UserID) ([]domain.Competition, error)
-	GetUserByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.User, error)
+	GetCompetitionsByIdentity(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID) ([]domain.Competition, error)
+	GetIdentityProfileByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.IdentityProfile, error)
 	GetCompetitorsByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) ([]domain.Competitor, error)
 	GetCompetitionsByOrganizer(ctx context.Context, tx domain.Transaction, organizerID domain.OrganizerID) ([]domain.Competition, error)
 	GetOrganizer(ctx context.Context, tx domain.Transaction, organizerID domain.OrganizerID) (domain.Organizer, error)
@@ -70,7 +70,7 @@ func (uc *CompetitionUseCase) GetCompetition(ctx context.Context, competitionID 
 	return competition, nil
 }
 
-func (uc *CompetitionUseCase) GetCompetitionsByUser(ctx context.Context, userID domain.UserID) ([]domain.Competition, error) {
+func (uc *CompetitionUseCase) GetCompetitionsByIdentity(ctx context.Context, identityID domain.IdentityID) ([]domain.Competition, error) {
 	authentication, err := uc.Authorizer.GetAuthentication(ctx)
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
@@ -80,20 +80,20 @@ func (uc *CompetitionUseCase) GetCompetitionsByUser(ctx context.Context, userID 
 		return nil, errors.Wrap(domain.ErrNotAuthenticated, 0)
 	}
 
-	user, err := uc.Repo.GetUserByUsername(ctx, nil, authentication.Username)
+	profile, err := uc.Repo.GetIdentityProfileByUsername(ctx, nil, authentication.Username)
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
 
-	if user.ID != userID {
+	if profile.ID != identityID {
 		return nil, errors.Wrap(domain.ErrNotAuthorized, 0)
 	}
 
 	var competitions []domain.Competition
-	if user.Admin {
+	if profile.Admin {
 		competitions, err = uc.Repo.GetAllCompetitions(ctx, nil)
 	} else {
-		competitions, err = uc.Repo.GetCompetitionsByUser(ctx, nil, userID)
+		competitions, err = uc.Repo.GetCompetitionsByIdentity(ctx, nil, identityID)
 	}
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
@@ -312,7 +312,7 @@ func (uc *CompetitionUseCase) CreateCompetition(ctx context.Context, organizerID
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
-	createdBy, err := uc.getCreatorUserID(ctx)
+	createdBy, err := uc.getCreatorIdentityID(ctx)
 	if err != nil {
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
@@ -379,7 +379,7 @@ func (uc *CompetitionUseCase) DuplicateCompetition(ctx context.Context, competit
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
 
-	createdBy, err := uc.getCreatorUserID(ctx)
+	createdBy, err := uc.getCreatorIdentityID(ctx)
 	if err != nil {
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
@@ -461,22 +461,22 @@ func (uc *CompetitionUseCase) DuplicateCompetition(ctx context.Context, competit
 	return createdCompetition, nil
 }
 
-func (uc *CompetitionUseCase) getCreatorUserID(ctx context.Context) (domain.UserID, error) {
+func (uc *CompetitionUseCase) getCreatorIdentityID(ctx context.Context) (domain.IdentityID, error) {
 	authentication, err := uc.Authorizer.GetAuthentication(ctx)
 	if err != nil {
-		return 0, errors.Wrap(err, 0)
+		return domain.IdentityID{}, errors.Wrap(err, 0)
 	}
 
 	if authentication.Username == "" {
-		return 0, errors.Wrap(domain.ErrNotAuthenticated, 0)
+		return domain.IdentityID{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
 	}
 
-	user, err := uc.Repo.GetUserByUsername(ctx, nil, authentication.Username)
+	profile, err := uc.Repo.GetIdentityProfileByUsername(ctx, nil, authentication.Username)
 	if err != nil {
-		return 0, errors.Wrap(err, 0)
+		return domain.IdentityID{}, errors.Wrap(err, 0)
 	}
 
-	return user.ID, nil
+	return profile.ID, nil
 }
 
 func (uc *CompetitionUseCase) checkCreationQuota(ctx context.Context, organizerID domain.OrganizerID) error {

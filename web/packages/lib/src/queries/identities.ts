@@ -1,6 +1,6 @@
 import { createQuery } from "@tanstack/svelte-query";
 import { ApiClient } from "../Api";
-import type { User } from "../models";
+import type { IdentityProfile } from "../models";
 
 export const getSelfQuery = () =>
   createQuery(() => ({
@@ -8,13 +8,13 @@ export const getSelfQuery = () =>
     queryFn: async () => ApiClient.getInstance().getSelf(),
   }));
 
-export const getUsersByOrganizerQuery = (
+export const getIdentityProfilesByOrganizerQuery = (
   organizerId: number,
-  options?: Partial<Parameters<typeof createQuery<User[]>>[0]>,
+  options?: Partial<Parameters<typeof createQuery<IdentityProfile[]>>[0]>,
 ) =>
   createQuery(() => ({
     ...options,
-    queryKey: ["users", { organizerId }],
+    queryKey: ["identities", { organizerId }],
     queryFn: async () =>
-      ApiClient.getInstance().getUsersByOrganizer(organizerId),
+      ApiClient.getInstance().getIdentityProfilesByOrganizer(organizerId),
   }));

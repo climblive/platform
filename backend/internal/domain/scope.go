@@ -72,7 +72,8 @@ func (problem Problem) Scope() Scope {
 }
 
 func (tick Tick) Scope() Scope {
-	if tick.ID <= 0 || tick.Ownership.CompetitorID == nil || *tick.Ownership.CompetitorID <= 0 {
+	if tick.ID <= 0 || tick.Ownership.CompetitorID == nil ||
+		*tick.Ownership.CompetitorID <= 0 {
 		return Scope{}
 	}
 	return newCompetitionScope(

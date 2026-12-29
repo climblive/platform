@@ -20,13 +20,16 @@ export const getCompetitionQuery = (competitionId: string) =>
     queryFn: async () => ApiClient.getInstance().getCompetition(competitionId),
   }));
 
-export const getCompetitionsByUserQuery = (userId: number | undefined) =>
+export const getCompetitionsByIdentityQuery = (
+  identityId: string | undefined,
+) =>
   createQuery(() => ({
-    queryKey: ["competitions", { userId }],
+    queryKey: ["competitions", { identityId }],
     queryFn:
-      userId === undefined
+      identityId === undefined
         ? skipToken
-        : async () => ApiClient.getInstance().getCompetitionsByUser(userId),
+        : async () =>
+            ApiClient.getInstance().getCompetitionsByIdentity(identityId),
   }));
 
 export const createCompetitionMutation = (organizerId: number) => {

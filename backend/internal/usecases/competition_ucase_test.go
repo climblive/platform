@@ -162,10 +162,10 @@ func TestGetScoreboard_Empty(t *testing.T) {
 	mockedRepo.AssertExpectations(t)
 }
 
-func TestGetCompetitionsByUser(t *testing.T) {
-	fakedUserID := testutils.RandomResourceID[domain.UserID]()
-	fakedUser := domain.User{
-		ID:       fakedUserID,
+func TestGetCompetitionsByIdentity(t *testing.T) {
+	fakedIdentityID := testutils.RandomCompetitionID()
+	fakedUser := domain.IdentityProfile{
+		ID:       fakedIdentityID,
 		Username: "john",
 	}
 	fakedCompetitions := []domain.Competition{
@@ -183,7 +183,7 @@ func TestGetCompetitionsByUser(t *testing.T) {
 		},
 	}
 
-	makeMocks := func(user domain.User) (*repositoryMock, *authorizerMock) {
+	makeMocks := func(user domain.IdentityProfile) (*repositoryMock, *authorizerMock) {
 		mockedRepo := new(repositoryMock)
 		mockedAuthorizer := new(authorizerMock)
 
@@ -192,7 +192,7 @@ func TestGetCompetitionsByUser(t *testing.T) {
 			Return(domain.Authentication{Username: user.Username}, nil)
 
 		mockedRepo.
-			On("GetUserByUsername", mock.Anything, nil, user.Username).
+			On("GetIdentityProfileByUsername", mock.Anything, nil, user.Username).
 			Return(user, nil)
 
 		return mockedRepo, mockedAuthorizer
@@ -202,7 +202,7 @@ func TestGetCompetitionsByUser(t *testing.T) {
 		mockedRepo, mockedAuthorizer := makeMocks(fakedUser)
 
 		mockedRepo.
-			On("GetCompetitionsByUser", mock.Anything, nil, fakedUserID).
+			On("GetCompetitionsByIdentity", mock.Anything, nil, fakedIdentityID).
 			Return(fakedCompetitions, nil)
 
 		ucase := usecases.CompetitionUseCase{
@@ -210,7 +210,7 @@ func TestGetCompetitionsByUser(t *testing.T) {
 			Authorizer: mockedAuthorizer,
 		}
 
-		competitions, err := ucase.GetCompetitionsByUser(context.Background(), fakedUserID)
+		competitions, err := ucase.GetCompetitionsByIdentity(context.Background(), fakedIdentityID)
 
 		require.NoError(t, err)
 		assert.Equal(t, fakedCompetitions, competitions)
@@ -233,7 +233,7 @@ func TestGetCompetitionsByUser(t *testing.T) {
 			Authorizer: mockedAuthorizer,
 		}
 
-		competitions, err := ucase.GetCompetitionsByUser(context.Background(), fakedUserID)
+		competitions, err := ucase.GetCompetitionsByIdentity(context.Background(), fakedIdentityID)
 
 		require.NoError(t, err)
 		assert.Equal(t, fakedCompetitions, competitions)
@@ -255,7 +255,7 @@ func TestGetCompetitionsByUser(t *testing.T) {
 			Authorizer: mockedAuthorizer,
 		}
 
-		_, err := ucase.GetCompetitionsByUser(context.Background(), fakedUserID)
+		_, err := ucase.GetCompetitionsByIdentity(context.Background(), fakedIdentityID)
 
 		require.ErrorIs(t, err, domain.ErrNotAuthenticated)
 
@@ -271,7 +271,7 @@ func TestGetCompetitionsByUser(t *testing.T) {
 			Authorizer: mockedAuthorizer,
 		}
 
-		_, err := ucase.GetCompetitionsByUser(context.Background(), fakedUserID+1)
+		_, err := ucase.GetCompetitionsByIdentity(context.Background(), testutils.RandomCompetitionID())
 
 		require.ErrorIs(t, err, domain.ErrNotAuthorized)
 
@@ -281,7 +281,7 @@ func TestGetCompetitionsByUser(t *testing.T) {
 }
 
 func TestCreateCompetition(t *testing.T) {
-	fakedUserID := testutils.RandomResourceID[domain.UserID]()
+	fakedIdentityID := testutils.RandomCompetitionID()
 	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
 	fakedOwnership := domain.OwnershipData{
 		OrganizerID: fakedOrganizerID,
@@ -306,8 +306,8 @@ func TestCreateCompetition(t *testing.T) {
 			Return(domain.Authentication{Username: "creator"}, nil).
 			Maybe()
 		mockedRepo.
-			On("GetUserByUsername", mock.Anything, nil, "creator").
-			Return(domain.User{ID: fakedUserID}, nil).
+			On("GetIdentityProfileByUsername", mock.Anything, nil, "creator").
+			Return(domain.IdentityProfile{ID: fakedIdentityID}, nil).
 			Maybe()
 
 		return mockedRepo, mockedAuthorizer, mockedUUIDGenerator
@@ -344,7 +344,7 @@ func TestCreateCompetition(t *testing.T) {
 						Info:               "No rules!",
 						GracePeriod:        time.Hour,
 						Created:            time.Now(),
-						CreatedBy:          fakedUserID,
+						CreatedBy:          fakedIdentityID,
 						NameRetentionTime:  14 * 24 * time.Hour,
 					},
 				).
@@ -364,7 +364,7 @@ func TestCreateCompetition(t *testing.T) {
 					Info:               "No rules!",
 					GracePeriod:        time.Hour,
 					Created:            time.Now(),
-					CreatedBy:          fakedUserID,
+					CreatedBy:          fakedIdentityID,
 					NameRetentionTime:  14 * 24 * time.Hour,
 				}, nil)
 
@@ -409,7 +409,7 @@ func TestCreateCompetition(t *testing.T) {
 			assert.Empty(t, competition.TimeBegin)
 			assert.Empty(t, competition.TimeEnd)
 			assert.Equal(t, time.Now(), competition.Created)
-			assert.Equal(t, fakedUserID, competition.CreatedBy)
+			assert.Equal(t, fakedIdentityID, competition.CreatedBy)
 			assert.Equal(t, 14*24*time.Hour, competition.NameRetentionTime)
 
 			mockedRepo.AssertExpectations(t)
@@ -479,7 +479,7 @@ func TestCreateCompetition(t *testing.T) {
 						GracePeriod:        time.Hour,
 						NameRetentionTime:  14 * 24 * time.Hour,
 						Created:            time.Now(),
-						CreatedBy:          fakedUserID,
+						CreatedBy:          fakedIdentityID,
 					},
 				).
 				Return(domain.Competition{
@@ -496,7 +496,7 @@ func TestCreateCompetition(t *testing.T) {
 					GracePeriod:        time.Hour,
 					NameRetentionTime:  14 * 24 * time.Hour,
 					Created:            time.Now(),
-					CreatedBy:          fakedUserID,
+					CreatedBy:          fakedIdentityID,
 				}, nil)
 
 			ucase := usecases.CompetitionUseCase{
@@ -599,7 +599,7 @@ func TestCreateCompetition(t *testing.T) {
 				GracePeriod:        time.Hour,
 				NameRetentionTime:  14 * 24 * time.Hour,
 				Created:            time.Now(),
-				CreatedBy:          fakedUserID,
+				CreatedBy:          fakedIdentityID,
 			}
 
 			mockedRepo.
@@ -659,7 +659,7 @@ func TestCreateCompetition(t *testing.T) {
 }
 
 func TestDuplicateCompetition(t *testing.T) {
-	fakedUserID := testutils.RandomResourceID[domain.UserID]()
+	fakedIdentityID := testutils.RandomCompetitionID()
 	fakedCompetitionID := testutils.RandomCompetitionID()
 	fakedDuplicatedCompetitionID := testutils.RandomCompetitionID()
 	fakedCategoryID := testutils.RandomResourceID[domain.CategoryID]()
@@ -677,7 +677,7 @@ func TestDuplicateCompetition(t *testing.T) {
 		Location:           "The garage",
 		Name:               "Original Competition",
 		Created:            timeBegin.Add(-24 * time.Hour),
-		CreatedBy:          testutils.RandomResourceID[domain.UserID](),
+		CreatedBy:          testutils.RandomCompetitionID(),
 		Country:            "SE",
 		Description:        "Who is the best climber in Sweden?",
 		QualifyingProblems: 10,
@@ -738,7 +738,7 @@ func TestDuplicateCompetition(t *testing.T) {
 			fakedDuplicatedCompetition.ID = fakedDuplicatedCompetitionID
 			fakedDuplicatedCompetition.Name = "Original Competition (Copy)"
 			fakedDuplicatedCompetition.Created = time.Now()
-			fakedDuplicatedCompetition.CreatedBy = fakedUserID
+			fakedDuplicatedCompetition.CreatedBy = fakedIdentityID
 			fakedDuplicatedCompetition.DuplicatedFrom = fakedCompetitionID
 			fakedDuplicatedCompetition.NameRetentionTime = 30 * 24 * time.Hour
 
@@ -747,8 +747,8 @@ func TestDuplicateCompetition(t *testing.T) {
 				Return(domain.Authentication{Username: "duplicator"}, nil).
 				Once()
 			mockedRepo.
-				On("GetUserByUsername", mock.Anything, nil, "duplicator").
-				Return(domain.User{ID: fakedUserID}, nil).
+				On("GetIdentityProfileByUsername", mock.Anything, nil, "duplicator").
+				Return(domain.IdentityProfile{ID: fakedIdentityID}, nil).
 				Once()
 
 			mockedRepo.
@@ -840,7 +840,7 @@ func TestDuplicateCompetition(t *testing.T) {
 			assert.NotZero(t, timeEnd, duplicatedCompetition.TimeEnd)
 			assert.Equal(t, time.Now(), duplicatedCompetition.Created)
 			assert.NotEqual(t, fakedCompetition.Created, duplicatedCompetition.Created)
-			assert.Equal(t, fakedUserID, duplicatedCompetition.CreatedBy)
+			assert.Equal(t, fakedIdentityID, duplicatedCompetition.CreatedBy)
 			assert.Equal(t, fakedCompetitionID, duplicatedCompetition.DuplicatedFrom)
 
 			mockedRepo.AssertExpectations(t)
@@ -938,7 +938,7 @@ func TestTransferCompetition(t *testing.T) {
 		Ownership:          fakedOldOwnership,
 		Location:           "Stockholm Climbing Center",
 		Name:               "Swedish Open 2025",
-		CreatedBy:          testutils.RandomResourceID[domain.UserID](),
+		CreatedBy:          testutils.RandomCompetitionID(),
 		Description:        "National bouldering championship",
 		QualifyingProblems: 8,
 		Finalists:          6,

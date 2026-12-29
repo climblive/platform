@@ -4,6 +4,49 @@ FROM competitor
 LEFT JOIN result ON result.competitor_id = id
 WHERE id = ?;
 
+-- name: GetIdentity :one
+SELECT * FROM identity WHERE id = ?;
+
+-- name: GetIdentityByEmail :one
+SELECT * FROM identity WHERE email = ?;
+
+-- name: InsertIdentity :exec
+INSERT INTO identity (id, email, created_at) VALUES (?, ?, ?);
+
+-- name: GetIdentityByCognitoUsername :one
+SELECT * FROM identity WHERE username = ?;
+
+-- name: GetIdentityByUsername :one
+SELECT * FROM identity WHERE username = ?;
+
+-- name: GetOrganizersByIdentity :many
+SELECT organizer.* FROM organizer JOIN identity_organizer ON identity_organizer.organizer_id = organizer.id
+WHERE identity_organizer.identity_id = ?;
+
+-- name: GetIdentityCompetitor :one
+SELECT competitor_id FROM identity_competitor WHERE identity_id = ? AND competition_id = ? FOR UPDATE;
+
+-- name: AssignIdentityCompetitor :exec
+INSERT INTO identity_competitor (identity_id, competition_id, competitor_id) VALUES (?, ?, ?)
+ON DUPLICATE KEY UPDATE competitor_id = competitor_id;
+
+-- name: AssignIdentityOrganizer :exec
+INSERT INTO identity_organizer (identity_id, organizer_id) VALUES (?, ?)
+ON DUPLICATE KEY UPDATE identity_id = identity_id;
+
+-- name: AssignIdentityAdmin :exec
+INSERT INTO identity_admin (identity_id) VALUES (?)
+ON DUPLICATE KEY UPDATE identity_id = identity_id;
+
+-- name: HasIdentityAdmin :one
+SELECT EXISTS(SELECT 1 FROM identity_admin WHERE identity_id = ?);
+
+-- name: HasIdentityOrganizer :one
+SELECT EXISTS(SELECT 1 FROM identity_organizer WHERE identity_id = ? AND organizer_id = ?);
+
+-- name: HasIdentityCompetitor :one
+SELECT EXISTS(SELECT 1 FROM identity_competitor WHERE identity_id = ? AND competitor_id = ?);
+
 -- name: GetTicketByCode :one
 SELECT * FROM ticket WHERE registration_code = ?;
 
@@ -173,13 +216,13 @@ LEFT JOIN competitor c ON c.competition_id = competition.id
 WHERE competition.organizer_id = ?
 GROUP BY competition.id;
 
--- name: GetCompetitionsByUser :many
+-- name: GetCompetitionsByIdentity :many
 SELECT sqlc.embed(competition), MIN(cc.time_begin) AS time_begin, MAX(cc.time_end) AS time_end, COUNT(DISTINCT CASE WHEN c.entered IS NOT NULL THEN c.id END) AS registered_competitors
 FROM competition
-JOIN user_organizer uo ON uo.organizer_id = competition.organizer_id
+JOIN identity_organizer io ON io.organizer_id = competition.organizer_id
 LEFT JOIN category cc ON cc.competition_id = competition.id
 LEFT JOIN competitor c ON c.competition_id = competition.id
-WHERE uo.user_id = ?
+WHERE io.identity_id = ?
 GROUP BY competition.id;
 
 -- name: GetCompetitionsCurrentlyRunningOrByStartTime :many
@@ -286,33 +329,25 @@ VALUES
 ON DUPLICATE KEY UPDATE
     name = VALUES(name);
 
--- name: UpsertUser :execlastid
-INSERT INTO
-    user (id, username, admin)
-VALUES
-    (?, ?, ?)
-ON DUPLICATE KEY UPDATE
-    username = VALUES(username),
-    admin = VALUES(admin);
+-- name: UpsertIdentityProfile :exec
+INSERT INTO identity (id, username, created_at) VALUES (?, ?, ?)
+ON DUPLICATE KEY UPDATE username = VALUES(username);
 
--- name: GetUserByUsername :many
-SELECT sqlc.embed(user), sqlc.embed(organizer)
-FROM user
-LEFT JOIN user_organizer uo ON uo.user_id = user.id
-LEFT JOIN organizer ON organizer.id = uo.organizer_id
-WHERE username = ?;
+-- name: GetIdentityProfile :one
+SELECT identity.id, COALESCE(identity.username, '') AS username, identity.email,
+    EXISTS(SELECT 1 FROM identity_admin WHERE identity_admin.identity_id = identity.id) AS admin
+FROM identity WHERE identity.id = ?;
 
--- name: GetUsersByOrganizer :many
-SELECT user.*
-FROM user
-LEFT JOIN user_organizer uo ON uo.user_id = user.id
-WHERE uo.organizer_id = ?;
+-- name: GetIdentityProfileByUsername :one
+SELECT identity.id, COALESCE(identity.username, '') AS username, identity.email,
+    EXISTS(SELECT 1 FROM identity_admin WHERE identity_admin.identity_id = identity.id) AS admin
+FROM identity WHERE identity.username = ?;
 
--- name: AddUserToOrganizer :exec
-INSERT INTO
-    user_organizer (user_id, organizer_id)
-VALUES
-    (?, ?);
+-- name: GetIdentityProfilesByOrganizer :many
+SELECT identity.id, COALESCE(identity.username, '') AS username, identity.email,
+    EXISTS(SELECT 1 FROM identity_admin WHERE identity_admin.identity_id = identity.id) AS admin
+FROM identity JOIN identity_organizer io ON io.identity_id = identity.id
+WHERE io.organizer_id = ?;
 
 -- name: GetOrganizer :one
 SELECT *

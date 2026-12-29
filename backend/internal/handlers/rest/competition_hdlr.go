@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"slices"
 	"strings"
+	"uuid"
 
 	"github.com/climblive/platform/backend/internal/domain"
 	"github.com/go-errors/errors"
@@ -14,7 +15,7 @@ import (
 
 type competitionUseCase interface {
 	GetCompetition(ctx context.Context, competitionID domain.CompetitionID) (domain.Competition, error)
-	GetCompetitionsByUser(ctx context.Context, userID domain.UserID) ([]domain.Competition, error)
+	GetCompetitionsByIdentity(ctx context.Context, identityID domain.IdentityID) ([]domain.Competition, error)
 	GetScoreboard(ctx context.Context, competitionID domain.CompetitionID) ([]domain.ScoreboardEntry, error)
 	PatchCompetition(ctx context.Context, competitionID domain.CompetitionID, patch domain.CompetitionPatch) (domain.Competition, error)
 	ArchiveCompetition(ctx context.Context, competitionID domain.CompetitionID) (domain.Competition, error)
@@ -45,7 +46,7 @@ func InstallCompetitionHandler(
 	}
 
 	mux.HandleFunc("GET", "/competitions/{competitionID}", handler.GetCompetition)
-	mux.HandleFunc("GET", "/users/{userID}/competitions", handler.GetCompetitionsByUser)
+	mux.HandleFunc("GET", "/identities/{identityID}/competitions", handler.GetCompetitionsByIdentity)
 	mux.HandleFunc("GET", "/competitions/{competitionID}/scoreboard", handler.GetScoreboard)
 	mux.HandleFunc("POST", "/organizers/{organizerID}/competitions", handler.CreateCompetition)
 	mux.HandleFunc("POST", "/competitions/{competitionID}:duplicate", handler.DuplicateCompetition)
@@ -72,14 +73,14 @@ func (hdlr *competitionHandler) GetCompetition(w http.ResponseWriter, r *http.Re
 	writeResponse(w, http.StatusOK, competition)
 }
 
-func (hdlr *competitionHandler) GetCompetitionsByUser(w http.ResponseWriter, r *http.Request) {
-	userID, err := parseResourceID[domain.UserID](r.PathValue("userID"))
+func (hdlr *competitionHandler) GetCompetitionsByIdentity(w http.ResponseWriter, r *http.Request) {
+	identityID, err := uuid.Parse(r.PathValue("identityID"))
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
 		return
 	}
 
-	competitions, err := hdlr.competitionUseCase.GetCompetitionsByUser(r.Context(), userID)
+	competitions, err := hdlr.competitionUseCase.GetCompetitionsByIdentity(r.Context(), identityID)
 	if err != nil {
 		handleError(w, err)
 		return

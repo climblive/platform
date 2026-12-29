@@ -13,17 +13,17 @@ import (
 )
 
 func TestGetSelf(t *testing.T) {
-	fakedUserID := testutils.RandomResourceID[domain.UserID]()
+	fakedIdentityID := testutils.RandomCompetitionID()
 
 	mockedRepo := new(repositoryMock)
 	mockedAuthorizer := new(authorizerMock)
 
-	fakedUser := domain.User{
-		ID: fakedUserID,
+	fakedUser := domain.IdentityProfile{
+		ID: fakedIdentityID,
 	}
 
 	mockedRepo.
-		On("GetUserByUsername", mock.Anything, mock.Anything, "john").
+		On("GetIdentityProfileByUsername", mock.Anything, mock.Anything, "john").
 		Return(fakedUser, nil)
 
 	mockedAuthorizer.
@@ -36,7 +36,7 @@ func TestGetSelf(t *testing.T) {
 		On("HasOwnership", mock.Anything, mock.AnythingOfType("domain.OwnershipData")).
 		Return(domain.NilRole, domain.ErrNoOwnership)
 
-	ucase := usecases.UserUseCase{
+	ucase := usecases.IdentityUseCase{
 		Repo:       mockedRepo,
 		Authorizer: mockedAuthorizer,
 	}
@@ -50,7 +50,7 @@ func TestGetSelf(t *testing.T) {
 	mockedAuthorizer.AssertExpectations(t)
 }
 
-func TestGetUsersByOrganizer(t *testing.T) {
+func TestGetIdentityProfilesByOrganizer(t *testing.T) {
 	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
 	fakedOwnership := domain.OwnershipData{
 		OrganizerID: fakedOrganizerID,
@@ -59,9 +59,9 @@ func TestGetUsersByOrganizer(t *testing.T) {
 		ID:        fakedOrganizerID,
 		Ownership: fakedOwnership,
 	}
-	fakedUsers := []domain.User{
-		{ID: testutils.RandomResourceID[domain.UserID](), Username: "alice"},
-		{ID: testutils.RandomResourceID[domain.UserID](), Username: "bob"},
+	fakedUsers := []domain.IdentityProfile{
+		{ID: testutils.RandomCompetitionID(), Username: "alice"},
+		{ID: testutils.RandomCompetitionID(), Username: "bob"},
 	}
 
 	t.Run("HappyPath", func(t *testing.T) {
@@ -77,15 +77,15 @@ func TestGetUsersByOrganizer(t *testing.T) {
 			Return(domain.OrganizerRole, nil)
 
 		mockedRepo.
-			On("GetUsersByOrganizer", mock.Anything, mock.Anything, fakedOrganizerID).
+			On("GetIdentityProfilesByOrganizer", mock.Anything, mock.Anything, fakedOrganizerID).
 			Return(fakedUsers, nil)
 
-		ucase := usecases.UserUseCase{
+		ucase := usecases.IdentityUseCase{
 			Repo:       mockedRepo,
 			Authorizer: mockedAuthorizer,
 		}
 
-		users, err := ucase.GetUsersByOrganizer(context.Background(), fakedOrganizerID)
+		users, err := ucase.GetIdentityProfilesByOrganizer(context.Background(), fakedOrganizerID)
 
 		require.NoError(t, err)
 		assert.Equal(t, fakedUsers, users)
@@ -106,12 +106,12 @@ func TestGetUsersByOrganizer(t *testing.T) {
 			On("HasOwnership", mock.Anything, fakedOwnership).
 			Return(domain.NilRole, domain.ErrNoOwnership)
 
-		ucase := usecases.UserUseCase{
+		ucase := usecases.IdentityUseCase{
 			Repo:       mockedRepo,
 			Authorizer: mockedAuthorizer,
 		}
 
-		_, err := ucase.GetUsersByOrganizer(context.Background(), fakedOrganizerID)
+		_, err := ucase.GetIdentityProfilesByOrganizer(context.Background(), fakedOrganizerID)
 
 		assert.ErrorIs(t, err, domain.ErrNoOwnership)
 

@@ -16,7 +16,7 @@ import (
 func TestAuthorizer(t *testing.T) {
 	fakedCompetitorID := testutils.RandomResourceID[domain.CompetitorID]()
 	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
-	fakedUserID := testutils.RandomResourceID[domain.UserID]()
+	fakedIdentityID := testutils.RandomCompetitionID()
 
 	fakedOwnership := domain.OwnershipData{
 		OrganizerID:  fakedOrganizerID,
@@ -245,9 +245,9 @@ func TestAuthorizer(t *testing.T) {
 			mockedJWTDecoder := new(jwtDecoderMock)
 
 			mockedRepo.
-				On("GetUserByUsername", mock.Anything, nil, "john").
-				Return(domain.User{
-					ID:         fakedUserID,
+				On("GetIdentityProfileByUsername", mock.Anything, nil, "john").
+				Return(domain.IdentityProfile{
+					ID:         fakedIdentityID,
 					Username:   "john",
 					Admin:      false,
 					Organizers: []domain.Organizer{{ID: fakedOrganizerID}},
@@ -291,9 +291,9 @@ func TestAuthorizer(t *testing.T) {
 			mockedJWTDecoder := new(jwtDecoderMock)
 
 			mockedRepo.
-				On("GetUserByUsername", mock.Anything, nil, "john").
-				Return(domain.User{
-					ID:         fakedUserID,
+				On("GetIdentityProfileByUsername", mock.Anything, nil, "john").
+				Return(domain.IdentityProfile{
+					ID:         fakedIdentityID,
 					Username:   "john",
 					Admin:      true,
 					Organizers: []domain.Organizer{},
@@ -331,9 +331,9 @@ func TestAuthorizer(t *testing.T) {
 			mockedJWTDecoder := new(jwtDecoderMock)
 
 			mockedRepo.
-				On("GetUserByUsername", mock.Anything, nil, "john").
-				Return(domain.User{
-					ID:         fakedUserID,
+				On("GetIdentityProfileByUsername", mock.Anything, nil, "john").
+				Return(domain.IdentityProfile{
+					ID:         fakedIdentityID,
 					Username:   "john",
 					Admin:      false,
 					Organizers: []domain.Organizer{{ID: fakedOrganizerID + 1}},
@@ -372,11 +372,11 @@ func TestAuthorizer(t *testing.T) {
 			mockedTx := new(transactionMock)
 
 			fakedNewOrganizerID := fakedOrganizerID + 1
-			fakedNewUserID := fakedUserID + 1
+			fakedNewIdentityID := testutils.RandomCompetitionID()
 
 			mockedRepo.
-				On("GetUserByUsername", mock.Anything, nil, "john").
-				Return(domain.User{}, domain.ErrNotFound)
+				On("GetIdentityProfileByUsername", mock.Anything, nil, "john").
+				Return(domain.IdentityProfile{}, domain.ErrNotFound)
 
 			mockedRepo.
 				On("Begin").
@@ -392,16 +392,16 @@ func TestAuthorizer(t *testing.T) {
 				}, nil)
 
 			mockedRepo.
-				On("StoreUser", mock.Anything, mockedTx, domain.User{
+				On("StoreIdentityProfile", mock.Anything, mockedTx, domain.IdentityProfile{
 					Username: "john",
 				}).
-				Return(domain.User{
-					ID:       fakedNewUserID,
+				Return(domain.IdentityProfile{
+					ID:       fakedNewIdentityID,
 					Username: "john",
 				}, nil)
 
 			mockedRepo.
-				On("AddUserToOrganizer", mock.Anything, mockedTx, fakedNewUserID, fakedNewOrganizerID).
+				On("AddIdentityToOrganizer", mock.Anything, mockedTx, fakedNewIdentityID, fakedNewOrganizerID).
 				Return(nil)
 
 			mockedTx.On("Commit").Return(nil)
@@ -450,14 +450,14 @@ func (m *repositoryMock) GetCompetitorByCode(ctx context.Context, tx domain.Tran
 	return args.Get(0).(domain.Competitor), args.Error(1)
 }
 
-func (m *repositoryMock) GetUserByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.User, error) {
+func (m *repositoryMock) GetIdentityProfileByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.IdentityProfile, error) {
 	args := m.Called(ctx, tx, username)
-	return args.Get(0).(domain.User), args.Error(1)
+	return args.Get(0).(domain.IdentityProfile), args.Error(1)
 }
 
-func (m *repositoryMock) StoreUser(ctx context.Context, tx domain.Transaction, user domain.User) (domain.User, error) {
+func (m *repositoryMock) StoreIdentityProfile(ctx context.Context, tx domain.Transaction, user domain.IdentityProfile) (domain.IdentityProfile, error) {
 	args := m.Called(ctx, tx, user)
-	return args.Get(0).(domain.User), args.Error(1)
+	return args.Get(0).(domain.IdentityProfile), args.Error(1)
 }
 
 func (m *repositoryMock) StoreOrganizer(ctx context.Context, tx domain.Transaction, organizer domain.Organizer) (domain.Organizer, error) {
@@ -465,8 +465,8 @@ func (m *repositoryMock) StoreOrganizer(ctx context.Context, tx domain.Transacti
 	return args.Get(0).(domain.Organizer), args.Error(1)
 }
 
-func (m *repositoryMock) AddUserToOrganizer(ctx context.Context, tx domain.Transaction, userID domain.UserID, organizerID domain.OrganizerID) error {
-	args := m.Called(ctx, tx, userID, organizerID)
+func (m *repositoryMock) AddIdentityToOrganizer(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID, organizerID domain.OrganizerID) error {
+	args := m.Called(ctx, tx, identityID, organizerID)
 	return args.Error(0)
 }
 

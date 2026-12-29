@@ -13,7 +13,7 @@
   import { type ProblemTemplate } from "@climblive/lib/models";
   import {
     createProblemMutation,
-    getCompetitionsByUserQuery,
+    getCompetitionsByIdentityQuery,
     getProblemsQuery,
     getSelfQuery,
   } from "@climblive/lib/queries";
@@ -36,7 +36,7 @@
 
   const selfQuery = $derived(getSelfQuery());
   const competitionsQuery = $derived(
-    getCompetitionsByUserQuery(selfQuery.data?.id),
+    getCompetitionsByIdentityQuery(selfQuery.data?.id),
   );
 
   const availableCompetitions = $derived.by(() => {

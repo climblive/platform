@@ -44,8 +44,13 @@ try {
 
   const responses = new Map([
     [
-      "/api/users/self",
-      { id: 1, username: "Demo organizer", admin: false, organizers: [] },
+      "/api/identities/self",
+      {
+        id: "00000000-0000-4000-8000-000000000001",
+        username: "Demo organizer",
+        admin: false,
+        organizers: [],
+      },
     ],
     [`/api/competitions/${competition.id}`, competition],
     [`/api/competitions/${competition.id}/categories`, categories],

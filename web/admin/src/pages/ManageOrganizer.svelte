@@ -12,13 +12,13 @@
     Table,
     type ColumnDefinition,
   } from "@climblive/lib/components";
-  import type { OrganizerInvite, User } from "@climblive/lib/models";
+  import type { OrganizerInvite, IdentityProfile } from "@climblive/lib/models";
   import {
     createOrganizerInviteMutation,
     getOrganizerInvitesQuery,
     getOrganizerQuery,
     getSelfQuery,
-    getUsersByOrganizerQuery,
+    getIdentityProfilesByOrganizerQuery,
   } from "@climblive/lib/queries";
   import { toastError } from "@climblive/lib/utils";
   import { isAfter } from "date-fns";
@@ -34,18 +34,20 @@
 
   const invitesQuery = $derived(getOrganizerInvitesQuery(organizerId));
   const createInvite = $derived(createOrganizerInviteMutation(organizerId));
-  const usersQuery = $derived(getUsersByOrganizerQuery(organizerId));
+  const identitiesQuery = $derived(
+    getIdentityProfilesByOrganizerQuery(organizerId),
+  );
   const selfQuery = $derived(getSelfQuery());
   const organizerQuery = $derived(getOrganizerQuery(organizerId));
 
   const invites = $derived(invitesQuery.data);
-  const users = $derived(usersQuery.data);
+  const identities = $derived(identitiesQuery.data);
   const self = $derived(selfQuery.data);
   const organizer = $derived(organizerQuery.data);
 
-  const userColumns: ColumnDefinition<User>[] = [
+  const identityColumns: ColumnDefinition<IdentityProfile>[] = [
     {
-      label: "User",
+      label: "Member",
       mobile: true,
       render: renderUsername,
       width: "1fr",
@@ -80,7 +82,7 @@
   };
 </script>
 
-{#snippet renderUsername({ id, username }: User)}
+{#snippet renderUsername({ id, username }: IdentityProfile)}
   {username}
   {#if id === self?.id}
     <wa-badge variant="brand" pill>Me</wa-badge>
@@ -128,7 +130,7 @@
 {/snippet}
 
 <section>
-  {#if invites === undefined || users === undefined || organizer === undefined}
+  {#if invites === undefined || identities === undefined || organizer === undefined}
     <Loader />
   {:else}
     <div class="header">
@@ -160,7 +162,8 @@
     </div>
 
     <h2>Co-organizers</h2>
-    <Table columns={userColumns} data={users} getId={({ id }) => id}></Table>
+    <Table columns={identityColumns} data={identities} getId={({ id }) => id}
+    ></Table>
 
     <h2>Invites</h2>
     {#if invites.length > 0}
@@ -173,7 +176,7 @@
     {:else}
       <EmptyState
         title="No invites yet"
-        description="Create invites to allow other users to join as co-organizers."
+        description="Create invites to allow other identities to join as co-organizers."
       >
         {#snippet actions()}
           {@render createButton()}

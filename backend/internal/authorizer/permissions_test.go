@@ -33,12 +33,12 @@ func TestAuthorizeOrganizerUsesLoadedScope(t *testing.T) {
 	}
 	decoder.On("Decode", "valid").Return(authorizer.Claims{Username: "organizer"}, nil)
 	repo.On(
-		"GetUserByUsername",
+		"GetIdentityProfileByUsername",
 		mock.Anything,
 		nil,
 		"organizer",
 	).Return(
-		domain.User{Organizers: []domain.Organizer{{ID: 2}}},
+		domain.IdentityProfile{Organizers: []domain.Organizer{{ID: 2}}},
 		nil,
 	).Once()
 	auth := authorizer.NewAuthorizer(repo, decoder)
@@ -64,12 +64,12 @@ func TestAuthorizeCrossOrganizerDenied(t *testing.T) {
 	}
 	decoder.On("Decode", "valid").Return(authorizer.Claims{Username: "organizer"}, nil)
 	repo.On(
-		"GetUserByUsername",
+		"GetIdentityProfileByUsername",
 		mock.Anything,
 		nil,
 		"organizer",
 	).Return(
-		domain.User{Organizers: []domain.Organizer{{ID: 1}}},
+		domain.IdentityProfile{Organizers: []domain.Organizer{{ID: 1}}},
 		nil,
 	)
 	auth := authorizer.NewAuthorizer(repo, decoder)
@@ -184,7 +184,7 @@ func TestAuthorizeUnknownPermissionAndIncompatibleScopeDenied(t *testing.T) {
 		),
 		domain.ErrNotAuthorized,
 	)
-	repo.AssertNotCalled(t, "GetUserByUsername", mock.Anything, mock.Anything, mock.Anything)
+	repo.AssertNotCalled(t, "GetIdentityProfileByUsername", mock.Anything, mock.Anything, mock.Anything)
 }
 
 func TestAuthorizeMissingCredentials(t *testing.T) {
@@ -200,14 +200,14 @@ func TestAuthorizeMissingCredentials(t *testing.T) {
 		),
 		domain.ErrNotAuthenticated,
 	)
-	repo.AssertNotCalled(t, "GetUserByUsername", mock.Anything, mock.Anything, mock.Anything)
+	repo.AssertNotCalled(t, "GetIdentityProfileByUsername", mock.Anything, mock.Anything, mock.Anything)
 }
 
 func TestAuthorizeAdminCannotBypassInvalidScope(t *testing.T) {
 	repo := new(repositoryMock)
 	decoder := new(jwtDecoderMock)
 	decoder.On("Decode", "valid").Return(authorizer.Claims{Username: "admin"}, nil)
-	repo.On("GetUserByUsername", mock.Anything, nil, "admin").Return(domain.User{Admin: true}, nil)
+	repo.On("GetIdentityProfileByUsername", mock.Anything, nil, "admin").Return(domain.IdentityProfile{Admin: true}, nil)
 	auth := authorizer.NewAuthorizer(repo, decoder)
 	assert.NoError(
 		t,

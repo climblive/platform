@@ -15,7 +15,7 @@
   } from "@climblive/lib/components";
   import type { Competition } from "@climblive/lib/models";
   import {
-    getCompetitionsByUserQuery,
+    getCompetitionsByIdentityQuery,
     getSelfQuery,
   } from "@climblive/lib/queries";
   import { getCountryName, getFlag, SyncedTime } from "@climblive/lib/utils";
@@ -56,7 +56,7 @@
   const selfQuery = $derived(getSelfQuery());
   const self = $derived(selfQuery.data);
 
-  const competitionsQuery = $derived(getCompetitionsByUserQuery(self?.id));
+  const competitionsQuery = $derived(getCompetitionsByIdentityQuery(self?.id));
 
   const competitions = $derived(
     competitionsQuery.data?.filter(
