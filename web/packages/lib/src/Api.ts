@@ -29,12 +29,10 @@ import { organizerInviteSchema } from "./models/organizerInvite";
 import { pointValueSchema } from "./models/pointValue";
 import { problemSchema } from "./models/problem";
 import { raffleSchema, raffleWinnerSchema } from "./models/raffle";
-import type {
-  CreateCompetitorsArguments,
-  StartScoreEngineArguments,
-} from "./models/rest";
+import type { StartScoreEngineArguments } from "./models/rest";
 import { tickSchema } from "./models/tick";
 import { userSchema } from "./models/user";
+import { ticketSchema } from "./models/ticket";
 
 interface ApiCredentialsProvider {
   getAuthHeaders(): RawAxiosRequestHeaders;
@@ -177,25 +175,53 @@ export class ApiClient {
     return competitorSchema.parse(result.data);
   };
 
-  createCompetitors = async (
-    competitionId: string,
-    args: CreateCompetitorsArguments,
-  ) => {
-    const endpoint = `/competitions/${competitionId}:create-competitors`;
-
-    const result = await this.axiosInstance.post(endpoint, args, {
-      headers: this.credentialsProvider?.getAuthHeaders(),
-    });
-
-    return z.array(competitorSchema).parse(result.data);
-  };
-
   getCompetition = async (id: string) => {
     const endpoint = `/competitions/${id}`;
 
     const result = await this.axiosInstance.get(endpoint);
 
     return competitionSchema.parse(result.data);
+  };
+
+  getTicketByCode = async (code: string) => {
+    const result = await this.axiosInstance.get(`/codes/${code}/ticket`);
+    return ticketSchema.parse(result.data);
+  };
+
+  getTicketsByCompetition = async (competitionId: string) => {
+    const result = await this.axiosInstance.get(
+      `/competitions/${competitionId}/tickets`,
+      {
+        headers: this.credentialsProvider?.getAuthHeaders(),
+      },
+    );
+    return z.array(ticketSchema).parse(result.data);
+  };
+
+  createTickets = async (competitionId: string, args: { number: number }) => {
+    const result = await this.axiosInstance.post(
+      `/competitions/${competitionId}/tickets`,
+      args,
+      {
+        headers: this.credentialsProvider?.getAuthHeaders(),
+      },
+    );
+    return z.array(ticketSchema).parse(result.data);
+  };
+
+  claimTicket = async (
+    competitionId: string,
+    code: string,
+    request: CompetitorRegistrationRequest,
+  ) => {
+    const result = await this.axiosInstance.post(
+      `/competitions/${competitionId}/tickets/${code}:claim`,
+      request,
+      {
+        headers: this.credentialsProvider?.getAuthHeaders(),
+      },
+    );
+    return competitorSchema.parse(result.data);
   };
 
   getCompetitionsByUser = async (userId: number) => {

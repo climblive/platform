@@ -8,25 +8,29 @@ pnpm exec playwright install --with-deps
 
 ## Run tests
 
-Set `E2E_ADMIN_USERNAME` and `E2E_ADMIN_PASSWORD` to the Cognito test account's
-credentials before running the tests. GitHub Actions reads these from repository
-secrets with the same names.
+No external account or Cognito credentials are needed. Build the local
+`climblive-api:latest` image first (`make test` does this).
 
-The shared sample data is created through the API in `beforeAll`, after the API
-runs its database migrations. Tests remain serial and share this data.
+Before first-party sessions are introduced, `beforeAll` inserts fictional shared
+competition data into the disposable database after migrations. The existing
+scorecard tests exercise real registration-code APIs and browser behavior; they do
+not exercise administrator sign-in. Fixture setup waits for the application's
+normal automatic score-engine startup rather than authenticating as an external
+administrator. Tests remain serial and share this data.
 
-The local API container runs with `NO_TLS=true` at `http://localhost:8090`.
-Cognito authentication still uses HTTPS with normal certificate validation.
-
-Global setup signs in through Cognito once and exchanges the
-authorization code for an access token. It captures the request to the registered
-`http://localhost:5173/admin` callback, so no local server is needed on port 5173.
-The access token is kept in memory. Seeding uses Axios so bearer
-tokens are not recorded in Playwright traces, and login runs outside test tracing.
+The local API container runs with `NO_TLS=true` at `http://localhost:8090`. No
+authentication bypass or test-only trust configuration is added to the application.
 
 ```bash
 make test
 ```
+
+## Branch-specific validation
+
+`E2E_API_IMAGE` selects the local API image (default `climblive-api:latest`).
+`BASE_URL` selects its browser-facing address and host port. Use distinct images
+and ports when validating multiple stack layers. Competition dates are relative
+to fixture startup; browser-clock assertions use that same time window.
 
 ## Refresh the website screenshots
 

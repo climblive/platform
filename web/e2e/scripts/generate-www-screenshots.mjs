@@ -53,8 +53,15 @@ try {
     [`/api/competitions/${competition.id}/ticks`, ticks],
     [`/api/competitions/${competition.id}/scoreboard`, scoreboard],
     [
-      `/api/codes/${scorecardCompetitor.registrationCode}/competitor`,
-      scorecardCompetitor,
+      `/api/codes/${scorecardCompetitor.registrationCode}/ticket`,
+      {
+        id: scorecardCompetitor.id,
+        competitionId: scorecardCompetitor.competitionId,
+        registrationCode: scorecardCompetitor.registrationCode,
+        competitorId: scorecardCompetitor.id,
+        createdAt: scorecardCompetitor.entered,
+        claimedAt: scorecardCompetitor.entered,
+      },
     ],
     [`/api/competitors/${scorecardCompetitor.id}`, scorecardCompetitor],
     [`/api/competitors/${scorecardCompetitor.id}/ticks`, scorecardTicks],

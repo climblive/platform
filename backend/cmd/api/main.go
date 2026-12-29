@@ -2,13 +2,13 @@ package main
 
 import (
 	"context"
+	"crypto/rand"
 	"crypto/tls"
 	"embed"
 	"fmt"
 	"io/fs"
 	"log"
 	"log/slog"
-	"math/rand"
 	"net"
 	"net/http"
 	"os"
@@ -60,13 +60,16 @@ type registrationCodeGenerator struct {
 }
 
 func (g *registrationCodeGenerator) Generate(length int) string {
-	const characters = "ABCDEFGHIJKLMNPQRSTUVWXYZ123456789"
-	var code []rune
-
-	for range length {
-		code = append(code, []rune(characters)[rand.Intn(len(characters))])
+	code := make([]byte, 0, length)
+	for len(code) < length {
+		var random [32]byte
+		_, _ = rand.Read(random[:])
+		for _, value := range random {
+			if value < 250 && len(code) < length {
+				code = append(code, '0'+value%10)
+			}
+		}
 	}
-
 	return string(code)
 }
 
@@ -93,7 +96,13 @@ func main() {
 	logger := slog.New(tint.NewTextHandler(w, nil))
 
 	slog.SetDefault(slog.New(
-		tint.NewTextHandler(w, &tint.Options{Level: slog.LevelDebug, TimeFormat: time.Kitchen, NoColor: !isatty.IsTerminal(w.Fd()), AddSource: false, ReplaceAttr: nil}),
+		tint.NewTextHandler(w, &tint.Options{
+			Level:       slog.LevelDebug,
+			TimeFormat:  time.Kitchen,
+			NoColor:     !isatty.IsTerminal(w.Fd()),
+			AddSource:   false,
+			ReplaceAttr: nil,
+		}),
 	))
 
 	slog.SetDefault(logger)
@@ -163,12 +172,12 @@ func main() {
 	scoreEngineManager := scores.NewScoreEngineManager(database, scoreEngineStoreHydrator, eventBroker, scoreEngineMaxLifetime)
 
 	competitorUseCase := usecases.CompetitorUseCase{
-		Repo:                      database,
-		Authorizer:                authorizer,
-		EventBroker:               eventBroker,
-		ResultKeeper:              resultKeeper,
-		PointValueKeeper:          pointValueKeeper,
-		RegistrationCodeGenerator: &registrationCodeGenerator{}}
+		Repo:             database,
+		Authorizer:       authorizer,
+		EventBroker:      eventBroker,
+		ResultKeeper:     resultKeeper,
+		PointValueKeeper: pointValueKeeper,
+	}
 
 	scrubInterval := time.Hour
 	scrubberRunner := scrubber.New(&competitorUseCase, scrubInterval)
@@ -191,8 +200,12 @@ func main() {
 	wwwHost := os.Getenv("WWW_HOST")
 
 	httpServer := &http.Server{
-		Addr:                         net.JoinHostPort("0.0.0.0", strconv.Itoa(listenPort)),
-		Handler:                      securityHeaders(&httpRouter{appHandler: accessLog(appMux), wwwHandler: wwwMux, wwwHost: wwwHost}),
+		Addr: net.JoinHostPort("0.0.0.0", strconv.Itoa(listenPort)),
+		Handler: securityHeaders(&httpRouter{
+			appHandler: accessLog(appMux),
+			wwwHandler: wwwMux,
+			wwwHost:    wwwHost,
+		}),
 		DisableGeneralOptionsHandler: false,
 		TLSConfig:                    tlsConfig,
 		ReadTimeout:                  httpReadTimeout,
@@ -283,12 +296,11 @@ func setupMux(
 	pointValueKeeper *scores.PointValueKeeper,
 ) *rest.Mux {
 	competitorUseCase := usecases.CompetitorUseCase{
-		Repo:                      repo,
-		Authorizer:                authorizer,
-		EventBroker:               eventBroker,
-		ResultKeeper:              resultKeeper,
-		PointValueKeeper:          pointValueKeeper,
-		RegistrationCodeGenerator: &registrationCodeGenerator{},
+		Repo:             repo,
+		Authorizer:       authorizer,
+		EventBroker:      eventBroker,
+		ResultKeeper:     resultKeeper,
+		PointValueKeeper: pointValueKeeper,
 	}
 
 	competitionUseCase := usecases.CompetitionUseCase{
@@ -356,6 +368,9 @@ func setupMux(
 	mux.HandleFunc("OPTIONS", "/*", HandleCORSPreFlight)
 
 	rest.InstallCompetitorHandler(mux, &competitorUseCase)
+	rest.InstallTicketHandler(mux, &usecases.TicketUseCase{
+		Repo: repo, Authorizer: authorizer, CodeGenerator: &registrationCodeGenerator{}, EventBroker: eventBroker,
+	})
 	rest.InstallCompetitionHandler(mux, &competitionUseCase, &categoryUseCase, &tickUseCase, &problemUseCase)
 	rest.InstallCategoryHandler(mux, &categoryUseCase)
 	rest.InstallProblemHandler(mux, &problemUseCase)

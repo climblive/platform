@@ -43,6 +43,7 @@
   "dependencies": {
     "@awesome.me/webawesome": "3.15.0",
     "@sentry/svelte": "^11.23.0",
+    "@svelte-put/qr": "^2.1.4",
     "@tanstack/svelte-query": "^6.4.9",
     "axios": "^1.22.0",
     "date-fns": "^4.4.0",

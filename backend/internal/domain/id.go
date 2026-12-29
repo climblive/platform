@@ -12,6 +12,7 @@ type RaffleID ResourceID
 type RaffleWinnerID ResourceID
 type UserID ResourceID
 type TickID ResourceID
+type TicketID = uuid.UUID
 
 type OrganizerInviteID = uuid.UUID
 type CompetitionID = uuid.UUID

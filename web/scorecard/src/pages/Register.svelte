@@ -11,42 +11,47 @@
   import type { CompetitorRegistrationRequest } from "@climblive/lib/models";
   import {
     getCategoriesQuery,
-    getCompetitorQuery,
     getCompetitionQuery,
-    registerCompetitorMutation,
+    claimTicketMutation,
   } from "@climblive/lib/queries";
   import { toastError } from "@climblive/lib/utils";
   import { add, formatDistance, isAfter } from "date-fns";
   import { getContext } from "svelte";
+  import { useQueryClient } from "@tanstack/svelte-query";
+  import { authenticateCompetitor } from "@/utils/auth";
   import { navigate } from "svelte-routing";
-  import type { Readable } from "svelte/store";
+  import type { Writable } from "svelte/store";
 
   const nanosecondsInMinute = 60 * 1_000_000_000;
 
-  const session = getContext<Readable<ScorecardSession>>("scorecardSession");
+  const session = getContext<Writable<ScorecardSession>>("scorecardSession");
+  const queryClient = useQueryClient();
 
-  const competitorQuery = $derived(getCompetitorQuery($session.competitorId));
   const competitionQuery = $derived(
     getCompetitionQuery($session.competitionId),
   );
   const categoriesQuery = $derived(getCategoriesQuery($session.competitionId));
   const registerCompetitor = $derived(
-    registerCompetitorMutation($session.competitorId),
+    claimTicketMutation($session.competitionId, $session.registrationCode),
   );
 
-  const competitor = $derived(competitorQuery.data);
   const competition = $derived(competitionQuery.data);
 
   const tooLate = $derived(
     categoriesQuery.data?.every(({ timeEnd }) => isAfter(new Date(), timeEnd)),
   );
 
-  const gotoScorecard = () => {
-    navigate(`/${competitor?.registrationCode}`, { replace: true });
+  const gotoScorecard = async () => {
+    await authenticateCompetitor(
+      $session.registrationCode,
+      queryClient,
+      session,
+    );
+    navigate(`/${$session.registrationCode}`, { replace: true });
   };
 
   const handleSubmit = (form: CompetitorRegistrationRequest) => {
-    if (!competitor || registerCompetitor.isPending) {
+    if (registerCompetitor.isPending) {
       return;
     }
 
@@ -69,7 +74,7 @@
   let showSplash = $state(true);
 </script>
 
-{#if showSplash || !competitor || !competition || tooLate === undefined}
+{#if showSplash || !competition || tooLate === undefined}
   <SplashScreen onComplete={() => (showSplash = false)} />
 {:else}
   <h1>{competition.name}</h1>
@@ -77,11 +82,7 @@
     {#snippet children({ competitionState })}
       <RegistrationForm
         submit={handleSubmit}
-        data={{
-          name: competitor.name,
-          categoryId: competitor.categoryId,
-          withdrawnFromFinals: competitor.withdrawnFromFinals,
-        }}
+        data={{}}
         callout={registerCallout}
         {competitionState}
       >

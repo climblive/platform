@@ -4,6 +4,34 @@ FROM competitor
 LEFT JOIN result ON result.competitor_id = id
 WHERE id = ?;
 
+-- name: GetTicketByCode :one
+SELECT * FROM ticket WHERE registration_code = ?;
+
+-- name: GetTicket :one
+SELECT * FROM ticket WHERE id = ?;
+
+-- name: LockTicketByCode :one
+SELECT * FROM ticket WHERE registration_code = ? FOR UPDATE;
+
+-- name: GetTicketsByCompetition :many
+SELECT * FROM ticket WHERE competition_id = ? ORDER BY number;
+
+-- name: LockTicketsByCompetition :many
+SELECT * FROM ticket WHERE competition_id = ? ORDER BY number FOR UPDATE;
+
+-- name: DeleteTicketsByCompetition :exec
+DELETE FROM ticket WHERE competition_id = ?;
+
+-- name: InsertTicket :exec
+INSERT INTO ticket (id, number, competition_id, registration_code, competitor_id, created_at, claimed_at)
+VALUES (?, ?, ?, ?, ?, ?, ?);
+
+-- name: UpdateTicket :exec
+UPDATE ticket SET number = ?, competition_id = ?, registration_code = ?, competitor_id = ?, created_at = ?, claimed_at = ? WHERE id = ?;
+
+-- name: LockCompetition :one
+SELECT id FROM competition WHERE id = ? FOR UPDATE;
+
 -- name: GetCompetitorByCode :one
 SELECT sqlc.embed(competitor), result.*
 FROM competitor
@@ -47,6 +75,12 @@ ON DUPLICATE KEY UPDATE
     withdrawn_from_finals = VALUES(withdrawn_from_finals),
     scrubbed_at = VALUES(scrubbed_at),
     scrub_before = VALUES(scrub_before);
+
+-- name: InsertCompetitor :execlastid
+INSERT INTO
+	competitor (id, organizer_id, competition_id, registration_code, name, category_id, entered, disqualified, withdrawn_from_finals, scrubbed_at, scrub_before)
+VALUES
+	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: UpsertResult :exec
 INSERT INTO

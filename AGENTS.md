@@ -43,6 +43,7 @@
 - The simulator (`backend/cmd/simulator`) must never have tests.
 - Tests should primarily cover business logic and critical supporting infrastructure.
 - Database/repository code and HTTP handlers remain untested unless explicitly requested.
+- Do not add migration tests or database integration tests that require starting a database. The shared schema-parity test in `backend/database/migrations_test.go` is the only exception and must be retained.
 - Keep unit tests for use cases, domain logic, and utilities alongside implementation files (`*_test.go`).
 - Keep all tests for a use case in the corresponding `*_ucase_test.go` file; do not split individual operations into separate test files.
 - Table-driven tests may be used when they improve readability, such as for small, simple tests. Never use them for complex business logic tests, including use case tests.

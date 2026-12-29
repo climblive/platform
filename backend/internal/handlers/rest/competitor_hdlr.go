@@ -17,7 +17,6 @@ type competitorUseCase interface {
 	PatchCompetitor(ctx context.Context, competitorID domain.CompetitorID, patch domain.CompetitorPatch) (domain.Competitor, error)
 	ScrubCompetitor(ctx context.Context, competitorID domain.CompetitorID) (domain.Competitor, error)
 	DeleteCompetitor(ctx context.Context, competitorID domain.CompetitorID) error
-	CreateCompetitors(ctx context.Context, competitionID domain.CompetitionID, number int) ([]domain.Competitor, error)
 }
 
 type competitorHandler struct {
@@ -38,7 +37,6 @@ func InstallCompetitorHandler(mux *Mux, competitorUseCase competitorUseCase) {
 	mux.HandleFunc("POST", "/competitors/{competitorID}:register", handler.RegisterCompetitor)
 	mux.HandleFunc("POST", "/competitors/{competitorID}/scrub", handler.ScrubCompetitor)
 	mux.HandleFunc("DELETE", "/competitors/{competitorID}", handler.DeleteCompetitor)
-	mux.HandleFunc("POST", "/competitions/{competitionID}:create-competitors", handler.CreateCompetitors)
 }
 
 func (hdlr *competitorHandler) GetPointValues(w http.ResponseWriter, r *http.Request) {
@@ -189,25 +187,4 @@ func (hdlr *competitorHandler) ScrubCompetitor(w http.ResponseWriter, r *http.Re
 	}
 
 	writeResponse(w, http.StatusOK, competitor)
-}
-
-func (hdlr *competitorHandler) CreateCompetitors(w http.ResponseWriter, r *http.Request) {
-	competitionID, err := parseCompetitionID(r.PathValue("competitionID"))
-	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		return
-	}
-
-	var arguments CreateCompetitorsArguments
-	if !readJSON(w, r, &arguments) {
-		return
-	}
-
-	competitors, err := hdlr.competitorUseCase.CreateCompetitors(r.Context(), competitionID, arguments.Number)
-	if err != nil {
-		handleError(w, err)
-		return
-	}
-
-	writeResponse(w, http.StatusCreated, competitors)
 }

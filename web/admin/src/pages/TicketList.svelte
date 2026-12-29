@@ -2,7 +2,7 @@
   import CreateTicketsDialog from "@/components/CreateTicketsDialog.svelte";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
-  import { getCompetitorsByCompetitionQuery } from "@climblive/lib/queries";
+  import { getTicketsByCompetitionQuery } from "@climblive/lib/queries";
   import { Link } from "svelte-routing";
 
   const maxTickets = 500;
@@ -16,7 +16,7 @@
   let createTicketsDialog: CreateTicketsDialog | undefined = $state();
 
   const competitorsQuery = $derived(
-    getCompetitorsByCompetitionQuery(competitionId),
+    getTicketsByCompetitionQuery(competitionId),
   );
 
   let competitors = $derived(competitorsQuery.data);
