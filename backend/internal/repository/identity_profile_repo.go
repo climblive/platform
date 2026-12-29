@@ -39,6 +39,7 @@ func (d *Database) GetIdentityProfile(ctx context.Context, tx domain.Transaction
 	profile := domain.IdentityProfile{
 		ID:         uuid.MustParse(record.ID),
 		Username:   record.Username,
+		Email:      record.Email.String,
 		Admin:      record.Admin,
 		Organizers: make([]domain.Organizer, 0, len(organizers)),
 	}
@@ -58,6 +59,7 @@ func (d *Database) GetIdentityProfilesByOrganizer(ctx context.Context, tx domain
 		profiles = append(profiles, domain.IdentityProfile{
 			ID:         uuid.MustParse(record.ID),
 			Username:   record.Username,
+			Email:      record.Email.String,
 			Admin:      record.Admin,
 			Organizers: make([]domain.Organizer, 0),
 		})

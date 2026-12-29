@@ -255,6 +255,7 @@ jobs:
           database-password: ${{ secrets.DATABASE_PASSWORD }}
           app-origin: https://labs.climblive.app
           grant-signing-key: ${{ secrets.GRANT_SIGNING_KEY }}
+          otp-hash-key: ${{ secrets.OTP_HASH_KEY }}
           smtp-host: ${{ vars.SMTP_HOST }}
           smtp-port: ${{ vars.SMTP_PORT }}
           smtp-username: ${{ secrets.SMTP_USERNAME }}

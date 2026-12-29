@@ -7,17 +7,23 @@ const identity = {
   createdAt: "2026-01-01T00:00:00Z",
 };
 const secret = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
+const browserSecret = "BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB";
 
 async function mockAuthentication(
   page: Page,
-  importRequired = false,
-  anonymousAccess = false,
+  initial: "none" | "named" | "anonymous" = "none",
+  failure?: "code" | "verify" | "rate",
+  login = identity.email,
 ) {
-  let active = anonymousAccess;
-  let bridges = 0;
-  let tokens = 0;
-  let named = !anonymousAccess;
-  if (anonymousAccess) {
+  await page.route("http://localhost:4174/admin", (route) =>
+    route.fulfill({ status: 308, headers: { Location: "/admin/" } }),
+  );
+  let active = initial !== "none";
+  let named = initial === "named";
+  let codes = 0;
+  let verifications = 0;
+  let challenge = "";
+  if (active) {
     await page.context().addCookies([
       {
         name: "__Host-session",
@@ -29,40 +35,51 @@ async function mockAuthentication(
       },
     ]);
   }
-  await page
-    .context()
-    .route(
-      "https://clmb.auth.eu-west-1.amazoncognito.com/**",
-      async (route) => {
-        const url = new URL(route.request().url());
-        if (url.pathname === "/oauth2/token") {
-          tokens++;
-          await route.fulfill({ json: { access_token: "test-cognito-token" } });
-        } else if (url.pathname === "/logout") {
-          await route.fulfill({
-            status: 302,
-            headers: { Location: "http://localhost:4174/admin/" },
-          });
-        } else {
-          throw new Error(
-            `Unexpected external authentication request: ${url.pathname}`,
-          );
-        }
-      },
-    );
+  await page.addInitScript(() => {
+    window.EventSource = class extends EventTarget {
+      readyState = 1;
+      close() {
+        this.readyState = 2;
+      }
+    } as unknown as typeof EventSource;
+  });
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const headers = await request.allHeaders();
     const path = new URL(request.url()).pathname;
-    if (path === "/api/auth/cognito") {
-      bridges++;
+    expect(headers.authorization).toBeUndefined();
+    if (path === "/api/auth/email/code") {
+      codes++;
       expect(request.method()).toBe("POST");
-      expect(headers.authorization).toBe("Bearer test-cognito-token");
-      if (importRequired) {
-        await route.fulfill({
-          status: 403,
-          json: { code: "identity_import_required" },
-        });
+      expect(request.postDataJSON()).toEqual({ email: login });
+      if (failure === "code" || failure === "rate") {
+        await route.fulfill({ status: failure === "rate" ? 429 : 503 });
+        return;
+      }
+      challenge = `00000000-0000-4000-8000-${codes.toString().padStart(12, "0")}`;
+      const now = await page.evaluate(() => Date.now());
+      await route.fulfill({
+        json: {
+          id: challenge,
+          email: login,
+          expiresAt: new Date(now + 600_000).toISOString(),
+          resendAt: new Date(now + 60_000).toISOString(),
+        },
+        headers: {
+          "Set-Cookie": `__Host-email-context=${browserSecret}; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=600`,
+        },
+      });
+    } else if (path === "/api/auth/email/verify") {
+      verifications++;
+      expect(request.method()).toBe("POST");
+      expect(request.postDataJSON()).toEqual({
+        email: login,
+        id: challenge,
+        code: "000123",
+      });
+      expect(headers.cookie).toContain(`__Host-email-context=${browserSecret}`);
+      if (failure === "verify") {
+        await route.fulfill({ status: 401, json: { code: "invalid_code" } });
         return;
       }
       active = true;
@@ -73,10 +90,7 @@ async function mockAuthentication(
           "Set-Cookie": `__Host-session=${secret}; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800`,
         },
       });
-      return;
-    }
-    expect(headers.authorization).toBeUndefined();
-    if (path === "/api/auth/identity") {
+    } else if (path === "/api/auth/identity") {
       if (active) {
         expect(headers.cookie).toContain(`__Host-session=${secret}`);
         await route.fulfill({
@@ -101,11 +115,11 @@ async function mockAuthentication(
         },
       });
     } else if (path === "/api/identities/self") {
-      expect(headers.cookie).toContain(`__Host-session=${secret}`);
       await route.fulfill({
         json: {
           id: "00000000-0000-4000-8000-000000000001",
           username: "retained-username",
+          email: identity.email,
           admin: false,
           organizers: [],
         },
@@ -114,24 +128,73 @@ async function mockAuthentication(
       throw new Error(`Unexpected API request: ${path}`);
     }
   });
-  return { bridges: () => bridges, tokens: () => tokens };
+  return { codes: () => codes, verifications: () => verifications };
 }
+
+async function requestCode(page: Page, login = identity.email) {
+  await page.goto("/admin/");
+  await page
+    .getByRole("textbox", { name: "Email or existing username *", exact: true })
+    .fill(login);
+  await page.getByRole("button", { name: "Sign-in", exact: true }).click();
+  await expect(page.getByText(/A six-digit code was requested/)).toContainText(
+    login,
+  );
+}
+
+async function verifyCode(page: Page) {
+  await page
+    .getByRole("textbox", { name: "Sign-in code *", exact: true })
+    .fill("000123");
+  await page
+    .getByRole("button", { name: "Verify and sign in", exact: true })
+    .click();
+}
+
+test("email code establishes cookies; logout cannot silently recreate a session", async ({
+  page,
+}) => {
+  const calls = await mockAuthentication(
+    page,
+    "none",
+    undefined,
+    "retained-username",
+  );
+  await requestCode(page, "retained-username");
+  expect(calls.verifications()).toBe(0);
+  expect(await page.evaluate(() => document.cookie)).not.toContain(
+    browserSecret,
+  );
+  await verifyCode(page);
+  await page.getByRole("button", { name: "Account profile" }).click();
+  await expect(page.getByText(identity.email, { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Sign-in", exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await expect(
+    page.getByRole("button", { name: "Sign-in", exact: true }),
+  ).toBeVisible();
+  expect(calls.codes()).toBe(1);
+  expect(calls.verifications()).toBe(1);
+});
 
 test("canceling account replacement preserves anonymous competitor access", async ({
   page,
 }) => {
-  const calls = await mockAuthentication(page, false, true);
+  const calls = await mockAuthentication(page, "anonymous");
+  await requestCode(page);
+  await expect(page.getByText(/Scorecard access/)).toBeVisible();
   page.once("dialog", async (dialog) => {
     expect(dialog.message()).toContain("scorecard access will not transfer");
     await dialog.dismiss();
   });
-  await prepareCallback(page);
-  await expect(
-    page.getByText(
-      "Sign-in canceled. Your anonymous scorecard access has been kept on this device.",
-    ),
-  ).toBeVisible();
-  expect(calls.bridges()).toBe(0);
+  await verifyCode(page);
+  await expect(page.getByRole("alert")).toHaveText(
+    /anonymous scorecard access has been kept/,
+  );
+  expect(calls.verifications()).toBe(0);
   expect(
     (await page.context().cookies()).some(
       (cookie) => cookie.name === "__Host-session",
@@ -139,74 +202,66 @@ test("canceling account replacement preserves anonymous competitor access", asyn
   ).toBe(true);
 });
 
-async function prepareCallback(page: Page, state = "expected-state") {
-  await page.addInitScript(() => {
-    sessionStorage.setItem("oauth_code_verifier", "test-verifier");
-    sessionStorage.setItem("oauth_state", "expected-state");
-    localStorage.setItem("access_token", "obsolete-token");
-    localStorage.setItem("refresh_token", "obsolete-refresh-token");
-  });
-  await page.goto(`/admin/?code=test-code&state=${state}`);
-}
-
-test("explicit Cognito callback establishes cookies; logout cannot silently recreate a session", async ({
+test("confirmed anonymous replacement requires verification", async ({
   page,
 }) => {
-  const calls = await mockAuthentication(page);
-  await prepareCallback(page);
+  const calls = await mockAuthentication(page, "anonymous");
+  await requestCode(page);
+  page.once("dialog", async (dialog) => {
+    await dialog.accept();
+  });
+  await verifyCode(page);
   await expect(
     page.getByRole("button", { name: "Account profile" }),
   ).toBeVisible();
-  await expect(page).toHaveURL(/\/admin\/$/);
-  expect(calls.bridges()).toBe(1);
-  expect(calls.tokens()).toBe(1);
-  expect(
-    await page.evaluate(() => [
-      localStorage.getItem("access_token"),
-      localStorage.getItem("refresh_token"),
-    ]),
-  ).toEqual([null, null]);
-  await page.getByRole("button", { name: "Account profile" }).click();
-  await expect(
-    page.getByText("retained-username", { exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Sign out", exact: true }).click();
-  await expect(
-    page.getByRole("button", { name: "Sign in", exact: true }),
-  ).toBeVisible();
-  await page.reload();
-  await expect(
-    page.getByRole("button", { name: "Sign in", exact: true }),
-  ).toBeVisible();
-  expect(calls.bridges()).toBe(1);
-  expect(calls.tokens()).toBe(1);
+  expect(calls.verifications()).toBe(1);
 });
 
-test("legacy localStorage credentials do not trigger a bridge", async ({
+test("another named account requires signing out first", async ({ page }) => {
+  const calls = await mockAuthentication(page, "named");
+  await page.goto("/admin/");
+  await page.getByRole("button", { name: "Account profile" }).click();
+  await expect(
+    page.getByRole("button", { name: "Switch account", exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Sign-in", exact: true }),
+  ).toBeVisible();
+  expect(calls.codes()).toBe(0);
+});
+
+test("resending observes the countdown and changes the challenge", async ({
   page,
 }) => {
   const calls = await mockAuthentication(page);
-  await page.addInitScript(() => {
-    localStorage.setItem("access_token", "obsolete-token");
-    localStorage.setItem("refresh_token", "obsolete-refresh-token");
-  });
-  await page.goto("/admin/");
+  await page.clock.install();
+  await requestCode(page);
   await expect(
-    page.getByRole("button", { name: "Sign in", exact: true }),
+    page.getByRole("button", { name: /Resend code/ }),
+  ).toBeDisabled();
+  await page.clock.fastForward(61_000);
+  await page.getByRole("button", { name: "Resend code", exact: true }).click();
+  await expect.poll(calls.codes).toBe(2);
+  await expect(
+    page.getByRole("button", { name: /Resend code/ }),
+  ).toBeDisabled();
+  await verifyCode(page);
+  await expect(
+    page.getByRole("button", { name: "Account profile" }),
   ).toBeVisible();
-  expect(calls.bridges()).toBe(0);
-  expect(calls.tokens()).toBe(0);
 });
 
-test("missing verified import is explained without establishing a session", async ({
+test("wrong or expired code gives safe feedback without a session", async ({
   page,
 }) => {
-  const calls = await mockAuthentication(page, true);
-  await prepareCallback(page);
+  const calls = await mockAuthentication(page, "none", "verify");
+  await requestCode(page);
+  await verifyCode(page);
   await expect(page.getByRole("alert")).toHaveText(
-    /account has not been migrated/,
+    /invalid, expired, or has already been used/,
   );
-  expect(calls.bridges()).toBe(1);
+  expect(calls.verifications()).toBe(1);
   expect(
     (await page.context().cookies()).filter(
       ({ name }) => name === "__Host-session",
@@ -214,12 +269,48 @@ test("missing verified import is explained without establishing a session", asyn
   ).toHaveLength(0);
 });
 
-test("OAuth state mismatch cannot establish a session", async ({ page }) => {
+for (const failure of ["code", "rate"] as const) {
+  test(`${failure} failure does not show a usable challenge`, async ({
+    page,
+  }) => {
+    await mockAuthentication(page, "none", failure);
+    await page.goto("/admin/");
+    await page
+      .getByRole("textbox", {
+        name: "Email or existing username *",
+        exact: true,
+      })
+      .fill(identity.email);
+    await page.getByRole("button", { name: "Sign-in", exact: true }).click();
+    await expect(page.getByRole("alert")).toHaveText(
+      failure === "rate"
+        ? /Too many requests/
+        : /Email delivery is unavailable/,
+    );
+    await expect(
+      page.getByRole("textbox", { name: "Sign-in code *", exact: true }),
+    ).toHaveCount(0);
+  });
+}
+
+test("legacy credentials and old callback links cannot sign in", async ({
+  page,
+}) => {
   const calls = await mockAuthentication(page);
-  await prepareCallback(page, "wrong-state");
-  await expect(page.getByRole("alert")).toHaveText(
-    /Sign-in could not be completed/,
-  );
-  expect(calls.bridges()).toBe(0);
-  expect(calls.tokens()).toBe(0);
+  await page.addInitScript(() => {
+    localStorage.setItem("access_token", "obsolete-token");
+    localStorage.setItem("refresh_token", "obsolete-refresh-token");
+  });
+  await page.goto("/admin/?code=obsolete&state=obsolete");
+  await expect(
+    page.getByRole("button", { name: "Sign-in", exact: true }),
+  ).toBeVisible();
+  expect(calls.codes()).toBe(0);
+  expect(calls.verifications()).toBe(0);
+  expect(
+    await page.evaluate(() => [
+      localStorage.getItem("access_token"),
+      localStorage.getItem("refresh_token"),
+    ]),
+  ).toEqual([null, null]);
 });

@@ -30,6 +30,12 @@ export type ScoreEngineInstanceID = string;
 // source: public.go
 
 export type Tenths = number; /* int64 */
+export interface EmailSignInChallenge {
+  id: IdentityID;
+  email: string;
+  expiresAt: Date;
+  resendAt: Date;
+}
 export interface EventFilter {
   competitionId?: CompetitionID;
   competitorId?: CompetitorID;
@@ -275,6 +281,7 @@ export interface Tick {
   attemptsTop: number /* int */;
 }
 export interface IdentityProfile {
+  email?: string;
   id: IdentityID;
   username: string;
   admin: boolean;

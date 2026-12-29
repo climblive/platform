@@ -10,6 +10,7 @@ def build_environment(environ):
         "APP_ORIGIN",
         "DB_PASSWORD",
         "GRANT_SIGNING_KEY",
+        "OTP_HASH_KEY",
         "SMTP_HOST",
         "SMTP_PORT",
         "SMTP_USERNAME",
@@ -28,10 +29,16 @@ def build_environment(environ):
         raise ValueError("GRANT_SIGNING_KEY must encode a 32-byte seed") from None
     if len(seed) != 32:
         raise ValueError("GRANT_SIGNING_KEY must encode a 32-byte seed")
+    try:
+        otp_key = base64.b64decode(values["OTP_HASH_KEY"], validate=True)
+    except (binascii.Error, ValueError):
+        raise ValueError("OTP_HASH_KEY must encode a separate 32-byte key") from None
+    if len(otp_key) != 32 or otp_key == seed:
+        raise ValueError("OTP_HASH_KEY must encode a separate 32-byte key")
     smtp = [values[name] for name in names if name.startswith("SMTP_")]
-    if any(smtp) and not all(smtp):
-        raise ValueError("SMTP settings must be all provided or all empty")
-    if any(smtp) and values["SMTP_PORT"] not in ("465", "587"):
+    if not all(smtp):
+        raise ValueError("SMTP settings are required for email authentication")
+    if values["SMTP_PORT"] not in ("465", "587"):
         raise ValueError("SMTP_PORT must be 465 or 587")
 
     def quote(value):

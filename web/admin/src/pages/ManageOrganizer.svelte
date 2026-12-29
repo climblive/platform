@@ -82,8 +82,8 @@
   };
 </script>
 
-{#snippet renderUsername({ id, username }: IdentityProfile)}
-  {username}
+{#snippet renderUsername({ id, username, email }: IdentityProfile)}
+  {email ?? username}
   {#if id === self?.id}
     <wa-badge variant="brand" pill>Me</wa-badge>
   {/if}

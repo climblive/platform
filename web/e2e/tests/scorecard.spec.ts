@@ -112,7 +112,13 @@ test.beforeAll(async ({ baseURL }) => {
       TLS_WWW_CERT_FILE: "/fixture/app.pem",
       TLS_WWW_KEY_FILE: "/fixture/app.key",
       APP_ORIGIN: new URL(baseURL).origin,
-      GRANT_SIGNING_KEY: randomBytes(32).toString("base64"),
+      GRANT_SIGNING_KEY: Buffer.alloc(32, 6).toString("base64"),
+      OTP_HASH_KEY: Buffer.alloc(32, 8).toString("base64"),
+      SMTP_HOST: "smtp.example.invalid",
+      SMTP_PORT: "465",
+      SMTP_USERNAME: "offline-fixture",
+      SMTP_PASSWORD: "offline-fixture",
+      SMTP_FROM: "signin@example.invalid",
     })
     .withCopyContentToContainer([
       { content: certificate, target: "/fixture/app.pem", mode: 0o644 },
@@ -214,7 +220,10 @@ test("one organizer recovery grant restores the existing scorecard on independen
 }) => {
   const grant = await samples.issueRecovery(samples.scorecards.albert);
   for (const basic of [false, true]) {
-    const context = await browser.newContext({ baseURL });
+    const context = await browser.newContext({
+      baseURL,
+      ignoreHTTPSErrors: true,
+    });
     try {
       const page = await context.newPage();
       const prefix = basic ? "/failsafe" : "";

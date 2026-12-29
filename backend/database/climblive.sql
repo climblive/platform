@@ -28,12 +28,10 @@ CREATE TABLE IF NOT EXISTS `identity` (
   `id` VARCHAR(36) NOT NULL,
   `username` VARCHAR(64) COLLATE utf8mb4_bin NULL,
   `email` VARCHAR(320) COLLATE utf8mb4_bin NULL,
-  `cognito_subject` VARCHAR(255) COLLATE utf8mb4_bin NULL,
   `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE INDEX `uq_identity_username` (`username`),
-  UNIQUE INDEX `uq_identity_email` (`email`),
-  UNIQUE INDEX `uq_identity_subject` (`cognito_subject`))
+  UNIQUE INDEX `uq_identity_email` (`email`))
 ENGINE = InnoDB
 DEFAULT CHARACTER SET = utf8mb4
 COLLATE = utf8mb4_unicode_ci;
@@ -381,6 +379,30 @@ CREATE TABLE IF NOT EXISTS session (
     INDEX ix_session_identity (identity_id),
     INDEX ix_session_expiry (expires_at),
     CONSTRAINT fk_session_identity FOREIGN KEY (identity_id) REFERENCES identity (id) ON DELETE RESTRICT ON UPDATE RESTRICT
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS email_challenge (
+    id VARCHAR(36) NOT NULL,
+    email VARCHAR(320) COLLATE utf8mb4_bin NOT NULL,
+    code_hash BINARY(32) NOT NULL,
+    context_hash BINARY(32) NOT NULL,
+    created_at DATETIME(6) NOT NULL,
+    expires_at DATETIME(6) NOT NULL,
+    failed_attempts INT NOT NULL DEFAULT 0,
+    consumed_at DATETIME(6) NULL,
+    PRIMARY KEY (id),
+    INDEX ix_email_challenge_expiry (expires_at),
+    CONSTRAINT chk_email_challenge_attempts CHECK (failed_attempts BETWEEN 0 AND 5)
+) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS email_auth_limit (
+    rate_key BINARY(32) NOT NULL,
+    window_start DATETIME(6) NOT NULL,
+    issued INT NOT NULL DEFAULT 0,
+    verified INT NOT NULL DEFAULT 0,
+    last_issued_at DATETIME(6) NULL,
+    PRIMARY KEY (rate_key),
+    INDEX ix_email_auth_limit_window (window_start)
 ) ENGINE = InnoDB DEFAULT CHARACTER SET = utf8mb4 COLLATE = utf8mb4_unicode_ci;
 
 SET SQL_MODE=@OLD_SQL_MODE;

@@ -67,7 +67,11 @@
 
   <wa-callout variant="neutral">
     <wa-icon slot="icon" name="user"></wa-icon>
-    <span>You are signed in as <strong>{self.username}</strong>.</span>
+    <span>
+      You are signed in as <strong>
+        {authenticator.identity?.email ?? self.username}
+      </strong>.
+    </span>
     <wa-button
       variant="neutral"
       appearance="outlined"

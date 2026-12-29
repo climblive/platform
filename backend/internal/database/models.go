@@ -54,12 +54,30 @@ type Competitor struct {
 	ScrubBefore         sql.NullTime
 }
 
-type Identity struct {
+type EmailAuthLimit struct {
+	RateKey      []byte
+	WindowStart  time.Time
+	Issued       int32
+	Verified     int32
+	LastIssuedAt sql.NullTime
+}
+
+type EmailChallenge struct {
 	ID             string
-	Username       sql.NullString
-	Email          sql.NullString
-	CognitoSubject sql.NullString
+	Email          string
+	CodeHash       []byte
+	ContextHash    []byte
 	CreatedAt      time.Time
+	ExpiresAt      time.Time
+	FailedAttempts int32
+	ConsumedAt     sql.NullTime
+}
+
+type Identity struct {
+	ID        string
+	Username  sql.NullString
+	Email     sql.NullString
+	CreatedAt time.Time
 }
 
 type IdentityAdmin struct {

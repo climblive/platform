@@ -1,10 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/tls"
 	"embed"
+	"encoding/base64"
 	"fmt"
 	"io/fs"
 	"log"
@@ -25,8 +27,9 @@ import (
 
 	_ "github.com/climblive/platform/backend/cmd/api/migrations"
 	"github.com/climblive/platform/backend/internal/authorizer"
-	"github.com/climblive/platform/backend/internal/cognito"
 	"github.com/climblive/platform/backend/internal/domain"
+	"github.com/climblive/platform/backend/internal/emaildelivery"
+	"github.com/climblive/platform/backend/internal/emailotp"
 	"github.com/climblive/platform/backend/internal/events"
 	"github.com/climblive/platform/backend/internal/grantjwt"
 	"github.com/climblive/platform/backend/internal/grants"
@@ -58,7 +61,7 @@ const httpReadTimeout = 30 * time.Second
 const httpWriteTimeout = 30 * time.Second
 const httpIdleTimeout = 2 * time.Minute
 
-const appCSP = "default-src 'self'; connect-src 'self' clmb.auth.eu-west-1.amazoncognito.com *.fontawesome.com *.sentry.io data:; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; object-src 'none'; frame-ancestors %s; form-action 'none'; base-uri 'self'; img-src 'self' data:; report-uri https://o4509937603641344.ingest.de.sentry.io/api/4509937616093264/security/?sentry_key=019099d850441f60cea5d465e217f768"
+const appCSP = "default-src 'self'; connect-src 'self' *.fontawesome.com *.sentry.io data:; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; object-src 'none'; frame-ancestors %s; form-action 'none'; base-uri 'self'; img-src 'self' data:; report-uri https://o4509937603641344.ingest.de.sentry.io/api/4509937616093264/security/?sentry_key=019099d850441f60cea5d465e217f768"
 
 const wwwCSP = "default-src 'self'; connect-src 'self' https://climblive.app https://labs.climblive.app; script-src 'self' 'sha256-jIhoHP5AYEa/rjrf399lCKS/+7hIAc+G1cKDLBSPd7o='; style-src 'self' https://fonts.googleapis.com 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; frame-ancestors 'none'; form-action 'none'; base-uri 'self'"
 
@@ -120,9 +123,16 @@ func main() {
 		panic(err)
 	}
 	if smtpProvider == nil {
-		slog.Info("SMTP delivery is not configured; email authentication remains unavailable")
-	} else {
-		slog.Info("SMTP delivery configured; email authentication is not enabled yet")
+		panic("SMTP delivery is required for email authentication")
+	}
+	otpHasher, err := emailotp.New(os.Getenv("OTP_HASH_KEY"))
+	if err != nil {
+		panic(err)
+	}
+	otpKey, _ := base64.StdEncoding.DecodeString(os.Getenv("OTP_HASH_KEY"))
+	grantKey, _ := base64.StdEncoding.DecodeString(os.Getenv("GRANT_SIGNING_KEY"))
+	if bytes.Equal(otpKey, grantKey) {
+		panic("OTP_HASH_KEY must be separate from GRANT_SIGNING_KEY")
 	}
 
 	noTLS := os.Getenv("NO_TLS") == "true"
@@ -169,15 +179,6 @@ func main() {
 		panic(err)
 	}
 
-	jwtDecoder, err := cognito.NewStandardJWTDecoder(ctx)
-	if err != nil {
-		if stack := utils.GetErrorStack(err); stack != "" {
-			log.Println(stack)
-		}
-
-		panic(err)
-	}
-
 	scoreEngineMaxLifetime := getScoreEngineMaxLifetime()
 	slog.Info("score engine maximum lifetime cap enabled", "max_lifetime", scoreEngineMaxLifetime)
 
@@ -221,7 +222,8 @@ func main() {
 		scrubberRunner,
 		pointValueKeeper,
 		sessionService,
-		jwtDecoder,
+		smtpProvider,
+		otpHasher,
 	)
 
 	appMux := http.NewServeMux()
@@ -329,7 +331,8 @@ func setupMux(
 	scrubber *scrubber.Scrubber,
 	pointValueKeeper *scores.PointValueKeeper,
 	sessionService *sessions.Service,
-	cognitoDecoder usecases.CognitoDecoder,
+	emailProvider emaildelivery.Provider,
+	otpHasher *emailotp.Hasher,
 ) *rest.Mux {
 	competitorUseCase := usecases.CompetitorUseCase{
 		Repo:             repo,
@@ -408,14 +411,16 @@ func setupMux(
 		panic("APP_ORIGIN must be an exact HTTPS origin (HTTP is allowed only for local development hosts)")
 	}
 	mux.RegisterMiddleware(requestSecurity)
-	rest.InstallSessionHandler(
+	rest.InstallSessionHandler(mux, sessionService)
+	rest.InstallEmailAuthHandler(
 		mux,
-		&usecases.SessionUseCase{
+		&usecases.EmailAuthUseCase{
 			Repo:     repo,
-			Decoder:  cognitoDecoder,
+			Hasher:   otpHasher,
+			Delivery: emailProvider,
 			Sessions: sessionService,
+			Roles:    &roles.Assigner{Repo: repo},
 		},
-		sessionService,
 	)
 	mux.RegisterMiddleware(authorizer.Middleware)
 	grantCodec, err := grantjwt.New(appOrigin, os.Getenv("GRANT_SIGNING_KEY"))

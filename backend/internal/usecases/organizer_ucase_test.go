@@ -420,7 +420,15 @@ func TestAcceptOrganizerInvite(t *testing.T) {
 
 			mockedAuthorizer.
 				On("GetAuthentication", mock.Anything).
-				Return(domain.Authentication{Identity: domain.Identity{ID: fakedIdentityID, Email: "member@example.invalid"}}, nil)
+				Return(
+					domain.Authentication{
+						Identity: domain.Identity{
+							ID:    fakedIdentityID,
+							Email: "alice@example.invalid",
+						},
+					},
+					nil,
+				)
 
 			mockedRepo.
 				On("GetIdentityProfile", mock.Anything, mock.Anything, fakedIdentityID).

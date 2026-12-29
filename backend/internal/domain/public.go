@@ -6,6 +6,13 @@ import (
 
 type Tenths int64
 
+type EmailSignInChallenge struct {
+	ID        IdentityID `json:"id"`
+	Email     string     `json:"email"`
+	ExpiresAt time.Time  `json:"expiresAt"`
+	ResendAt  time.Time  `json:"resendAt"`
+}
+
 type EventFilter struct {
 	CompetitionID CompetitionID       `json:"competitionId,omitzero"`
 	CompetitorID  CompetitorID        `json:"competitorId,omitzero"`
@@ -298,6 +305,7 @@ type Tick struct {
 }
 
 type IdentityProfile struct {
+	Email      string      `json:"email,omitzero"`
 	ID         IdentityID  `json:"id"`
 	Username   string      `json:"username"`
 	Admin      bool        `json:"admin"`

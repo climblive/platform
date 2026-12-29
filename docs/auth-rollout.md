@@ -1,5 +1,10 @@
 # Authentication rollout
 
+**Current cutover: PR 08.** Earlier PR sections describe historical deployment
+steps. PR 08 below supersedes the Cognito bridge/callback and optional SMTP setup;
+neither is part of the current application. Keep the manual verified-email import
+and exact-membership review as mandatory operational gates.
+
 Implementation follows `ClimbLive-Auth-Plan.md` in eleven dependent PRs, rooted in
 `origin/master` at `56fa1e69a`.
 
@@ -15,6 +20,30 @@ Implementation follows `ClimbLive-Auth-Plan.md` in eleven dependent PRs, rooted 
 - Deploy PR 05 between competitions. Removing legacy code authentication invalidates
   old scorecard credentials, and organizer-assisted recovery becomes available in
   PR 06. Do not deploy that cutover during an active competition.
+
+## Required configuration at final cutover
+
+In each GitHub environment, `test` and `production`, provision:
+
+| Kind | Names | Values |
+| --- | --- | --- |
+| Environment variables | `SMTP_HOST`, `SMTP_PORT`, `SMTP_FROM` | Provider hostname, `465` (implicit TLS) or `587` (required STARTTLS), and a verified bare sender mailbox. |
+| Environment secrets | `SMTP_USERNAME`, `SMTP_PASSWORD` | Provider SMTP credentials. |
+| Environment secrets | `GRANT_SIGNING_KEY`, `OTP_HASH_KEY` | Independently generated, standard-base64-encoded random 32-byte values. Use different keys for each purpose and environment. |
+
+The workflows already supply `APP_ORIGIN`: `https://labs.climblive.app` for test
+deployment and `https://climblive.app` for production. A direct API deployment must
+set the exact browser-facing origin itself. Existing database, TLS and deployment
+settings still apply. The deploy action installs the runtime values in root-only
+`/etc/climblive-runtime.env`; do not commit secrets. No lifetime/rotation settings or
+Cognito frontend configuration are needed in the completed stack.
+
+Here, **labs** means the existing test website, not a new service. **Real-device
+rollout gates** mean manual smoke checks with an actual kiosk/iPad and separate
+phones: camera scanning, pairing, restart, expiry, revocation and gym-network
+reconnection. Automated browser tests do not establish that these checks passed.
+The verified-email import and exact-role review below are also required before
+cutover; environment variables alone do not migrate existing accounts.
 
 ## Sequence
 
@@ -466,7 +495,7 @@ fail in production. Exercise real camera/Strict-cookie navigation on phones,
 named-account reuse, manual QR expiry/regeneration, completion after original expiry,
 multiple recipients, existing results, revocation/retry, and logout/account switching
 in labs. Do not capture live QR screenshots or JWTs in logs. The PR 04 verified-email
-import/backfill review and PR 05 between-competitions cutover remain mandatory.
+email import/access review and PR 05 between-competitions cutover remain mandatory.
 
 ## PR 07: SMTP delivery infrastructure
 
@@ -581,3 +610,197 @@ sanitized logs/errors, concurrent fake capture, and safe deployment serializatio
 No live credentials were available and no real email, labs, or production access was
 used to verify this layer. Live deliverability and operational provisioning remain
 explicit gates, not completed checks.
+
+## PR 08: passwordless email sign-in
+
+Deploy API and admin assets together after migration 59. Only `/admin` exposes email
+sign-in, with email → six-digit code and no separate sign-up screen. Standard/basic
+scorecards remain anonymous-capable and never offer email authentication. Public
+loads and GETs still create no identities, sessions, challenges, or roles.
+
+### Configuration and secrets
+
+All five PR 07 SMTP settings are now **required** at deployment and API startup.
+There is no production fake-mail provider, test code, login bypass, plaintext SMTP,
+or relaxed certificate/cookie policy. Provision a new `OTP_HASH_KEY` environment
+secret in **each** GitHub environment, independently generated from 32 random bytes
+and standard-base64 encoded. Generate it offline, for example with
+`openssl rand -base64 32`, into an approved secret store, not terminal captures,
+version control, or support logs. Never reuse the grant key, session secrets, SMTP
+password, or another environment's key. Deployment/startup reject a missing or
+malformed key and reuse of the configured grant seed as the OTP key.
+
+The deployment action passes the OTP key through the same quoted, root-only 0600
+runtime EnvironmentFile mechanism as SMTP and `GRANT_SIGNING_KEY`; it is never a
+command-line argument or package default. All instances in one environment must use
+the same key and shared MySQL database. Changing the OTP key invalidates outstanding
+codes and resets the pseudonymous rate-key namespace; sessions/roles are unaffected.
+Do not rotate it routinely to clear rate limits. Coordinate a rotation with an OTP
+issuance pause of at least one hour, and retain prior deployment secrets only under
+the operational rollback policy. No runtime duration or limit knobs are introduced.
+
+Local runs require their own SMTP credentials and OTP/grant keys, the exact
+`APP_ORIGIN`, and the existing same-origin Vite `/api` proxy. There is no OAuth
+callback registration. Use HTTPS for cross-browser Secure-cookie behavior; the
+documented Chromium localhost exception does not change application cookie settings.
+Without an authorized local mail provider, use the offline browser suite or Go fake
+delivery fixtures instead of weakening TLS or sending real mail.
+
+### API, binding, limits, and delivery
+
+Paths are relative to `/api`; every POST requires the exact `APP_ORIGIN` and the
+existing same-origin request checks. Authorization headers are not accepted.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `POST /auth/email/code` | `{email}` accepts an email or existing username; returns `{id, email, expiresAt, resendAt}` echoing only the submitted identifier, never the username's stored email address. |
+| `POST /auth/email/verify` | `{email, id, code}` plus initiating context cookie → fresh opaque session; atomically consumes the code and replaces the previous session. |
+| `GET /auth/identity` | Resolves the active session without creating one. |
+| `POST /auth/logout` | Revokes the active session and clears its host-only cookie. No external redirect or provider refresh. |
+
+Normalization trims surrounding whitespace and lowercases the domain **only**.
+Local-part case, tags, and dots remain distinct, matching the authoritative import.
+Addresses and challenge existence are never used to disclose account membership.
+An exact, case-sensitive legacy username is resolved directly on `identity` before
+email parsing, including usernames that themselves resemble email addresses. Codes
+are sent only to that identity's imported verified email. Its username and email
+share the same delivery/verification budgets, so an alias cannot bypass limits.
+New users sign in by email and receive no username; existing usernames have no
+scheduled retirement and no API lets users create or change them.
+
+Unknown usernames and usernames without an imported email receive the same opaque
+challenge response but no email. Such challenges can never authenticate or create
+an account. Their pseudonymous alias budgets and the actual client-IP limits still
+apply. The confirmation UI does not disclose whether a username exists or reveal
+the corresponding address. Both request and verification accept the same identifier.
+
+Codes use unbiased cryptographic random generation, including leading zeroes.
+Only a domain-separated HMAC-SHA256 of challenge ID, normalized email, and code is
+stored; no plaintext or unkeyed low-entropy code hash is persisted. Each challenge
+has a fixed ten-minute expiry and allows at most **five failed attempts**. Exact
+expiry is invalid. Wrong/missing context, wrong/malformed code, expiry, consumption,
+and replay return the same `401 invalid_code` response. Failures are committed;
+database errors roll back rather than consuming a valid code or partially onboarding.
+
+Issuance sets `__Host-email-context`: 32 random bytes, Secure, HttpOnly, host-only,
+SameSite=Strict, Path=/, ten-minute cookie lifetime. Only its SHA-256 hash is stored.
+Verification needs this cookie, not just a copied email/code/challenge ID. It is not
+a login credential. Successful verification clears it. Resending reuses a valid
+browser context, creates an independent challenge, and never extends an earlier
+challenge's expiry or resets its attempts. Earlier codes remain valid only within
+their original lifetime/context/attempt limits. Reload loses the transient UI
+challenge; request another code after the resend delay. Codes/challenge IDs are
+sent only in POST JSON, never URLs, query keys, localStorage, or logs. Disable
+request-body logging, SMTP debug logs, session replay, and credential captures.
+
+Persistent limits are shared across API instances and process restarts. Windows
+last one hour from the first request after the previous window expires:
+
+| Operation | Per normalized email | Per actual client IP |
+| --- | --- | --- |
+| Issuance | 5/hour, minimum 60 seconds between sends | 30/hour, minimum 1 second between sends |
+| Verification (including failures/replays) | 25/hour | 100/hour |
+
+Limits return `429 rate_limited` and `Retry-After: 60`; an hourly exhausted budget
+may require a longer wait. Issuance/verification counters are independent. HMAC
+rate keys use separate email/IP domains, without persisting raw IP addresses.
+IPv4-mapped IPv6 addresses are canonicalized. Rate locks are acquired email then IP,
+before challenge consumption and identity/session writes; all relevant mutations share the
+transaction. The email lock also serializes first-time onboarding across independent
+challenges. Database uniqueness remains a second guard against duplicate identities
+or identity references. Challenge rows are locked for atomic one-time consumption.
+
+The IP is the socket peer (`RemoteAddr`), **never** `Forwarded`, `X-Forwarded-For`,
+or similar user-controlled headers. Current deployment terminates connections in the
+API. If a proxy is introduced, preserve peer addressing at a trusted transport
+boundary or design/review explicit trusted-proxy handling separately; do not simply
+start trusting forwarded headers. A shared proxy/NAT can conservatively share a
+budget; forwarded headers cannot bypass it.
+
+Delivery happens once after the issuance transaction commits, outside its locks.
+SMTP failure returns generic `503 delivery_unavailable`; the issuance budget is
+retained and delivery is not automatically retried. A challenge whose response is
+lost or delivery fails is not returned for use. A relay may have accepted a message
+before an ambiguous disconnect: wait at least the resend interval and request again.
+This never authenticates the browser or consumes/extends an earlier challenge.
+
+Expired/consumed challenges can be purged after a conservative retention period,
+for example one day. Old rate rows can be removed only when `window_start` and
+`last_issued_at` are both more than one day old. Never clear current windows to
+work around delivery problems. Use small maintenance batches to avoid contention.
+
+### Atomic onboarding and compatibility
+
+An existing **verified-email identity** signs in with its permanent ID and exact
+current first-party organizer, competitor, and admin roles. Login creates no extra
+organizer or role for it, even if it currently has no organizer. Revoked roles stay
+revoked; the one-time account conversion is not ongoing role synchronization.
+
+A genuinely new verified email creates, in one transaction, its own identity with a
+permanent UUID, a default **My organizer**, and precisely one
+Organizer association scoped to that new organizer. Session creation, replacement
+revocation, and OTP consumption commit with onboarding. Concurrent verification
+cannot create duplicate accounts/organizers, use the same code twice, or commit a
+partial account. Independent valid challenges for the same email may each create
+sessions, but resolve the same identity and organizer.
+
+New records have a null `username`; no audit user or mapping record is created.
+Current account/member display uses verified email. Existing usernames and
+competition attribution remain on the same identity; creator references and
+account/member API paths now use identity UUIDs.
+
+An existing username without an imported verified email cannot receive or verify a
+code, even if the username resembles an email. Complete the authoritative import
+and exact role review before enabling OTP
+to avoid stranding those users or creating conflicting identities. Resolve import
+conflicts manually; do not merge identities or manufacture verified addresses.
+
+Anonymous identities are never upgraded, merged, or granted the named identity's
+roles. The admin warns about access loss and requires confirmation before verifying
+when the current anonymous identity has scorecards. Cancel keeps that session.
+Success always creates a new session ID/secret, revokes the replaced session in the
+same transaction, and invalidates its outstanding completion tokens. Existing
+competitors, results, old associations, and other devices' sessions are untouched.
+Named-account switching shows the current verified email and can be canceled.
+Remote organizer invitation acceptance still requires a verified-email identity and
+assigns only the explicitly invited organizer through the centralized role assigner.
+
+### Removal, verification, and rollout gates
+
+The application no longer contains `/auth/cognito`, provider JWT/JWKS/key fetching,
+OAuth callback/PKCE/token refresh/logout integrations, or frontend provider config.
+Startup performs no identity-provider network calls. JWT libraries remain only for
+the existing temporary recovery grants/completions, not authentication. Historical
+database migrations are retained; runtime identity mapping tables are not. No AWS resources
+are changed or decommissioned by this PR; cloud shutdown remains a separate approved
+operational task after verification and rollback review.
+
+Migration 59 is additive and its Down removes only challenge/rate data. Prefer
+rolling forward on login failures: reverting to PR 07 cannot authenticate newly
+created email-only accounts through Cognito. Retained active sessions and identity
+references do not manufacture provider accounts. Assess those users and provisioned
+secrets explicitly before any coordinated application rollback.
+
+Focused unit/security tests cover context binding, expiry one
+nanosecond past the boundary, five failures, resend/email/IP budgets, spoofed headers,
+atomic consume/replay, onboarding, exact imported roles, legacy username
+login, long emails, anonymous switching without merge, completion
+invalidation and invitations. Offline browser fixtures cover
+email/code entry, leading zeroes, resend countdown, failures, anonymous-loss warnings,
+named account switching, cookie-only requests, logout, and obsolete-token rejection.
+The container browser suite seeds opaque sessions directly into its **disposable**
+database and needs no external login credentials. It does not validate SMTP delivery;
+SMTP transport tests use the PR 07 local TLS fixtures. No production auth bypass is
+added. The container API uses a fresh one-day HTTPS certificate: seed clients trust
+that exact fixture certificate and the browser/health harness explicitly accepts
+its self-signed certificate. Application Secure cookies and SMTP TLS verification
+are unchanged. Website screenshot fixtures remain fictional and require no login.
+
+Before labs/production cutover, operators must verify isolated SMTP/OTP/grant secrets,
+real controlled-mail delivery (including leading zeroes), exact imported organizer
+and admin memberships, cookie/origin isolation, browser restart/renewal, wrong-context
+and old-session rejection, recovery/invitations, and phone email-code autofill in the
+initiating browser. Live provider, imported-account, labs/production, real-device and
+camera tests remain **pending** until explicitly authorized credentials/devices are
+available. Keep the PR 05 between-competitions deployment constraint. The eleven
+dependent PRs are linked in GitHub's native stack.
