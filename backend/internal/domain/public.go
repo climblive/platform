@@ -6,6 +6,27 @@ import (
 
 type Tenths int64
 
+type PairingCode struct {
+	Code      string    `json:"code"`
+	ExpiresAt time.Time `json:"expiresAt"`
+}
+
+type RegistrationDevice struct {
+	IdentityID      IdentityID    `json:"identityId"`
+	CompetitionID   CompetitionID `json:"competitionId"`
+	CompetitionName string        `json:"competitionName"`
+	Name            string        `json:"name"`
+	CreatedAt       time.Time     `json:"createdAt"`
+	ExpiresAt       time.Time     `json:"expiresAt"`
+	RevokedAt       time.Time     `json:"revokedAt,omitzero"`
+	Active          bool          `json:"active"`
+}
+
+type PairingStatus struct {
+	ExpiresAt time.Time           `json:"expiresAt"`
+	Device    *RegistrationDevice `json:"device,omitzero"`
+}
+
 type EmailSignInChallenge struct {
 	ID        IdentityID `json:"id"`
 	Email     string     `json:"email"`

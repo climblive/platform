@@ -16,6 +16,11 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+func (m *repositoryMock) HasIdentityRegistrationGranter(ctx context.Context, tx domain.Transaction, id domain.IdentityID, competitionID domain.CompetitionID) (bool, error) {
+	args := m.Called(ctx, tx, id, competitionID)
+	return args.Bool(0), args.Error(1)
+}
+
 func TestOrdinaryRequestsRejectBearerEvenWithCookie(t *testing.T) {
 	repo, resolver := new(repositoryMock), new(sessionResolverMock)
 	auth := authorizer.NewAuthorizer(repo, resolver)

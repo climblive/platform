@@ -39,6 +39,15 @@ type repositoryMock struct {
 	mock.Mock
 }
 
+func (m *repositoryMock) GetRegistrationGranters(ctx context.Context, tx domain.Transaction, id domain.CompetitionID) ([]domain.IdentityRegistrationGranter, error) {
+	args := m.Called(ctx, tx, id)
+	return args.Get(0).([]domain.IdentityRegistrationGranter), args.Error(1)
+}
+
+func (m *repositoryMock) AssignIdentityRegistrationGranter(ctx context.Context, tx domain.Transaction, association domain.IdentityRegistrationGranter) error {
+	return m.Called(ctx, tx, association).Error(0)
+}
+
 func (m *repositoryMock) GetCompetitorsByIdentity(ctx context.Context, tx domain.Transaction, id domain.IdentityID) ([]domain.Competitor, error) {
 	args := m.Called(ctx, tx, id)
 	return args.Get(0).([]domain.Competitor), args.Error(1)

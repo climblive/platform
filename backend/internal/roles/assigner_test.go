@@ -3,6 +3,7 @@ package roles_test
 import (
 	"context"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/climblive/platform/backend/internal/domain"
@@ -12,6 +13,15 @@ import (
 )
 
 type repositoryMock struct{ mock.Mock }
+
+func (m *repositoryMock) GetCompetition(ctx context.Context, tx domain.Transaction, id domain.CompetitionID) (domain.Competition, error) {
+	args := m.Called(ctx, tx, id)
+	return args.Get(0).(domain.Competition), args.Error(1)
+}
+
+func (m *repositoryMock) AssignIdentityRegistrationGranter(ctx context.Context, tx domain.Transaction, association domain.IdentityRegistrationGranter) error {
+	return m.Called(ctx, tx, association).Error(0)
+}
 
 func (m *repositoryMock) GetIdentity(ctx context.Context, tx domain.Transaction, id domain.IdentityID) (domain.Identity, error) {
 	args := m.Called(ctx, tx, id)
@@ -70,6 +80,63 @@ func TestAssignAnonymousCompetitorUsesStoredScope(t *testing.T) {
 		),
 	)
 	repo.AssertExpectations(t)
+}
+
+func TestAssignAnonymousRegistrationGranterUsesStoredCompetitionLifecycle(t *testing.T) {
+	repo, tx := new(repositoryMock), new(transactionMock)
+	identity := domain.Identity{ID: uuid.NewV4()}
+	competition := domain.Competition{
+		ID:          uuid.NewV4(),
+		TimeEnd:     time.Now().Add(time.Hour),
+		GracePeriod: time.Minute,
+	}
+	repo.On("GetIdentity", mock.Anything, tx, identity.ID).Return(identity, nil)
+	repo.On("GetCompetition", mock.Anything, tx, competition.ID).Return(competition, nil)
+	repo.On("AssignIdentityRegistrationGranter", mock.Anything, tx, mock.MatchedBy(func(a domain.IdentityRegistrationGranter) bool {
+		return a.IdentityID == identity.ID && a.CompetitionID == competition.ID &&
+			a.ExpiresAt.Equal(competition.TimeEnd.Add(time.Minute)) &&
+			a.RevokedAt.IsZero()
+	})).Return(nil).Once()
+	assigner := roles.Assigner{Repo: repo}
+	assert.NoError(
+		t,
+		assigner.Assign(
+			t.Context(),
+			tx,
+			identity.ID,
+			domain.RegistrationGranterRole,
+			domain.Competition{
+				ID:      competition.ID,
+				TimeEnd: time.Now().Add(365 * 24 * time.Hour),
+			},
+		),
+	)
+	repo.AssertExpectations(t)
+}
+
+func TestRegistrationGranterCannotUseOrganizerScope(t *testing.T) {
+	repo, tx := new(repositoryMock), new(transactionMock)
+	identity := domain.Identity{ID: uuid.NewV4()}
+	repo.On("GetIdentity", mock.Anything, tx, identity.ID).Return(identity, nil)
+	assigner := roles.Assigner{Repo: repo}
+	assert.ErrorIs(
+		t,
+		assigner.Assign(
+			t.Context(),
+			tx,
+			identity.ID,
+			domain.RegistrationGranterRole,
+			domain.Organizer{ID: 1},
+		),
+		domain.ErrNotAllowed,
+	)
+	repo.AssertNotCalled(
+		t,
+		"AssignIdentityRegistrationGranter",
+		mock.Anything,
+		mock.Anything,
+		mock.Anything,
+	)
 }
 
 func TestAssignAnonymousOrganizerDenied(t *testing.T) {

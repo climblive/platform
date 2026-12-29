@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/climblive/platform/backend/internal/authorizer"
@@ -265,6 +266,109 @@ func TestAuthorizeMissingCredentials(t *testing.T) {
 		domain.ErrNotAuthenticated,
 	)
 	resolver.AssertNotCalled(t, "Resolve", mock.Anything, mock.Anything)
+}
+
+func TestAnonymousRegistrationGranterAndCompetitorPermissionsFormUnion(t *testing.T) {
+	repo, resolver := new(repositoryMock), new(sessionResolverMock)
+	identity := domain.Identity{ID: uuid.NewV4()}
+	competition := domain.Competition{
+		ID:        uuid.NewV4(),
+		Ownership: domain.OwnershipData{OrganizerID: 1},
+		TimeEnd:   time.Now().Add(time.Hour),
+	}
+	competitor := domain.Competitor{
+		ID:            1,
+		CompetitionID: competition.ID,
+		Ownership:     competition.Ownership,
+	}
+	resolver.On(
+		"Resolve",
+		mock.Anything,
+		"secret",
+	).Return(
+		domain.Session{ID: uuid.NewV4()},
+		identity,
+		false,
+		nil,
+	)
+	repo.On("HasIdentityCompetitor", mock.Anything, nil, identity.ID, competitor.ID).Return(true, nil)
+	repo.On(
+		"HasIdentityRegistrationGranter",
+		mock.Anything,
+		nil,
+		identity.ID,
+		competition.ID,
+	).Return(
+		true,
+		nil,
+	)
+	other := competition
+	other.ID = uuid.NewV4()
+	repo.On(
+		"HasIdentityRegistrationGranter",
+		mock.Anything,
+		nil,
+		identity.ID,
+		other.ID,
+	).Return(
+		false,
+		nil,
+	)
+	auth := authorizer.NewAuthorizer(repo, resolver)
+	assert.NoError(
+		t,
+		authorizeRequest(
+			auth,
+			"session",
+			domain.ManageScorecard,
+			competitor,
+		),
+	)
+	assert.NoError(
+		t,
+		authorizeRequest(
+			auth,
+			"session",
+			domain.GrantRegistration,
+			competition,
+		),
+	)
+	assert.Error(
+		t,
+		authorizeRequest(
+			auth,
+			"session",
+			domain.GrantRegistration,
+			other,
+		),
+	)
+	assert.Error(
+		t,
+		authorizeRequest(
+			auth,
+			"session",
+			domain.ManageCompetition,
+			competition,
+		),
+	)
+	assert.Error(
+		t,
+		authorizeRequest(
+			auth,
+			"session",
+			domain.ManageOrganizer,
+			domain.Organizer{ID: 1},
+		),
+	)
+	assert.Error(t, authorizeRequest(auth, "session", domain.ManagePlatform, domain.PlatformResource{}))
+	repo.AssertNotCalled(
+		t,
+		"HasIdentityOrganizer",
+		mock.Anything,
+		mock.Anything,
+		mock.Anything,
+		mock.Anything,
+	)
 }
 
 func TestAuthorizeAdminCannotBypassInvalidScope(t *testing.T) {

@@ -478,3 +478,52 @@ SELECT * FROM email_challenge WHERE id = ? FOR UPDATE;
 
 -- name: UpdateEmailChallenge :exec
 UPDATE email_challenge SET failed_attempts = ?, consumed_at = ? WHERE id = ?;
+-- name: InsertDevicePairing :exec
+INSERT INTO device_pairing (session_id, code_hash, created_at, expires_at) VALUES (?, ?, ?, ?);
+
+-- name: GetDevicePairing :one
+SELECT * FROM device_pairing WHERE session_id = ?;
+
+-- name: LockDevicePairing :one
+SELECT * FROM device_pairing WHERE session_id = ? FOR UPDATE;
+
+-- name: FindDevicePairing :one
+SELECT * FROM device_pairing WHERE code_hash = ? FOR UPDATE;
+
+-- name: UpdateDevicePairing :exec
+UPDATE device_pairing SET code_hash = ?, expires_at = ?, consumed_at = ?, name = ? WHERE session_id = ?;
+
+-- name: HasPersonalAccess :one
+SELECT EXISTS(SELECT 1 FROM identity_competitor ic WHERE ic.identity_id = sqlc.arg(identity_id) FOR UPDATE)
+ OR EXISTS(SELECT 1 FROM identity_organizer io WHERE io.identity_id = sqlc.arg(identity_id) FOR UPDATE)
+ OR EXISTS(SELECT 1 FROM identity_admin ia WHERE ia.identity_id = sqlc.arg(identity_id) FOR UPDATE) AS allowed;
+
+-- name: AssignIdentityRegistrationGranter :exec
+INSERT INTO identity_registration_granter (identity_id, competition_id, created_at, expires_at, revoked_at) VALUES (?, ?, ?, ?, ?)
+ON DUPLICATE KEY UPDATE identity_id = identity_id;
+
+-- name: GetRegistrationGranters :many
+SELECT * FROM identity_registration_granter WHERE competition_id = ?;
+
+-- name: HasIdentityRegistrationGranter :one
+SELECT EXISTS(SELECT 1 FROM identity_registration_granter rg
+ WHERE rg.identity_id = ? AND rg.competition_id = ? AND rg.revoked_at IS NULL
+ AND rg.expires_at > sqlc.arg(now)) AS allowed;
+
+-- name: GetRegistrationDevices :many
+SELECT rg.*, dp.name, s.expires_at AS session_expires_at, s.revoked_at AS session_revoked_at FROM identity_registration_granter rg
+ JOIN session s ON s.identity_id = rg.identity_id
+ JOIN device_pairing dp ON dp.session_id = s.id
+ WHERE rg.competition_id = ?;
+
+-- name: GetSessionRegistrationDevices :many
+SELECT rg.*, dp.name, s.expires_at AS session_expires_at, s.revoked_at AS session_revoked_at FROM identity_registration_granter rg
+ JOIN session s ON s.identity_id = rg.identity_id
+ JOIN device_pairing dp ON dp.session_id = s.id
+ WHERE s.id = ?;
+
+-- name: RenameRegistrationDevice :exec
+UPDATE device_pairing dp JOIN session s ON s.id = dp.session_id SET dp.name = ? WHERE s.identity_id = ?;
+
+-- name: RevokeRegistrationDevice :exec
+UPDATE identity_registration_granter SET revoked_at = COALESCE(revoked_at, ?) WHERE identity_id = ? AND competition_id = ?;
