@@ -2,7 +2,7 @@
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
-  import { FullLogo, ManualRegistrationQr } from "@climblive/lib/components";
+  import { FullLogo, RotatingRegistrationQr } from "@climblive/lib/components";
   import type { PairingCode } from "@climblive/lib/models";
   import {
     deviceActions,
@@ -81,7 +81,7 @@
   {#if device}
     <h1>{device.competitionName}</h1>
     {#if device.active && now < device.expiresAt.getTime()}
-      {#key device.competitionId}<ManualRegistrationQr
+      {#key device.competitionId}<RotatingRegistrationQr
           competitionId={device.competitionId}
         />{/key}
     {:else}<wa-callout variant="warning">

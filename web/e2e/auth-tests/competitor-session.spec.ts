@@ -277,7 +277,10 @@ test("reset warns, revokes the cookie and does not delete results", async ({
     .getByRole("button", { name: "Reset and lose access", exact: true })
     .click();
   await expect(
-    page.getByRole("link", { name: "Register for a competition", exact: true }),
+    page.getByRole("link", {
+      name: "Register for a competition",
+      exact: true,
+    }),
   ).toBeVisible();
   await expect(
     page.getByRole("link", { name: new RegExp(scorecardCompetitor.name) }),
@@ -292,7 +295,10 @@ test("public load and noncredential scorecard links never create access", async 
   const calls = await mockScorecard(page);
   await page.goto("/");
   await expect(
-    page.getByRole("link", { name: "Register for a competition", exact: true }),
+    page.getByRole("link", {
+      name: "Register for a competition",
+      exact: true,
+    }),
   ).toBeVisible();
   await page.goto(`/scorecards/${scorecardCompetitor.id}`);
   await expect(page.getByRole("alert")).toContainText(

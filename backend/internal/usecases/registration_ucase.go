@@ -11,6 +11,8 @@ import (
 )
 
 const registeredCompetitorLimit = 500
+const RegistrationRotationInterval = 5 * time.Second
+const RegistrationStreamLifetime = 5 * time.Minute
 
 type competitorCreationRepository interface {
 	GetCategory(context.Context, domain.Transaction, domain.CategoryID) (domain.Category, error)
@@ -61,6 +63,7 @@ func createRegisteredCompetitor(ctx context.Context, tx domain.Transaction, repo
 
 type registrationRepository interface {
 	domain.Transactor
+	BeginContext(context.Context) (domain.Transaction, error)
 	competitorCreationRepository
 	GetCompetition(context.Context, domain.Transaction, domain.CompetitionID) (domain.Competition, error)
 	LockCompetition(context.Context, domain.Transaction, domain.CompetitionID) error
@@ -84,6 +87,30 @@ type RegistrationUseCase struct {
 }
 
 func (uc *RegistrationUseCase) Issue(ctx context.Context, competitionID domain.CompetitionID) (domain.SignedToken, error) {
+	auth, err := uc.Authorizer.GetAuthentication(ctx)
+	if err != nil {
+		return domain.SignedToken{}, errors.Wrap(err, 0)
+	}
+	if auth.Identity.ID == (domain.IdentityID{}) ||
+		auth.SessionID == (domain.SessionID{}) {
+		return domain.SignedToken{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
+	}
+	tx, err := uc.Repo.BeginContext(ctx)
+	if err != nil {
+		return domain.SignedToken{}, errors.Wrap(err, 0)
+	}
+	defer tx.Rollback()
+	session, err := uc.Repo.GetSessionByID(ctx, tx, auth.SessionID)
+	if errors.Is(err, domain.ErrNotFound) {
+		return domain.SignedToken{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
+	}
+	if err != nil {
+		return domain.SignedToken{}, errors.Wrap(err, 0)
+	}
+	if session.IdentityID != auth.Identity.ID || !session.RevokedAt.IsZero() ||
+		!time.Now().Before(session.ExpiresAt) {
+		return domain.SignedToken{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
+	}
 	competition, err := uc.Repo.GetCompetition(ctx, nil, competitionID)
 	if err != nil {
 		return domain.SignedToken{}, errors.Wrap(err, 0)
@@ -95,15 +122,48 @@ func (uc *RegistrationUseCase) Issue(ctx context.Context, competitionID domain.C
 	); err != nil {
 		return domain.SignedToken{}, errors.Wrap(err, 0)
 	}
-	auth, err := uc.Authorizer.GetAuthentication(ctx)
+	if !time.Now().Before(session.ExpiresAt) {
+		return domain.SignedToken{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
+	}
+	if err := ctx.Err(); err != nil {
+		return domain.SignedToken{}, errors.Wrap(err, 0)
+	}
+	grant, err := uc.Grants.IssueRegistration(competition.ID)
 	if err != nil {
 		return domain.SignedToken{}, errors.Wrap(err, 0)
 	}
-	if auth.Identity.ID == (domain.IdentityID{}) ||
-		auth.SessionID == (domain.SessionID{}) {
-		return domain.SignedToken{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
+	if err := tx.Commit(); err != nil {
+		return domain.SignedToken{}, errors.Wrap(err, 0)
 	}
-	return uc.Grants.IssueRegistration(competition.ID)
+	return grant, nil
+}
+
+func (uc *RegistrationUseCase) Stream(ctx context.Context, competitionID domain.CompetitionID, send func(domain.SignedToken) error) error {
+	ctx, cancel := context.WithTimeout(ctx, RegistrationStreamLifetime)
+	defer cancel()
+	deadline, _ := ctx.Deadline()
+	ticker := time.NewTicker(RegistrationRotationInterval)
+	defer ticker.Stop()
+	for {
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if !time.Now().Before(deadline) {
+			return context.DeadlineExceeded
+		}
+		grant, err := uc.Issue(ctx, competitionID)
+		if err != nil {
+			return err
+		}
+		if err := send(grant); err != nil {
+			return err
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-ticker.C:
+		}
+	}
 }
 
 func (uc *RegistrationUseCase) Exchange(ctx context.Context, token, previousSecret string) (domain.RegistrationConfirmation, domain.Session, string, error) {

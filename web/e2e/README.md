@@ -81,21 +81,29 @@ environment validation remain pending.
 Device-pairing checks cover separate organizer/kiosk pages, automatic dedicated-session
 setup after session checks, and personal-session rejection without pairing or reset,
 approval polling, persistent-session reload, naming, remote revocation and the shared
-manual registration QR's expiry without rotation. Go use-case tests cover code
+rotating registration QR's network/stale/expired display cleanup, reconnect, resume
+and unmount/revocation. Go use-case tests cover code
 consumption, scoped authorization, rate-limit decisions, session rechecks,
 lifecycle limits and transfer orchestration using mock repositories.
 Physical-device, gym-network and labs/production gates remain pending.
+
+The cross-browser scorecard suite also pairs a dedicated kiosk, reads a real SSE QR,
+opens independent standard/basic recipient forms from that same original, verifies
+rotation beyond the server's 30-second timeout, revokes the kiosk and completes both
+forms after original expiry. It uses no organizer cookie on the kiosk and disables
+credential-bearing screenshots/traces. It does not validate physical cameras or gym
+networks; see the PR 11 rollout/proxy checklist in `docs/auth-rollout.md`.
 
 The live scorecard suite seeds each existing participant with a separate anonymous
 session, then installs that participant’s cookie when opening an ID-based scorecard.
 Fresh-registration tests use untouched tickets without cookies. It no longer stores
 or restores registration codes from localStorage. Both normal and basic-mode
 scorecards use the same session API and independent ticket claims.
-The disposable API container uses separate deterministic test-only `GRANT_SIGNING_KEY`
-and `OTP_HASH_KEY` values.
+The disposable API container uses independently random, per-run test-only
+`GRANT_SIGNING_KEY` and `OTP_HASH_KEY` values.
 The live suite exercises one original recovery grant on independent standard/basic
 devices. Traces and failure screenshots are disabled for the live scorecard suite
-to avoid recording cookie/grant credentials. Never use that fixture key in a deployed environment; see
+to avoid recording cookie/grant credentials. Never reuse fixture keys in a deployed environment; see
 `docs/auth-rollout.md` for required per-environment secret provisioning.
 
 ## QR scanability

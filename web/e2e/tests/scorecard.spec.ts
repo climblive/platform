@@ -112,8 +112,8 @@ test.beforeAll(async ({ baseURL }) => {
       TLS_WWW_CERT_FILE: "/fixture/app.pem",
       TLS_WWW_KEY_FILE: "/fixture/app.key",
       APP_ORIGIN: new URL(baseURL).origin,
-      GRANT_SIGNING_KEY: Buffer.alloc(32, 6).toString("base64"),
-      OTP_HASH_KEY: Buffer.alloc(32, 8).toString("base64"),
+      GRANT_SIGNING_KEY: randomBytes(32).toString("base64"),
+      OTP_HASH_KEY: randomBytes(32).toString("base64"),
       SMTP_HOST: "smtp.example.invalid",
       SMTP_PORT: "465",
       SMTP_USERNAME: "offline-fixture",
@@ -256,65 +256,127 @@ test("one organizer recovery grant restores the existing scorecard on independen
   }
 });
 
-test("one dynamic registration QR creates independent standard and basic scorecards without tickets", async ({
+test("paired kiosk rotates beyond the server timeout and one QR supports independent standard and basic completions after revocation", async ({
   browser,
   baseURL,
 }) => {
-  const grant = await samples.issueRegistration();
-  const ids = new Set<number>();
-  for (const basic of [false, true]) {
-    const context = await browser.newContext({
-      baseURL,
-      ignoreHTTPSErrors: true,
-    });
-    try {
-      const page = await context.newPage();
-      const prefix = basic ? "/failsafe" : "";
-      page.on("request", (request) => {
-        if (new URL(request.url()).pathname.startsWith("/api/")) {
-          expect(new URL(request.url()).pathname).not.toContain("ticket");
-        }
-      });
-      await page.goto(
-        `${prefix}/register#grant=${encodeURIComponent(grant.token)}`,
-      );
-      await page
-        .getByRole("textbox", { name: basic ? "Name" : "Name *", exact: true })
-        .fill(`Dynamic ${basic ? "Basic" : "Standard"}`);
-      if (basic) {
+  const kioskContext = await browser.newContext({
+    baseURL,
+    ignoreHTTPSErrors: true,
+  });
+  const contexts = [kioskContext];
+  try {
+    const kiosk = await kioskContext.newPage();
+    await kiosk.goto("/kiosk");
+    await expect(
+      kiosk.getByRole("status", { name: "Pairing code" }),
+    ).toBeVisible();
+    const pairing = await kiosk
+      .getByRole("status", { name: "Pairing code" })
+      .textContent();
+    const name = `Entrance ${randomUUID()}`;
+    await samples.approveDevice(pairing!.trim(), name);
+    const qr = kiosk.locator("[data-qr-value]");
+    const qrValue = () => qr.getAttribute("data-qr-value");
+    await expect(qr).toHaveCount(1);
+    const original = await qrValue();
+    if (!original) {
+      throw new Error("Kiosk QR missing");
+    }
+    const token = new URLSearchParams(new URL(original).hash.slice(1)).get(
+      "grant",
+    )!;
+    await expect
+      .poll(async () => (await qrValue()) !== original, { timeout: 10000 })
+      .toBe(true);
+    const recipients = await Promise.all(
+      [false, true].map(async (basic) => {
+        const context = await browser.newContext({
+          baseURL,
+          ignoreHTTPSErrors: true,
+        });
+        contexts.push(context);
+        const page = await context.newPage();
+        const prefix = basic ? "/failsafe" : "";
+        await page.goto(
+          `${prefix}/register#grant=${encodeURIComponent(token)}`,
+        );
+        await expect(
+          page.getByRole("textbox", {
+            name: basic ? "Name" : "Name *",
+            exact: true,
+          }),
+        ).toBeVisible();
+        return { basic, context, page, prefix };
+      }),
+    );
+    const later = await qrValue();
+    await expect
+      .poll(async () => (await qrValue()) !== later, {
+        timeout: 45000,
+        intervals: [35000],
+      })
+      .toBe(true);
+    await samples.revokeDevice(name);
+    await expect(qr).toHaveCount(0);
+    const ids = new Set<number>();
+    for (const { basic, context, page, prefix } of recipients) {
+      try {
+        page.on("request", (request) => {
+          if (new URL(request.url()).pathname.startsWith("/api/")) {
+            expect(new URL(request.url()).pathname).not.toContain("ticket");
+          }
+        });
         await page
-          .getByRole("combobox", { name: "Category", exact: true })
-          .selectOption(String(samples.categories.males.id));
-      } else {
-        await page
-          .getByRole("combobox", { name: "Category *", exact: true })
-          .click();
-        await page
-          .getByRole("option", {
-            name: "Males 16 years and older",
+          .getByRole("textbox", {
+            name: basic ? "Name" : "Name *",
             exact: true,
           })
+          .fill(`Dynamic ${basic ? "Basic" : "Standard"}`);
+        if (basic) {
+          await page
+            .getByRole("combobox", { name: "Category", exact: true })
+            .selectOption(String(samples.categories.males.id));
+        } else {
+          await page
+            .getByRole("combobox", { name: "Category *", exact: true })
+            .click();
+          await page
+            .getByRole("option", {
+              name: "Males 16 years and older",
+              exact: true,
+            })
+            .click();
+        }
+        await expect(page).toHaveURL(
+          new URL(`${prefix}/register`, baseURL).href,
+        );
+        await page
+          .getByRole("button", { name: "Register", exact: true })
           .click();
+        await page.waitForURL(/\/scorecards\/\d+$/);
+        ids.add(Number(new URL(page.url()).pathname.split("/").at(-1)));
+        await page.reload();
+        if (basic) {
+          await expect(
+            page.getByRole("textbox", { name: "Name", exact: true }),
+          ).toHaveValue("Dynamic Basic");
+        } else {
+          await expect(
+            page.getByRole("heading", {
+              name: "Dynamic Standard",
+              exact: true,
+            }),
+          ).toBeVisible();
+        }
+      } finally {
+        await context.close();
       }
-      await expect(page).toHaveURL(new URL(`${prefix}/register`, baseURL).href);
-      await page.getByRole("button", { name: "Register", exact: true }).click();
-      await page.waitForURL(/\/scorecards\/\d+$/);
-      ids.add(Number(new URL(page.url()).pathname.split("/").at(-1)));
-      await page.reload();
-      if (basic) {
-        await expect(
-          page.getByRole("textbox", { name: "Name", exact: true }),
-        ).toHaveValue("Dynamic Basic");
-      } else {
-        await expect(
-          page.getByRole("heading", { name: "Dynamic Standard", exact: true }),
-        ).toBeVisible();
-      }
-    } finally {
-      await context.close();
     }
+    expect(ids.size).toBe(2);
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
   }
-  expect(ids.size).toBe(2);
 });
 
 test("edit name", async ({ page }) => {

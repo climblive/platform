@@ -1,12 +1,18 @@
 # Authentication rollout
 
-**Current cutover: PR 10.** Earlier PR sections describe historical deployment
+**Current cutover: PR 11.** Earlier PR sections describe historical deployment
 steps. PR 08 below supersedes the Cognito bridge/callback and optional SMTP setup;
 neither is part of the current application. Keep the manual verified-email import
 and exact-membership review as mandatory operational gates.
 
 Implementation follows `ClimbLive-Auth-Plan.md` in eleven dependent PRs, rooted in
 `origin/master` at `56fa1e69a`.
+
+Master's migration 53 stores point deductions as integer tenths. Auth migrations
+now occupy versions 54–60. If any earlier auth revision was applied, including
+versions 54–60 that created separate user/identity mapping tables, reconcile that
+database's schema and Goose history before deploying this revision. Do not replay
+edited migrations or assume equal version numbers imply compatible schemas.
 
 ## Confirmed decisions
 
@@ -1054,3 +1060,149 @@ keys/cookies/origins, verified-email import and exact-membership review, control
 mail delivery and the between-competitions cutover as explicit operational gates.
 No production/AWS/mail access was used. These real-device/labs gates remain
 **pending**. This draft targets PR 09 in the native GitHub stack.
+
+## PR 11: unattended rotating registration
+
+Deploy API and all frontend assets together after PR 10/migration 60. No additional
+migration, secret, duration setting, token table, reservation or redemption tracking
+is introduced. Keep all eleven dependent layers separately reviewable/deployable.
+This final layer supersedes PR 10's manual-only kiosk, not the organizer's manual
+registration QR or static/manual competitor recovery. Judge roles, passkeys,
+identity transfers/merging and cloud/provider decommissioning are out of scope.
+
+### Stream contract and authoritative checks
+
+`GET /api/competitions/{id}/registration/stream` is a same-origin, cookie-authenticated
+EventSource connection. There are no URL credentials, bearer headers, cross-origin
+cookies or Last-Event-ID replay semantics. The existing exact-Origin/Fetch Metadata
+checks apply. A public GET cannot create a session or authorize a kiosk. The browser
+automatically supplies the host-only Secure/HttpOnly/Strict cookie after frontend
+load; never put personal organizer credentials on the unattended device.
+
+An authorized connection receives an `event: grant` immediately, then every **five
+seconds**, containing the existing `{token, expiresAt}` response. Each is the same
+typed REGISTRATION operation as PR 09: a reusable **30-second** original, exchanged
+by independent recipients into their own session-bound **15-minute** completion.
+Previous QR codes remain cryptographically valid to their expiry. Rotation/closing
+does not revoke them. Exchange does not reserve a place, send a per-recipient
+notification, consume a token or persist a grant. The rotating producer generates
+tokens only for an active stream. The shared 500-registered-competitor limit,
+time/category constraints and one-competitor-per-identity uniqueness remain checked
+atomically at submission;
+unused printed tickets still reserve nothing.
+
+Before **every** issuance, including the first, the use case locks/reloads the current
+issuing SessionID from the database, checks its identity, expiry and revocation,
+loads the competition and derives its trusted scope through `Scope()`. The authorizer
+reads current roles without re-fetching the hierarchy. Delegated expiry, current
+category end/grace/removal, archival, transfer and role revocation are authoritative,
+not cached from connection authentication. The session lock prevents concurrent
+logout from committing while that issuance is in progress. No session renewal is
+performed inside the stream. Revocation/invalidity stops issuance at the next check
+(normally within five seconds) and emits `event: stopped` if the connection is still
+writable. Initial failures return the ordinary non-200 API response. Cancellation,
+write/flush errors and deadline expiry terminate the loop and stop its ticker.
+Issuance uses a context-bound database transaction, including pool acquisition, so
+disconnect/deadline cancellation cannot leave an uncancellable transaction wait.
+
+Already issued originals/completions do **not** re-check issuer authorization at
+exchange/completion and retain their expiry windows after device/role revocation.
+Recipient session and current transactional business constraints still apply. To
+stop an outstanding completion immediately, revoke its recipient session, not merely
+the kiosk role. A photographed/forwarded QR can be used remotely during its window;
+physical placement/control is an organizer responsibility, not proof of location.
+
+### Unattended UI and renewal
+
+Use `/kiosk` on a dedicated browser/profile. Its pairing code is created after
+session checks; approve/name it from the organizer's own phone, then leave the page open.
+The active page shows the competition, ClimbLive logo, connection state and QR code.
+It resumes via its independent cookie after restart. Never sign in as the organizer
+on that browser. Existing personal sessions are rejected rather than converted;
+the kiosk offers no personal-session reset. Naming/revocation remain
+available under the competition's Tickets → Manage registration kiosks.
+
+The paired page opens SSE automatically and uses the same QR URL/presentation and
+fragment recipient forms as manual registration. It clears the QR immediately on a
+reported disconnection, offline/page-hide/visibility change or terminal event. It
+also clears/reconnects if no fresh grant arrives for ten seconds, checks the displayed
+expiry every 250ms, and discards malformed/already-expired events. Resume opens a
+fresh connection, never restores a cached QR. Native EventSource reconnect handles
+network loss/normal stream closure; a closed/error connection retries after three
+seconds. Revoked devices show no QR. Unmount closes the source and removes timers
+and lifecycle listeners. Tokens exist only in transient memory/QR fragments, not
+TanStack query keys/caches, persistent browser storage or telemetry.
+
+Streams are bounded to **five minutes**. Each reconnect is an ordinary authenticated
+request, allowing the middleware to renew the database expiry **and Set-Cookie
+together before headers are flushed**. The shared status query also uses normal
+same-origin requests. Never call renewing session resolution inside a stream: HTTP
+headers cannot deliver a renewed cookie after streaming starts. The seven-day named
+and 365-day anonymous sliding policies and 24-hour renewal interval are unchanged.
+
+### HTTP server, deployment and proxy requirements
+
+The global 30-second http.Server WriteTimeout remains for ordinary requests. SSE
+uses ResponseController to replace it with a fresh **ten-second write deadline**
+before each event and flush, so streams survive beyond 30 seconds but a blocked
+slow-client write cannot wait forever. The access-log wrapper exposes Unwrap and
+FlushError, preserving deadlines and flush failures instead of hiding/panicking on
+unsupported writers. Long successful SSE requests are not slow-request warnings.
+The handler uses no producer goroutine, event queue or per-recipient channel.
+
+Responses set `Content-Type: text/event-stream`, `Cache-Control: no-store` and
+`X-Accel-Buffering: no`, and flush every event immediately. Current deployment serves
+TLS directly from the API; **any** future reverse proxy/CDN/load balancer must:
+
+- Disable response buffering, caching, transformations/compression buffering and
+  request/body capture for this path; preserve streaming flushes and Set-Cookie.
+- Permit at least five-minute upstream responses and an idle timeout comfortably
+  above the five-second event cadence. Forward client disconnects promptly and
+  drain/close connections during deploys rather than orphaning upstream work.
+- Preserve host/origin/Fetch Metadata and same-origin `/api` routing. Do not enable
+  credentialed cross-origin SSE or trust arbitrary forwarded IP headers. PR 08's
+  trusted-transport/IP policy still applies to pairing and OTP limits.
+- Keep session/grant signing configuration and the authoritative database shared
+  across instances; reconnects need no sticky sessions or replay store. Validate
+  immediate/periodic delivery and cleanup through the **actual** deployed path.
+
+Never log cookies, event payloads, pairing codes, grant/completion JSON or fragment
+URLs. Keep request-body/event capture, session replay and credential-bearing traces
+disabled. Access logging retains request metadata (including paths/status/duration),
+not event contents.
+Do not capture live kiosk QR screenshots for operational tickets.
+
+### Final end-to-end rollout gates
+
+Automated coverage includes immediate/five-second rotation, independent old-token
+validity, bounded reconnect, cancellation and write/flush propagation, wrapper
+capabilities, session/permission/delegation/lifecycle invalidation with mock repositories,
+unauthenticated/wrong-competition denial and a real HTTP stream beyond 30 seconds.
+Offline fixtures cover stale/expired display removal, network errors, retry, page
+resume, paired-session reload and revocation cleanup. The disposable cross-browser
+suite exercises actual pairing, cookie EventSource rotation beyond the server timeout,
+and independent standard/basic browser completions from a single displayed original
+after issuer revocation. These are local automated browsers, not physical devices.
+
+Before labs and again before production, an authorized operator must verify:
+
+1. The authoritative manual verified-email import, exact privileged memberships,
+   separate environment databases/keys/cookies/origins, required SMTP/OTP/grant
+   provisioning and controlled provider delivery from earlier layers. Do not rerun
+   privilege backfill as ongoing synchronization. Deploy between competitions.
+2. Printed registration, anonymous scoring/restart, named email sign-in/switching,
+   manual recovery, invitation/management scopes and the 500-person shared-capacity
+   behavior together with the complete kiosk path.
+3. An actual iPad/kiosk and separate organizer phone: approval/naming, independent
+   organizer logout, browser restart, session renewal, remote role/session revocation,
+   lifecycle shortening/removal, competition transfer and re-pair/reset recovery.
+4. Multiple actual phones scanning the **same** original using real camera/Strict
+   external navigation; independent completions after rotation/original expiry,
+   completion rejection after recipient logout and cancellation/rescan behavior.
+5. Real gym Wi-Fi/NAT/proxy behavior: immediate and five-second delivery, operation
+   beyond 30 seconds and five-minute reconnect, offline/wake/tab-resume removal of
+   stale codes, slow-client timeout, deploy draining and bounded connection cleanup.
+
+These physical-camera/device, gym-network, live-provider, imported-account and
+labs/production gates remain **pending**. No production/AWS/mail access or infra
+decommissioning was performed. PR 11 targets PR 10 in the native GitHub stack.

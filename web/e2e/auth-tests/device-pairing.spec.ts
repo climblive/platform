@@ -47,7 +47,7 @@ async function prepare(page: Page) {
   });
 }
 
-test("pairing stays on separate kiosk, resumes, names and remotely revokes manual issuance", async ({
+test("pairing stays on separate kiosk, resumes, names and remotely revokes rotating issuance", async ({
   browser,
 }) => {
   const kioskContext = await browser.newContext();
@@ -58,7 +58,6 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes manua
   let paired = false;
   let revoked = false;
   let starts = 0;
-  let issues = 0;
   let name = "Entrance iPad";
   const device = () => ({
     identityId: identity.id,
@@ -96,14 +95,6 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes manua
             : { status: 403 },
         );
       }
-    } else if (path === `/api/competitions/${competition.id}/registration`) {
-      issues++;
-      await route.fulfill({
-        json: {
-          token: `fictional-grant-${issues}`,
-          expiresAt: new Date(now.getTime() + 30000).toISOString(),
-        },
-      });
     } else {
       throw new Error(`Unexpected kiosk API: ${path}`);
     }
@@ -179,9 +170,6 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes manua
     kiosk.getByRole("heading", { name: competition.name, exact: true }),
   ).toBeVisible();
   expect(starts).toBe(1);
-  await kiosk
-    .getByRole("button", { name: "Generate registration QR", exact: true })
-    .click();
   await expect(kiosk.locator("[data-qr-value]")).toHaveAttribute(
     "data-qr-value",
     "http://localhost:4175/register#grant=fictional-grant-1",
@@ -189,7 +177,7 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes manua
   await kiosk.clock.runFor(5000);
   await expect(kiosk.locator("[data-qr-value]")).toHaveAttribute(
     "data-qr-value",
-    "http://localhost:4175/register#grant=fictional-grant-1",
+    "http://localhost:4175/register#grant=fictional-grant-2",
   );
   await organizer
     .getByRole("button", { name: "Actions for Entrance iPad" })
@@ -281,4 +269,107 @@ test("personal browser rejection preserves its session without pairing or reset"
   ).toHaveCount(0);
   expect(resets).toBe(0);
   await expect(page).toHaveURL("http://localhost:4175/kiosk");
+});
+
+test("kiosk clears disconnected, stale and expired codes, reconnects and cleans up on resume and unmount", async ({
+  page,
+}) => {
+  await prepare(page);
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/identity") {
+      await route.fulfill({ json: identity });
+    } else if (path === "/api/devices/pairing") {
+      await route.fulfill({
+        json: {
+          expiresAt,
+          device: {
+            identityId: identity.id,
+            competitionId: competition.id,
+            competitionName: competition.name,
+            name: "Entrance iPad",
+            createdAt: now.toISOString(),
+            expiresAt: new Date(now.getTime() + 3600000).toISOString(),
+            active: true,
+          },
+        },
+      });
+    } else if (path === "/api/scorecards") {
+      await route.fulfill({ json: [] });
+    } else {
+      throw new Error(`Unexpected kiosk request: ${path}`);
+    }
+  });
+  await page.goto("http://localhost:4175/kiosk");
+  await expect(page.locator("[data-qr-value]")).toHaveCount(1);
+  for (const [name, width, height] of [
+    ["desktop", 1280, 900],
+    ["mobile", 390, 844],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= window.innerWidth,
+      ),
+    ).toBe(true);
+    await page.screenshot({ path: `.local/kiosk-${name}.png`, fullPage: true });
+  }
+  await page.evaluate(() => {
+    const streams = (
+      window as unknown as { registrationStreams: EventSource[] }
+    ).registrationStreams;
+    streams.at(-1)!.close();
+    streams.at(-1)!.dispatchEvent(new Event("error"));
+  });
+  await expect(page.locator("[data-qr-value]")).toHaveCount(0);
+  await expect(page.getByRole("status")).toContainText("Reconnecting");
+  await page.clock.runFor(3250);
+  await expect(page.locator("[data-qr-value]")).toHaveCount(1);
+  await page.evaluate(() => {
+    const streams = (
+      window as unknown as {
+        registrationStreams: (EventSource & { timer: number })[];
+      }
+    ).registrationStreams;
+    clearInterval(streams.at(-1)!.timer);
+  });
+  await page.clock.runFor(10001);
+  await expect(page.locator("[data-qr-value]")).toHaveCount(0);
+  await page.clock.runFor(3250);
+  await expect(page.locator("[data-qr-value]")).toHaveCount(1);
+  await page.evaluate(() => {
+    const streams = (
+      window as unknown as { registrationStreams: EventSource[] }
+    ).registrationStreams;
+    streams.at(-1)!.dispatchEvent(
+      new MessageEvent("grant", {
+        data: JSON.stringify({
+          token: "fictional-expired",
+          expiresAt: new Date(Date.now() - 1).toISOString(),
+        }),
+      }),
+    );
+  });
+  await expect(page.locator("[data-qr-value]")).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("pagehide")));
+  await page.clock.runFor(31000);
+  await expect(page.locator("[data-qr-value]")).toHaveCount(0);
+  await page.evaluate(() => window.dispatchEvent(new Event("pageshow")));
+  await expect(page.locator("[data-qr-value]")).toHaveCount(1);
+  await page.evaluate(() => {
+    const streams = (
+      window as unknown as { registrationStreams: EventSource[] }
+    ).registrationStreams;
+    streams.at(-1)!.dispatchEvent(new MessageEvent("stopped", { data: "{}" }));
+  });
+  await expect(page.getByRole("status")).toContainText("Registration stopped");
+  await expect(page.locator("[data-qr-value]")).toHaveCount(0);
+  await page.clock.runFor(31000);
+  expect(
+    await page.evaluate(() =>
+      (
+        window as unknown as { registrationStreams: EventSource[] }
+      ).registrationStreams.every((stream) => stream.readyState === 2),
+    ),
+  ).toBe(true);
 });

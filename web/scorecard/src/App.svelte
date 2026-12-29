@@ -70,6 +70,7 @@
       <EventsProvider>
         <Router>
           <Route path="/kiosk"><DevicePairing /></Route>
+          <Route path="/enter"><EnterRegistrationCode /></Route>
           <Route path="/recover"><Recovery /></Route>
           <Route path="/register"><DynamicRegistration /></Route>
           <Route path="/scorecards/:competitorId/edit">
@@ -95,7 +96,6 @@
                 />{/key}
             {/snippet}
           </Route>
-          <Route path="/enter"><EnterRegistrationCode /></Route>
           <Route path="/:code/register">
             {#snippet children({
               params,

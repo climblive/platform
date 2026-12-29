@@ -1,6 +1,6 @@
-export { default as GrantQr } from "./GrantQr.svelte";
-export { default as BrandedQr } from "./BrandedQr.svelte";
 export { default as CompetitorName } from "./CompetitorName.svelte";
+export { default as BrandedQr } from "./BrandedQr.svelte";
+export { default as GrantQr } from "./GrantQr.svelte";
 export { default as CompetitionStateProvider } from "./CompetitionStateProvider.svelte";
 export { default as EmptyState } from "./EmptyState.svelte";
 export { default as ErrorBoundary } from "./ErrorBoundary.svelte";
@@ -24,3 +24,4 @@ export { default as Table } from "./Table.svelte";
 export type { ColumnDefinition } from "./Table.svelte";
 export { default as Timer } from "./Timer.svelte";
 export { default as ManualRegistrationQr } from "./ManualRegistrationQr.svelte";
+export { default as RotatingRegistrationQr } from "./RotatingRegistrationQr.svelte";
