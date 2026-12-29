@@ -7,6 +7,19 @@ WHERE id = ?;
 -- name: GetIdentity :one
 SELECT * FROM identity WHERE id = ?;
 
+-- name: GetCompetitorAssociations :many
+SELECT identity.id, identity.email
+FROM identity_competitor
+JOIN identity ON identity.id = identity_competitor.identity_id
+WHERE identity_competitor.competitor_id = ?
+ORDER BY identity.id;
+
+-- name: RevokeCompetitorAssociation :exec
+DELETE FROM identity_competitor WHERE competitor_id = ? AND identity_id = ?;
+
+-- name: GetSessionByID :one
+SELECT * FROM session WHERE id = ? FOR UPDATE;
+
 -- name: GetIdentityByEmail :one
 SELECT * FROM identity WHERE email = ?;
 

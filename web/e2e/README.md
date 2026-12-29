@@ -49,11 +49,32 @@ noncredential scorecard routes, claimed-ticket rejection, named-account display
 after external navigation, and reset without deleting results. No real Cognito,
 camera app, or physical-device checks are performed by this suite.
 
+Recovery coverage includes standard/basic external QR navigation, fragment removal,
+named-account reuse, explicit confirmation, transient cancellation/reload behavior,
+two anonymous browser contexts, errors/conflicts, and organizer-controlled static QR
+generation/expiry/regeneration and association revocation. These API mocks do not
+verify signatures; the Go JWT and real-MariaDB recovery tests cover signature/claim
+validation, session binding, transactional uniqueness, and revocation policies.
+
 The live scorecard suite seeds each existing participant with a separate anonymous
 session, then installs that participant’s cookie when opening an ID-based scorecard.
 Fresh-registration tests use untouched tickets without cookies. It no longer stores
 or restores registration codes from localStorage. Both normal and basic-mode
 scorecards use the same session API and independent ticket claims.
+The disposable API container uses a deterministic test-only `GRANT_SIGNING_KEY`.
+The live suite exercises one original recovery grant on independent standard/basic
+devices. Traces and failure screenshots are disabled for the live scorecard suite
+to avoid recording cookie/grant credentials. Never use that fixture key in a deployed environment; see
+`docs/auth-rollout.md` for required per-environment secret provisioning.
+
+## QR scanability
+
+Recovery and registration QR codes use the shared branded renderer with a white
+background and a four-module quiet zone. Links contain the ordinary signed JWT;
+there is no custom packing, compression or decompression. Previously compressed
+`z.` links are no longer supported; obtain a fresh QR code after deployment.
+Grants stay in URL fragments until captured and removed. Camera and gym-network checks remain manual
+rollout gates; browser checks do not claim physical-device validation.
 
 ## Branch-specific validation
 

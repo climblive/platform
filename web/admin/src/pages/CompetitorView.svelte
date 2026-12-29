@@ -1,5 +1,6 @@
 <script lang="ts">
   import TickList from "@/components/TickList.svelte";
+  import RecoveryAccess from "@/components/RecoveryAccess.svelte";
   import "@awesome.me/webawesome/dist/components/breadcrumb-item/breadcrumb-item.js";
   import "@awesome.me/webawesome/dist/components/breadcrumb/breadcrumb.js";
   import "@awesome.me/webawesome/dist/components/button/button.js";
@@ -326,6 +327,7 @@
       description="This historical competitor has no registration. Use unused tickets for new registrations."
     />
   {:else}
+    {#key competitor.id}<RecoveryAccess competitorId={competitor.id} />{/key}
     <section>
       <article>
         <LabeledText label="Category">

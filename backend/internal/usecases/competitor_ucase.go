@@ -41,7 +41,8 @@ func (uc *CompetitorUseCase) GetMyScorecards(ctx context.Context) ([]domain.Comp
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
-	if authentication.Identity.ID == (domain.IdentityID{}) || authentication.SessionID == (domain.SessionID{}) {
+	if authentication.Identity.ID == (domain.IdentityID{}) ||
+		authentication.SessionID == (domain.SessionID{}) {
 		return nil, errors.Wrap(domain.ErrNotAuthenticated, 0)
 	}
 	competitors, err := uc.Repo.GetCompetitorsByIdentity(ctx, nil, authentication.Identity.ID)

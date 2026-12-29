@@ -60,7 +60,12 @@ func readJSON[T any](w http.ResponseWriter, r *http.Request, out *T) bool {
 	}
 
 	r.Body = http.MaxBytesReader(w, r.Body, maxJSONBodySize)
-	err = json.UnmarshalRead(r.Body, out, jsonv1.FormatDurationAsNano(true), json.RejectUnknownMembers(true))
+	err = json.UnmarshalRead(
+		r.Body,
+		out,
+		jsonv1.FormatDurationAsNano(true),
+		json.RejectUnknownMembers(true),
+	)
 	if err == nil {
 		return true
 	}
@@ -102,6 +107,8 @@ func handleError(w http.ResponseWriter, err error) {
 	case errors.Is(err, domain.ErrInsufficientRole):
 		fallthrough
 	case errors.Is(err, domain.ErrNotAllowed):
+		w.WriteHeader(http.StatusForbidden)
+	case errors.Is(err, domain.ErrInvalidGrant):
 		w.WriteHeader(http.StatusForbidden)
 	case errors.Is(err, domain.ErrLimitExceeded):
 		w.WriteHeader(http.StatusConflict)

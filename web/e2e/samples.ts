@@ -7,6 +7,7 @@ import type {
   Competitor,
   Organizer,
   Problem,
+  SignedToken,
   Ticket,
 } from "../packages/lib/src/models/generated";
 
@@ -178,6 +179,8 @@ export async function createSamples(
   }
 
   return {
+    issueRecovery: (id: number) =>
+      post<SignedToken>(`/competitors/${id}/recovery`, undefined),
     codes: {
       albert: albertTicket.registrationCode,
       dwight: dwight.registrationCode,
