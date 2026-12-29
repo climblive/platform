@@ -84,10 +84,14 @@
   const competitors = $derived(competitorsQuery.data);
 
   const handleDownloadSimulatorConfig = () => {
-    const registrationCodes = competitors?.map((c) => c.registrationCode) ?? [];
+    const registrationCodes =
+      competitors
+        ?.filter((ticket) => !ticket.competitorId)
+        .map((ticket) => ticket.registrationCode) ?? [];
 
     const config = {
       apiUrl: new URL("/api", window.location.origin).toString(),
+      appOrigin: window.location.origin,
       registrationCodes,
       iterations: 10,
       maxSleep: 10_000,

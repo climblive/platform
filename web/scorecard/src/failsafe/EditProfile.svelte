@@ -2,13 +2,11 @@
   import {
     getCategoriesQuery,
     getCompetitorQuery,
-    getCompetitionQuery,
     patchCompetitorMutation,
-    registerCompetitorMutation,
     scrubCompetitorMutation,
   } from "@climblive/lib/queries";
   import { maskScrubbedName, SyncedTime, z } from "@climblive/lib/utils";
-  import { add, formatDistance, isBefore } from "date-fns";
+  import { formatDistance, isBefore } from "date-fns";
   import { onMount } from "svelte";
 
   type Props = {
@@ -22,10 +20,8 @@
   let showInfo = $state(false);
 
   const competitorQuery = $derived(getCompetitorQuery(competitorId));
-  const competitionQuery = $derived(getCompetitionQuery(competitionId));
   const categoriesQuery = $derived(getCategoriesQuery(competitionId));
   const patchCompetitor = $derived(patchCompetitorMutation(competitorId));
-  const registerCompetitor = $derived(registerCompetitorMutation(competitorId));
   const scrubCompetitor = $derived(scrubCompetitorMutation(competitorId));
   const time = new SyncedTime(60_000);
   onMount(() => {
@@ -34,7 +30,6 @@
   });
 
   let competitor = $derived(competitorQuery.data);
-  let competition = $derived(competitionQuery.data);
   let categories = $derived(categoriesQuery.data);
   let selectedCategory = $derived(
     categories?.find(({ id }) => id === competitor?.categoryId),
@@ -45,15 +40,6 @@
       ? formatDistance(competitor.scrubBefore, time.current)
       : undefined,
   );
-  const registrationRetentionDuration = $derived.by(() => {
-    const base = new Date(0);
-    return formatDistance(
-      add(base, {
-        minutes: (competition?.nameRetentionTime ?? 0) / 60_000_000_000,
-      }),
-      base,
-    );
-  });
 
   const handleSubmit = (event: SubmitEvent) => {
     event.preventDefault();
@@ -78,14 +64,7 @@
         onError: () => window.alert("Failed to save registration data."),
       };
 
-      if (competitor.entered) {
-        patchCompetitor.mutate(request, options);
-      } else {
-        registerCompetitor.mutate(
-          { ...request, withdrawnFromFinals: false },
-          options,
-        );
-      }
+      patchCompetitor.mutate(request, options);
     }
   };
 
@@ -125,12 +104,7 @@
         </button>
       {/if}
     </div>
-    {#if !competitor.entered && competition}
-      <p class="info">
-        Your name will be stored for {registrationRetentionDuration} after the competition
-        ends, after which it will be removed and your results anonymized.
-      </p>
-    {:else if showInfo}
+    {#if showInfo}
       <p class="info">
         {#if retentionDuration}
           Your name will be kept stored for {retentionDuration} from now, after which
@@ -163,10 +137,9 @@
         type="submit"
         disabled={competitor.scrubbedAt !== undefined ||
           patchCompetitor.isPending ||
-          registerCompetitor.isPending ||
           scrubCompetitor.isPending}
       >
-        {competitor.entered ? "Update" : "Register"}
+        Update
       </button>
     </div>
   </form>

@@ -103,9 +103,7 @@ func TestCreateOrganizer(t *testing.T) {
 
 		mockedAuthorizer.
 			On("GetAuthentication", mock.Anything).
-			Return(domain.Authentication{
-				Regcode: "ABCD0001",
-			}, nil)
+			Return(domain.Authentication{}, nil)
 
 		ucase := usecases.OrganizerUseCase{
 			Repo:       mockedRepo,

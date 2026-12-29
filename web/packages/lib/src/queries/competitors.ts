@@ -9,7 +9,6 @@ import { ApiClient } from "../Api";
 import type {
   Competitor,
   CompetitorPatch,
-  CompetitorRegistrationRequest,
   PointValue,
   Result,
 } from "../models";
@@ -55,18 +54,6 @@ const updateCompetitorInQueryCache = (
 
     return updatedCompetitor;
   });
-};
-
-export const registerCompetitorMutation = (competitorId: number) => {
-  const client = useQueryClient();
-
-  return createMutation(() => ({
-    mutationFn: async (request: CompetitorRegistrationRequest) =>
-      ApiClient.getInstance().registerCompetitor(competitorId, request),
-    onSuccess: (updatedCompetitor) => {
-      updateCompetitorInQueryCache(client, competitorId, updatedCompetitor);
-    },
-  }));
 };
 
 export const patchCompetitorMutation = (competitorId: number) => {

@@ -20,7 +20,6 @@ func competitorToDomain(record database.GetCompetitorRow) domain.Competitor {
 		Result:              nil,
 		CompetitionID:       uuid.MustParse(record.Competitor.CompetitionID),
 		CategoryID:          domain.CategoryID(record.Competitor.CategoryID.Int32),
-		RegistrationCode:    record.Competitor.RegistrationCode,
 		Name:                record.Competitor.Name.String,
 		Entered:             record.Competitor.Entered.Time,
 		WithdrawnFromFinals: record.Competitor.WithdrawnFromFinals,

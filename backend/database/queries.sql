@@ -62,6 +62,17 @@ SELECT EXISTS(SELECT 1 FROM identity_organizer WHERE identity_id = ? AND organiz
 -- name: HasIdentityCompetitor :one
 SELECT EXISTS(SELECT 1 FROM identity_competitor WHERE identity_id = ? AND competitor_id = ?);
 
+-- name: GetCompetitorsByIdentity :many
+SELECT sqlc.embed(competitor), result.*
+FROM competitor
+JOIN identity_competitor ic ON ic.competitor_id = competitor.id AND ic.competition_id = competitor.competition_id
+LEFT JOIN result ON result.competitor_id = competitor.id
+WHERE ic.identity_id = ? ORDER BY competitor.entered DESC, competitor.id DESC;
+
+-- name: GetIdentityCompetitorsByCompetition :many
+SELECT * FROM identity_competitor WHERE competition_id = ? FOR UPDATE;
+
+
 -- name: GetTicketByCode :one
 SELECT * FROM ticket WHERE registration_code = ?;
 
@@ -90,12 +101,6 @@ UPDATE ticket SET number = ?, competition_id = ?, registration_code = ?, competi
 -- name: LockCompetition :one
 SELECT id FROM competition WHERE id = ? FOR UPDATE;
 
--- name: GetCompetitorByCode :one
-SELECT sqlc.embed(competitor), result.*
-FROM competitor
-LEFT JOIN result ON result.competitor_id = id
-WHERE registration_code = ?;
-
 -- name: GetCompetitorsByCategory :many
 SELECT sqlc.embed(competitor), result.*
 FROM competitor
@@ -119,13 +124,12 @@ WHERE competition_id = sqlc.arg(competition_id);
 
 -- name: UpsertCompetitor :execlastid
 INSERT INTO
-	competitor (id, organizer_id, competition_id, registration_code, name, category_id, entered, disqualified, withdrawn_from_finals, scrubbed_at, scrub_before)
+	competitor (id, organizer_id, competition_id, name, category_id, entered, disqualified, withdrawn_from_finals, scrubbed_at, scrub_before)
 VALUES
-	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 ON DUPLICATE KEY UPDATE
     organizer_id = VALUES(organizer_id),
     competition_id = VALUES(competition_id),
-    registration_code = VALUES(registration_code),
     name = VALUES(name),
     category_id = VALUES(category_id),
     entered = VALUES(entered),
@@ -136,9 +140,9 @@ ON DUPLICATE KEY UPDATE
 
 -- name: InsertCompetitor :execlastid
 INSERT INTO
-	competitor (id, organizer_id, competition_id, registration_code, name, category_id, entered, disqualified, withdrawn_from_finals, scrubbed_at, scrub_before)
+	competitor (id, organizer_id, competition_id, name, category_id, entered, disqualified, withdrawn_from_finals, scrubbed_at, scrub_before)
 VALUES
-	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+	(?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
 
 -- name: UpsertResult :exec
 INSERT INTO
