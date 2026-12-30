@@ -1,6 +1,8 @@
 <script lang="ts">
   import CreateTicketsDialog from "@/components/CreateTicketsDialog.svelte";
   import Loader from "@/components/Loader.svelte";
+  import QrCode from "@/components/QrCode.svelte";
+  import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/badge/badge.js";
   import "@awesome.me/webawesome/dist/components/breadcrumb-item/breadcrumb-item.js";
   import "@awesome.me/webawesome/dist/components/breadcrumb/breadcrumb.js";
@@ -16,9 +18,9 @@
     Table,
     type ColumnDefinition,
   } from "@climblive/lib/components";
-  import type { Competitor } from "@climblive/lib/models";
+  import type { Ticket } from "@climblive/lib/models";
   import {
-    getCompetitorsByCompetitionQuery,
+    getTicketsByCompetitionQuery,
     getCompetitionQuery,
   } from "@climblive/lib/queries";
   import { Link, navigate } from "svelte-routing";
@@ -33,7 +35,7 @@
 
   const competitionQuery = $derived(getCompetitionQuery(competitionId));
   const competitorsQuery = $derived(
-    getCompetitorsByCompetitionQuery(competitionId),
+    getTicketsByCompetitionQuery(competitionId),
   );
 
   const competition = $derived(competitionQuery.data);
@@ -46,6 +48,7 @@
   );
 
   let showUnusedOnly = $state(false);
+  let previewTicket = $state<Ticket>();
   let selectionStartId: number | undefined = $state(undefined);
   let selectionEndId: number | undefined = $state(undefined);
 
@@ -54,10 +57,10 @@
       return undefined;
     }
 
-    const sorted = [...competitors].sort((a, b) => a.id - b.id);
+    const sorted = [...competitors].sort((a, b) => a.number - b.number);
 
     if (showUnusedOnly) {
-      return sorted.filter(({ entered }) => entered === undefined);
+      return sorted.filter(({ claimedAt }) => claimedAt === undefined);
     }
 
     return sorted;
@@ -71,7 +74,8 @@
       return 0;
     }
 
-    return filteredCompetitors.filter(({ id }) => isSelected(id)).length;
+    return filteredCompetitors.filter(({ number }) => isSelected(number))
+      .length;
   });
 
   const isSelected = (id: number): boolean => {
@@ -103,9 +107,13 @@
       selectionStartId = undefined;
       selectionEndId = undefined;
     } else if (id === selectionStartId) {
-      selectionStartId = filteredCompetitors?.find((c) => c.id > id)?.id;
+      selectionStartId = filteredCompetitors?.find(
+        (c) => c.number > id,
+      )?.number;
     } else if (id === selectionEndId) {
-      selectionEndId = filteredCompetitors?.findLast((c) => c.id < id)?.id;
+      selectionEndId = filteredCompetitors?.findLast(
+        (c) => c.number < id,
+      )?.number;
     }
   };
 
@@ -123,8 +131,9 @@
       filteredCompetitors &&
       filteredCompetitors.length > 0
     ) {
-      selectionStartId = filteredCompetitors[0].id;
-      selectionEndId = filteredCompetitors[filteredCompetitors.length - 1].id;
+      selectionStartId = filteredCompetitors[0].number;
+      selectionEndId =
+        filteredCompetitors[filteredCompetitors.length - 1].number;
     } else {
       selectionStartId = undefined;
       selectionEndId = undefined;
@@ -139,13 +148,13 @@
     return `/admin/competitions/${competitionId}/tickets/print?from=${selectionStartId}&to=${selectionEndId}`;
   });
 
-  const handleCreated = (newCompetitors: Competitor[]) => {
-    const ids = newCompetitors.map(({ id }) => id);
+  const handleCreated = (newCompetitors: Ticket[]) => {
+    const ids = newCompetitors.map(({ number }) => number);
     selectionStartId = Math.min(...ids);
     selectionEndId = Math.max(...ids);
   };
 
-  const columns: ColumnDefinition<Competitor>[] = [
+  const columns: ColumnDefinition<Ticket>[] = [
     {
       label: renderSelectAll,
       mobile: true,
@@ -183,28 +192,44 @@
   ></wa-checkbox>
 {/snippet}
 
-{#snippet renderCheckbox(competitor: Competitor)}
+{#snippet renderCheckbox(competitor: Ticket)}
   <wa-checkbox
     size="s"
-    checked={isSelected(competitor.id)}
-    disabled={isLocked(competitor.id)}
-    onchange={(e: InputEvent) => handleCheckboxChange(competitor.id, e)}
+    checked={isSelected(competitor.number)}
+    disabled={isLocked(competitor.number)}
+    onchange={(e: InputEvent) => handleCheckboxChange(competitor.number, e)}
   ></wa-checkbox>
 {/snippet}
 
-{#snippet renderTicketNumber({ id }: Competitor)}
-  #{id.toString().padStart(6, "0")}
+{#snippet renderTicketNumber({ number }: Ticket)}
+  #{number.toString().padStart(6, "0")}
 {/snippet}
 
-{#snippet renderRegistrationCode({ id, registrationCode }: Competitor)}
-  <Link to={`/admin/competitions/${competitionId}/competitors/${id}`}>
-    <wa-icon name="qrcode"></wa-icon>
-    <span class="regcode"><RegistrationCode code={registrationCode} /></span>
-  </Link>
+{#snippet renderRegistrationCode({ competitorId, registrationCode }: Ticket)}
+  {#if competitorId}
+    <Link
+      to={`/admin/competitions/${competitionId}/competitors/${competitorId}`}
+    >
+      <wa-icon name="qrcode"></wa-icon>
+      <span class="regcode"><RegistrationCode code={registrationCode} /></span>
+    </Link>
+  {:else}
+    <wa-button
+      appearance="plain"
+      size="s"
+      onclick={() =>
+        (previewTicket = competitors?.find(
+          (ticket) => ticket.registrationCode === registrationCode,
+        ))}
+    >
+      <wa-icon name="qrcode" slot="start"></wa-icon>
+      <span class="regcode"><RegistrationCode code={registrationCode} /></span>
+    </wa-button>
+  {/if}
 {/snippet}
 
-{#snippet renderUsed({ entered }: Competitor)}
-  {#if entered}
+{#snippet renderUsed({ claimedAt }: Ticket)}
+  {#if claimedAt}
     <wa-badge variant="success">
       <wa-icon slot="start" name="user-check"></wa-icon>Registered
     </wa-badge>
@@ -309,6 +334,24 @@
     />
   {/if}
 {/if}
+
+<wa-dialog
+  label="Ticket QR code"
+  open={!!previewTicket}
+  onwa-after-hide={() => (previewTicket = undefined)}
+>
+  {#if previewTicket}<QrCode
+      registrationCode={previewTicket.registrationCode}
+      width={384}
+    />{/if}
+  <wa-button
+    slot="footer"
+    appearance="plain"
+    onclick={() => (previewTicket = undefined)}
+  >
+    Close
+  </wa-button>
+</wa-dialog>
 
 <style>
   wa-breadcrumb {

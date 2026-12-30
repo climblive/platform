@@ -971,8 +971,11 @@ func TestTransferCompetition(t *testing.T) {
 	}
 
 	fakedCompetitor := domain.Competitor{
-		ID:                  fakedCompetitorID,
-		Ownership:           domain.OwnershipData{OrganizerID: fakedOldOrganizerID, CompetitorID: &fakedCompetitorID},
+		ID: fakedCompetitorID,
+		Ownership: domain.OwnershipData{
+			OrganizerID:  fakedOldOrganizerID,
+			CompetitorID: &fakedCompetitorID,
+		},
 		CompetitionID:       fakedCompetitionID,
 		CategoryID:          fakedCategoryID,
 		RegistrationCode:    "ABCD1234",
@@ -999,9 +1002,12 @@ func TestTransferCompetition(t *testing.T) {
 	}
 
 	fakedTick := testutils.MustTick(domain.Tick{
-		Revision:      1,
-		ID:            fakedTickID,
-		Ownership:     domain.OwnershipData{OrganizerID: fakedOldOrganizerID, CompetitorID: &fakedCompetitorID},
+		Revision: 1,
+		ID:       fakedTickID,
+		Ownership: domain.OwnershipData{
+			OrganizerID:  fakedOldOrganizerID,
+			CompetitorID: &fakedCompetitorID,
+		},
 		Timestamp:     now.Add(time.Duration(rand.Int())),
 		CompetitionID: fakedCompetitionID,
 		ProblemID:     fakedProblemID,
@@ -1012,11 +1018,35 @@ func TestTransferCompetition(t *testing.T) {
 		Top:           true,
 		AttemptsTop:   5,
 	})
+	fakedTickets := []domain.Ticket{
+		{
+			ID:               uuid.New(),
+			Number:           1,
+			CompetitionID:    fakedCompetitionID,
+			RegistrationCode: "UNUSED01",
+			CreatedAt:        now,
+		},
+		{
+			ID:               uuid.New(),
+			Number:           2,
+			CompetitionID:    fakedCompetitionID,
+			RegistrationCode: fakedCompetitor.RegistrationCode,
+			CompetitorID:     fakedCompetitorID,
+			CreatedAt:        now,
+			ClaimedAt:        now,
+		},
+	}
 
 	makeMocks := func() (*repositoryMock, *authorizerMock, *transactionMock) {
 		mockedRepo := new(repositoryMock)
 		mockedAuthorizer := new(authorizerMock)
 		mockedTx := new(transactionMock)
+		mockedRepo.On("LockCompetition", mock.Anything, mockedTx, fakedCompetitionID).Return(nil).Maybe()
+		mockedRepo.On("LockTicketsByCompetition", mock.Anything, mockedTx, fakedCompetitionID).Return(fakedTickets, nil).Maybe()
+		mockedRepo.On("DeleteTicketsByCompetition", mock.Anything, mockedTx, fakedCompetitionID).Return(nil).Maybe()
+		for _, ticket := range fakedTickets {
+			mockedRepo.On("StoreTicket", mock.Anything, mockedTx, ticket).Return(nil).Maybe()
+		}
 
 		return mockedRepo, mockedAuthorizer, mockedTx
 	}
@@ -1122,8 +1152,11 @@ func TestTransferCompetition(t *testing.T) {
 
 		mockedRepo.
 			On("StoreCompetitor", mock.Anything, mockedTx, domain.Competitor{
-				ID:                  fakedCompetitorID,
-				Ownership:           domain.OwnershipData{OrganizerID: fakedNewOrganizerID, CompetitorID: &fakedCompetitorID},
+				ID: fakedCompetitorID,
+				Ownership: domain.OwnershipData{
+					OrganizerID:  fakedNewOrganizerID,
+					CompetitorID: &fakedCompetitorID,
+				},
 				CompetitionID:       fakedCompetitionID,
 				CategoryID:          fakedCategoryID,
 				RegistrationCode:    "ABCD1234",
@@ -1160,8 +1193,11 @@ func TestTransferCompetition(t *testing.T) {
 
 		mockedRepo.
 			On("StoreTick", mock.Anything, mockedTx, testutils.MustTick(domain.Tick{
-				ID:            fakedTickID,
-				Ownership:     domain.OwnershipData{OrganizerID: fakedNewOrganizerID, CompetitorID: &fakedCompetitorID},
+				ID: fakedTickID,
+				Ownership: domain.OwnershipData{
+					OrganizerID:  fakedNewOrganizerID,
+					CompetitorID: &fakedCompetitorID,
+				},
 				Timestamp:     fakedTick.Timestamp,
 				CompetitionID: fakedCompetitionID,
 				ProblemID:     fakedProblemID,
@@ -1186,6 +1222,9 @@ func TestTransferCompetition(t *testing.T) {
 
 		require.NoError(t, err)
 		assert.Equal(t, fakedNewOrganizerID, competition.Ownership.OrganizerID)
+		for _, ticket := range fakedTickets {
+			mockedRepo.AssertCalled(t, "StoreTicket", mock.Anything, mockedTx, ticket)
+		}
 
 		mockedRepo.AssertExpectations(t)
 		mockedAuthorizer.AssertExpectations(t)

@@ -4,7 +4,7 @@
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import {
-    getCompetitorsByCompetitionQuery,
+    getTicketsByCompetitionQuery,
     getCompetitionQuery,
   } from "@climblive/lib/queries";
 
@@ -20,7 +20,7 @@
 
   const competitionQuery = $derived(getCompetitionQuery(competitionId));
   const competitorsQuery = $derived(
-    getCompetitorsByCompetitionQuery(competitionId),
+    getTicketsByCompetitionQuery(competitionId),
   );
 
   const competition = $derived(competitionQuery.data);
@@ -32,7 +32,9 @@
     }
 
     if (fromId !== undefined && toId !== undefined) {
-      return allCompetitors.filter((c) => c.id >= fromId && c.id <= toId);
+      return allCompetitors.filter(
+        (c) => c.number >= fromId && c.number <= toId,
+      );
     }
 
     return allCompetitors;
@@ -93,7 +95,7 @@
         <Ticket
           competitionName={competition.name}
           registrationCode={competitor.registrationCode}
-          ticketNumber={competitor.id}
+          ticketNumber={competitor.number}
         />
       {/each}
     </div>

@@ -39,7 +39,10 @@ func (d *Database) GetCompetitorByCode(ctx context.Context, tx domain.Transactio
 }
 
 func (d *Database) GetCompetitorsByCategory(ctx context.Context, tx domain.Transaction, categoryID domain.CategoryID) ([]domain.Competitor, error) {
-	records, err := d.WithTx(tx).GetCompetitorsByCategory(ctx, sql.NullInt32{Valid: true, Int32: int32(categoryID)})
+	records, err := d.WithTx(tx).GetCompetitorsByCategory(ctx, sql.NullInt32{
+		Valid: true,
+		Int32: int32(categoryID),
+	})
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
@@ -87,7 +90,13 @@ func (d *Database) StoreCompetitor(ctx context.Context, tx domain.Transaction, c
 		ScrubBefore:         makeNullTime(competitor.ScrubBefore),
 	}
 
-	insertID, err := d.WithTx(tx).UpsertCompetitor(ctx, params)
+	var insertID int64
+	var err error
+	if competitor.ID == 0 {
+		insertID, err = d.WithTx(tx).InsertCompetitor(ctx, database.InsertCompetitorParams(params))
+	} else {
+		insertID, err = d.WithTx(tx).UpsertCompetitor(ctx, params)
+	}
 	if err != nil {
 		return domain.Competitor{}, errors.Wrap(err, 0)
 	}

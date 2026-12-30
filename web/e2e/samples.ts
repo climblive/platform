@@ -1,149 +1,81 @@
+import { sampleClock } from "./sample-clock";
 import axios from "axios";
-import type {
-  Category,
-  Competition,
-  Competitor,
-  Organizer,
-  Problem,
-} from "../packages/lib/src/models/generated";
+import { expect } from "@playwright/test";
+import { randomUUID } from "node:crypto";
 
-export async function createSamples(baseURL: string) {
+export async function createSamples(
+  baseURL: string,
+  seed: (sql: string) => Promise<void>,
+) {
+  const competition = randomUUID();
+  const attempts = randomUUID();
+  const codes = {
+    albert: "ABCD2345",
+    dwight: "BCDE3456",
+    michael: "CDEF4567",
+    pam: "DEFG5678",
+    andy: "EFGH6789",
+    jim: "FGHJ7892",
+  };
+  const info =
+    "<strong>Lorem ipsum</strong> dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.";
+  const literal = (value: string) =>
+    `CONVERT(0x${Buffer.from(value).toString("hex")} USING utf8mb4)`;
+  const colors = ["#ef4444", "#f97316", "#84cc16", "#0ea5e9", "#8b5cf6"];
+  const problems = colors.map(
+    (color, index) =>
+      `(${index + 1}, 1, '${competition}', '${index + 1}', '${color}', 1, 1, ${(index + 1) * 10}, ${(index + 1) * 20}, ${(index + 1) * 100}, ${index < 4 ? 10 : 0})`,
+  );
+  const tickets = [
+    [competition, 1, codes.albert, "1"],
+    [competition, 2, codes.dwight, "NULL"],
+    [competition, 3, codes.michael, "2"],
+    [competition, 4, codes.pam, "NULL"],
+    [competition, 5, codes.andy, "NULL"],
+    [attempts, 1, codes.jim, "3"],
+  ].map(
+    ([id, number, code, competitor]) =>
+      `('${randomUUID()}', ${number}, '${id}', '${code}', ${competitor}, ${competitor === "NULL" ? "NULL" : "UTC_TIMESTAMP()"})`,
+  );
+  await seed(`START TRANSACTION;
+    INSERT INTO organizer (id, name) VALUES (1, 'Test Organizer');
+    INSERT INTO competition (id, organizer_id, name, description, location, country, qualifying_problems, finalists, use_points, grace_period, name_retention_time, created, info) VALUES
+      ('${competition}', 1, 'World Testing Championships', 'The world''s number one competition for testing', 'On the web', 'AQ', 10, 7, 1, 5, 20160, UTC_TIMESTAMP(), ${literal(info)}),
+      ('${attempts}', 1, 'World Attempts Championships', 'A competition scored by tops, zones and attempts', 'On the web', 'AQ', 0, 0, 0, 5, 20160, UTC_TIMESTAMP(), NULL);
+    INSERT INTO category (id, organizer_id, competition_id, name, description, time_begin, time_end) VALUES
+      (1, 1, '${competition}', 'Males', '16 years and older', ${literal(sampleClock.timeBegin.slice(0, 19).replace("T", " "))}, ${literal(sampleClock.timeEnd.slice(0, 19).replace("T", " "))}),
+      (2, 1, '${competition}', 'Females', '16 years and older', ${literal(sampleClock.timeBegin.slice(0, 19).replace("T", " "))}, ${literal(sampleClock.timeEnd.slice(0, 19).replace("T", " "))}),
+      (3, 1, '${attempts}', 'Open', NULL, ${literal(sampleClock.timeBegin.slice(0, 19).replace("T", " "))}, ${literal(sampleClock.timeEnd.slice(0, 19).replace("T", " "))});
+    INSERT INTO competitor (id, organizer_id, competition_id, category_id, registration_code, name, entered) VALUES
+      (1, 1, '${competition}', 1, '${codes.albert}', 'Albert Einstein', UTC_TIMESTAMP()),
+      (2, 1, '${competition}', 1, '${codes.michael}', 'Michael Scott', UTC_TIMESTAMP()),
+      (3, 1, '${attempts}', 3, '${codes.jim}', 'Jim Halpert', UTC_TIMESTAMP());
+    INSERT INTO ticket (id, number, competition_id, registration_code, competitor_id, claimed_at) VALUES ${tickets.join(",")};
+    INSERT INTO problem (id, organizer_id, competition_id, label, hold_color_primary, zone_1_enabled, zone_2_enabled, points_zone_1, points_zone_2, points_top, flash_bonus) VALUES
+      ${problems.join(",")},
+      (6, 1, '${attempts}', '1', '#ef4444', 1, 1, 0, 0, 0, 0);
+    INSERT INTO tick (organizer_id, competition_id, competitor_id, problem_id, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top)
+      VALUES (1, '${competition}', 1, 1, 1, 1, 999, 1, 999, 1, 999);
+    COMMIT;`);
+
   const api = axios.create({
     baseURL: new URL("/api", baseURL).href,
     timeout: 30_000,
-    headers: { Authorization: `Bearer ${process.env.E2E_ADMIN_ACCESS_TOKEN}` },
   });
-  const post = async <T>(endpoint: string, data: unknown): Promise<T> => {
-    const response = await api.post<T>(endpoint, data);
-    return response.data;
-  };
-
-  await api.get("/users/self");
-  const organizer = await post<Organizer>("/organizers", {
-    name: "Test Organizer",
-  });
-  const competitionDefaults = {
-    location: "On the web",
-    country: "AQ",
-    qualifyingProblems: 0,
-    finalists: 0,
-    usePoints: false,
-    pooledPoints: false,
-    maxAttempts: 0,
-    pointDeduction: 0,
-    gracePeriod: 5 * 60 * 1_000_000_000,
-    nameRetentionTime: 14 * 24 * 60 * 60 * 1_000_000_000,
-  };
-  const competition = await post<Competition>(
-    `/organizers/${organizer.id}/competitions`,
-    {
-      ...competitionDefaults,
-      name: "World Testing Championships",
-      description: "The world's number one competition for testing",
-      qualifyingProblems: 10,
-      finalists: 7,
-      usePoints: true,
-      info: "<strong>Lorem ipsum</strong> dolor sit amet, consectetur adipiscing elit, sed do eiusmod tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam, quis nostrud exercitation ullamco laboris nisi ut aliquip ex ea commodo consequat. Duis aute irure dolor in reprehenderit in voluptate velit esse cillum dolore eu fugiat nulla pariatur. Excepteur sint occaecat cupidatat non proident, sunt in culpa qui officia deserunt mollit anim id est laborum.",
-    },
-  );
-  const categoryDefaults = {
-    timeBegin: "2026-12-01T00:00:00Z",
-    timeEnd: "2026-12-31T23:59:59Z",
-  };
-  const males = await post<Category>(
-    `/competitions/${competition.id}/categories`,
-    { ...categoryDefaults, name: "Males", description: "16 years and older" },
-  );
-  const females = await post<Category>(
-    `/competitions/${competition.id}/categories`,
-    { ...categoryDefaults, name: "Females", description: "16 years and older" },
-  );
-  const [albert, dwight, michael, pam, andy] = await post<Competitor[]>(
-    `/competitions/${competition.id}:create-competitors`,
-    { number: 5 },
-  );
-  for (const [competitor, name] of [
-    [albert, "Albert Einstein"],
-    [michael, "Michael Scott"],
-  ] as const) {
-    await post(`/competitors/${competitor.id}:register`, {
-      name,
-      categoryId: males.id,
-      withdrawnFromFinals: false,
-    });
-  }
-
-  const colors = ["#ef4444", "#f97316", "#84cc16", "#0ea5e9", "#8b5cf6"];
-  const problems: Problem[] = [];
-  for (const [index, color] of colors.entries()) {
-    problems.push(
-      await post<Problem>(`/competitions/${competition.id}/problems`, {
-        label: String(index + 1),
-        holdColorPrimary: color,
-        zone1Enabled: true,
-        zone2Enabled: true,
-        pointsZone1: (index + 1) * 10,
-        pointsZone2: (index + 1) * 20,
-        pointsTop: (index + 1) * 100,
-        flashBonus: index < 4 ? 10 : 0,
-      }),
-    );
-  }
-  await api.put(`/competitors/${albert.id}/ticks`, {
-    problemId: problems[0].id,
-    revision: 1,
-    zone1: true,
-    attemptsZone1: 999,
-    zone2: true,
-    attemptsZone2: 999,
-    top: true,
-    attemptsTop: 999,
-  });
-
-  const attemptsCompetition = await post<Competition>(
-    `/organizers/${organizer.id}/competitions`,
-    {
-      ...competitionDefaults,
-      name: "World Attempts Championships",
-      description: "A competition scored by tops, zones and attempts",
-    },
-  );
-  const open = await post<Category>(
-    `/competitions/${attemptsCompetition.id}/categories`,
-    { ...categoryDefaults, name: "Open" },
-  );
-  const [jim] = await post<Competitor[]>(
-    `/competitions/${attemptsCompetition.id}:create-competitors`,
-    { number: 1 },
-  );
-  await post(`/competitors/${jim.id}:register`, {
-    name: "Jim Halpert",
-    categoryId: open.id,
-    withdrawnFromFinals: false,
-  });
-  await post(`/competitions/${attemptsCompetition.id}/problems`, {
-    label: "1",
-    holdColorPrimary: "#ef4444",
-    zone1Enabled: true,
-    zone2Enabled: true,
-    pointsTop: 0,
-  });
-
-  for (const id of [competition.id, attemptsCompetition.id]) {
-    await post(`/competitions/${id}:start-score-engine`, {
-      terminatedBy: new Date(Date.now() + 60 * 60 * 1_000).toISOString(),
-    });
-  }
-
+  await expect
+    .poll(
+      async () => {
+        const response = await api.get("/competitors/1/points", {
+          headers: { Authorization: `Regcode ${codes.albert}` },
+          validateStatus: (status) => [200, 404, 503].includes(status),
+        });
+        return response.status === 200 ? response.data.length : 0;
+      },
+      { timeout: 30_000 },
+    )
+    .toBe(5);
   return {
-    codes: {
-      albert: albert.registrationCode,
-      dwight: dwight.registrationCode,
-      michael: michael.registrationCode,
-      pam: pam.registrationCode,
-      andy: andy.registrationCode,
-      jim: jim.registrationCode,
-    },
-    categories: { males, females, open },
+    codes,
+    categories: { males: { id: 1 }, females: { id: 2 }, open: { id: 3 } },
   };
 }

@@ -49,13 +49,13 @@
     try {
       loadingCompetitor = true;
 
-      const competitor = await authenticateCompetitor(
+      const { competitor } = await authenticateCompetitor(
         registrationCode,
         queryClient,
         session,
       );
 
-      if (competitor.entered) {
+      if (competitor?.entered) {
         navigate(`/${registrationCode}`);
       } else {
         navigate(`/${registrationCode}/register`);

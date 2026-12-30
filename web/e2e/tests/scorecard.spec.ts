@@ -1,3 +1,4 @@
+import { sampleClock } from "../sample-clock";
 import { expect, test } from "@playwright/test";
 import {
   MariaDbContainer,
@@ -33,7 +34,9 @@ test.beforeAll(async ({ baseURL }) => {
     .withNetworkAliases("e2e")
     .start();
 
-  const appContainer = new GenericContainer("climblive-api:latest")
+  const appContainer = new GenericContainer(
+    process.env.E2E_API_IMAGE ?? "climblive-api:latest",
+  )
     .withEnvironment({
       DB_USERNAME: "climblive",
       DB_PASSWORD: "secretpassword",
@@ -44,11 +47,24 @@ test.beforeAll(async ({ baseURL }) => {
       NO_TLS: "true",
     })
     .withNetwork(network)
-    .withExposedPorts({ container: 8090, host: 8090 })
+    .withExposedPorts({
+      container: 8090,
+      host: Number(new URL(baseURL).port || 8090),
+    })
     .withWaitStrategy(Wait.forHttp("/api/health/ok", 8090));
 
   startedAppContainer = await appContainer.start();
-  samples = await createSamples(baseURL);
+  samples = await createSamples(baseURL, async (sql) => {
+    const seeded = await startedDbContainer!.exec([
+      "mariadb",
+      "-uclimblive",
+      "-psecretpassword",
+      "climblive",
+      "-e",
+      sql,
+    ]);
+    expect(seeded.exitCode, seeded.output).toBe(0);
+  });
   codes = samples.codes;
 });
 
@@ -105,7 +121,9 @@ test("registration code is saved until 12 hours after competition ends", async (
   await page.waitForURL(`/${codes.albert}`);
   await expect(page.getByText("Albert Einstein")).toBeVisible();
 
-  await page.clock.setFixedTime(new Date("2027-01-01T12:00:00"));
+  await page.clock.setFixedTime(
+    new Date(Date.parse(sampleClock.timeEnd) + 12 * 60 * 60 * 1000 + 1000),
+  );
 
   await page.goto("/");
   await page.waitForURL("/");
@@ -280,9 +298,11 @@ test("tick and untick all problems", async ({ page }) => {
     await problem.getByRole("button", { name: "Tick" }).click();
     await problem.getByRole("button", { name: "Top" }).click();
 
+    await problem.scrollIntoViewIfNeeded();
     await expect(problem.getByText(`+${p * 100}p`)).toBeVisible();
   }
 
+  await summary.scrollIntoViewIfNeeded();
   await expect(summary.getByText("1,500p", { exact: true })).toBeVisible();
   await expect(page.getByText("1st").first()).toBeVisible();
 
@@ -296,6 +316,7 @@ test("tick and untick all problems", async ({ page }) => {
     await expect(problem.getByText(`+${p * 100}p`)).not.toBeVisible();
   }
 
+  await summary.scrollIntoViewIfNeeded();
   await expect(summary.getByText("0p", { exact: true })).toBeVisible();
   await expect(page.getByText("1st").first()).toBeVisible();
 });
@@ -309,6 +330,7 @@ test("tick a problem as a flash", async ({ page }) => {
   await problem.getByRole("button", { name: "Tick" }).click();
   await problem.getByRole("button", { name: "Flash" }).click();
 
+  await problem.scrollIntoViewIfNeeded();
   await expect(problem.getByText("+110p")).toBeVisible();
 
   await problem.getByRole("button", { name: "Edit" }).click();
@@ -326,6 +348,7 @@ test("tick the first zone", async ({ page }) => {
   await problem.getByRole("button", { name: "Tick" }).click();
   await problem.getByRole("button", { name: "Zone 1" }).click();
 
+  await problem.scrollIntoViewIfNeeded();
   await expect(problem.getByText("+10p")).toBeVisible();
 
   await problem.getByRole("button", { name: "Edit" }).click();
@@ -343,6 +366,7 @@ test("tick the second zone", async ({ page }) => {
   await problem.getByRole("button", { name: "Tick" }).click();
   await problem.getByRole("button", { name: "Zone 2" }).click();
 
+  await problem.scrollIntoViewIfNeeded();
   await expect(problem.getByText("+20p")).toBeVisible();
 
   await problem.getByRole("button", { name: "Edit" }).click();
@@ -360,6 +384,7 @@ test("update a problem through all scoring states", async ({ page }) => {
   await problem.getByRole("button", { name: "Tick" }).click();
   await problem.getByRole("button", { name: "Zone 1" }).click();
 
+  await problem.scrollIntoViewIfNeeded();
   await expect(problem.getByText("+10p")).toBeVisible();
 
   await problem.getByRole("button", { name: "Edit" }).click();
@@ -367,6 +392,7 @@ test("update a problem through all scoring states", async ({ page }) => {
   await expect(problem.getByRole("button", { name: "Flash" })).toBeDisabled();
   await problem.getByRole("button", { name: "Zone 2" }).click();
 
+  await problem.scrollIntoViewIfNeeded();
   await expect(problem.getByText("+20p")).toBeVisible();
 
   await problem.getByRole("button", { name: "Edit" }).click();
@@ -375,6 +401,7 @@ test("update a problem through all scoring states", async ({ page }) => {
   await expect(problem.getByRole("button", { name: "Flash" })).toBeDisabled();
   await problem.getByRole("button", { name: "Top" }).click();
 
+  await problem.scrollIntoViewIfNeeded();
   await expect(problem.getByText("+100p")).toBeVisible();
 
   await problem.getByRole("button", { name: "Edit" }).click();
@@ -391,6 +418,7 @@ test("update a problem through all scoring states", async ({ page }) => {
   }
   await problem.getByRole("button", { name: "Flash" }).click();
 
+  await problem.scrollIntoViewIfNeeded();
   await expect(problem.getByText("+110p")).toBeVisible();
 
   await problem.getByRole("button", { name: "Edit" }).click();
@@ -488,7 +516,14 @@ test("tick and remove a problem with zones and attempts", async ({ page }) => {
   await expect(problem.getByText("+1t", { exact: true })).toBeVisible();
   await expect(page.getByText("1t 1z₂ 1z₁", { exact: true })).toBeVisible();
 
+  const removed = page.waitForResponse(
+    (response) =>
+      response.request().method() === "DELETE" &&
+      new URL(response.url()).pathname.startsWith("/api/ticks/") &&
+      response.ok(),
+  );
   await problem.getByRole("button", { name: "Remove" }).click();
+  await removed;
 });
 
 test("info tab", async ({ page }) => {
@@ -523,14 +558,16 @@ test("info tab", async ({ page }) => {
 
 test.describe("competition states", () => {
   test.beforeEach(async ({ page }) => {
-    await page.clock.setFixedTime(new Date("2026-10-01T00:00:00Z"));
+    await page.clock.setFixedTime(
+      new Date(Date.parse(sampleClock.timeBegin) - 60 * 1000),
+    );
   });
 
   test("before competition has started", async ({ page }) => {
     await page.goto(`/${codes.albert}`);
 
     const timer = page.getByRole("timer", { name: "Starting in" });
-    await expect(timer).toHaveText("2 months");
+    await expect(timer).toHaveText("00:01:00");
     await expect(page.getByText("Climbing has ended")).not.toBeVisible();
 
     await expect(
@@ -546,10 +583,10 @@ test.describe("competition states", () => {
   test("while competition is running", async ({ page }) => {
     await page.goto(`/${codes.albert}`);
 
-    await page.clock.setFixedTime(new Date("2026-12-01T00:00:00Z"));
+    await page.clock.setFixedTime(new Date(sampleClock.timeBegin));
 
     const timer = page.getByRole("timer", { name: "Time left", exact: true });
-    await expect(timer).toHaveText("about 1 month");
+    await expect(timer).toHaveText("1 day");
     await expect(page.getByText("Climbing has ended")).not.toBeVisible();
 
     await expect(
@@ -565,7 +602,9 @@ test.describe("competition states", () => {
   test("during grace period", async ({ page }) => {
     await page.goto(`/${codes.albert}`);
 
-    await page.clock.setFixedTime(new Date("2027-01-01T00:00:00"));
+    await page.clock.setFixedTime(
+      new Date(Date.parse(sampleClock.timeEnd) + 1000),
+    );
 
     const timer = page.getByRole("timer", { name: "Time left", exact: true });
     await expect(timer).toHaveText("00:00:00");
@@ -581,10 +620,14 @@ test.describe("competition states", () => {
       name: "Time left to register results",
     });
 
-    await page.clock.setFixedTime(new Date("2027-01-01T00:01:00"));
+    await page.clock.setFixedTime(
+      new Date(Date.parse(sampleClock.timeEnd) + 61 * 1000),
+    );
     await expect(graceTimer).toHaveText("4 minutes");
 
-    await page.clock.setFixedTime(new Date("2027-01-01T00:04:45"));
+    await page.clock.setFixedTime(
+      new Date(Date.parse(sampleClock.timeEnd) + 286 * 1000),
+    );
     await expect(graceTimer).toHaveText("less than a minute");
 
     await expect(
@@ -600,7 +643,9 @@ test.describe("competition states", () => {
   test("after competition has ended", async ({ page }) => {
     await page.goto(`/${codes.albert}`);
 
-    await page.clock.setFixedTime(new Date("2027-01-01T00:05:00"));
+    await page.clock.setFixedTime(
+      new Date(Date.parse(sampleClock.timeEnd) + 301 * 1000),
+    );
 
     const timer = page.getByRole("timer", { name: "Time left", exact: true });
     await expect(timer).toHaveText("00:00:00");
@@ -650,7 +695,7 @@ test.describe("failsafe mode", () => {
 
     await page.getByRole("button", { name: "Enter" }).click();
 
-    await expect(page.getByRole("heading", { name: "Profile" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Register" })).toBeVisible();
 
     await page
       .getByRole("textbox", { name: "Name" })

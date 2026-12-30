@@ -1,0 +1,49 @@
+import {
+  createMutation,
+  createQuery,
+  useQueryClient,
+} from "@tanstack/svelte-query";
+import { ApiClient } from "../Api";
+import type { CompetitorRegistrationRequest, Ticket } from "../models";
+
+export const getTicketQuery = (code: string) =>
+  createQuery(() => ({
+    queryKey: ["ticket", { code }],
+    queryFn: () => ApiClient.getInstance().getTicketByCode(code),
+  }));
+
+export const getTicketsByCompetitionQuery = (competitionId: string) =>
+  createQuery(() => ({
+    queryKey: ["tickets", { competitionId }],
+    queryFn: () =>
+      ApiClient.getInstance().getTicketsByCompetition(competitionId),
+  }));
+
+export const createTicketsMutation = (competitionId: string) => {
+  const client = useQueryClient();
+  return createMutation(() => ({
+    mutationFn: (args: { number: number }) =>
+      ApiClient.getInstance().createTickets(competitionId, args),
+    onSuccess: (tickets) => {
+      client.setQueryData<Ticket[]>(["tickets", { competitionId }], (old) => [
+        ...(old ?? []),
+        ...tickets,
+      ]);
+    },
+  }));
+};
+
+export const claimTicketMutation = (competitionId: string, code: string) => {
+  const client = useQueryClient();
+  return createMutation(() => ({
+    mutationFn: (request: CompetitorRegistrationRequest) =>
+      ApiClient.getInstance().claimTicket(competitionId, code, request),
+    onSuccess: async (competitor) => {
+      client.setQueryData(["competitor", { id: competitor.id }], competitor);
+      await client.invalidateQueries({ queryKey: ["ticket", { code }] });
+      await client.invalidateQueries({
+        queryKey: ["tickets", { competitionId }],
+      });
+    },
+  }));
+};

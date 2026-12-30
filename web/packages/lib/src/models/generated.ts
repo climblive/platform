@@ -12,6 +12,7 @@ export type RaffleID = ResourceID;
 export type RaffleWinnerID = ResourceID;
 export type UserID = ResourceID;
 export type TickID = ResourceID;
+export type TicketID = string;
 export type OrganizerInviteID = string;
 export type CompetitionID = string;
 export type ResourceIDType =
@@ -80,6 +81,15 @@ export interface CompetitorRegistrationRequest {
   categoryId: CategoryID;
   name: string;
   withdrawnFromFinals: boolean;
+}
+export interface Ticket {
+  id: TicketID;
+  number: number /* int */;
+  competitionId: CompetitionID;
+  registrationCode: string;
+  competitorId?: CompetitorID;
+  createdAt: Date;
+  claimedAt?: Date;
 }
 export interface CompetitorPatch {
   categoryId?: CategoryID;

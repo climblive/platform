@@ -1,24 +1,14 @@
 <script lang="ts">
-  import logoUrl from "@/assets/logo.svg";
-  import SvgQR from "@svelte-put/qr/svg/QR.svelte";
+  import { BrandedQr } from "@climblive/lib/components";
 
-  type Props = {
-    registrationCode: string;
-    width: number;
-    fill?: string;
-  };
-
-  const { registrationCode, width, fill = "black" }: Props = $props();
+  const {
+    registrationCode,
+    width,
+  }: { registrationCode: string; width: number } = $props();
 </script>
 
-<SvgQR
-  data={`${location.protocol}//${location.host}/${registrationCode}`}
-  {width}
-  margin={0}
-  shape="circle"
-  errorCorrectionLevel="Q"
-  logo={logoUrl}
-  anchorOuterFill={fill}
-  moduleFill={fill}
-  anchorInnerFill="#ea384c"
+<BrandedQr
+  value={`${location.origin}/${registrationCode}`}
+  size={width}
+  label="Ticket registration QR code"
 />

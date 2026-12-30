@@ -9,7 +9,7 @@
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import {
     getCompetitionQuery,
-    getCompetitorsByCompetitionQuery,
+    getTicketsByCompetitionQuery,
     getSelfQuery,
   } from "@climblive/lib/queries";
   import { format } from "date-fns";
@@ -79,7 +79,7 @@
   });
 
   const competitorsQuery = $derived(
-    getCompetitorsByCompetitionQuery(competitionId),
+    getTicketsByCompetitionQuery(competitionId),
   );
   const competitors = $derived(competitorsQuery.data);
 

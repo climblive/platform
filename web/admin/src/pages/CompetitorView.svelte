@@ -329,10 +329,7 @@
       description="Have a competitor scan the QR code below to register for the competition."
     >
       {#snippet actions()}
-        <QrCode
-          registrationCode={competitor.registrationCode}
-          width={200}
-          fill="var(--wa-color-text-normal)"
+        <QrCode registrationCode={competitor.registrationCode} width={200}
         ></QrCode>
 
         <wa-button
