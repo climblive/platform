@@ -2,11 +2,7 @@ import configData from "@climblive/lib/config.json";
 import axios from "axios";
 
 interface OAuthTokenResponse {
-  id_token: string;
   access_token: string;
-  refresh_token: string;
-  expires_id: number;
-  token_type: string;
 }
 
 const instance = axios.create({
@@ -45,15 +41,4 @@ export const exchangeCode = async (code: string, state: string | null) => {
   const response = await instance.post("/oauth2/token", params);
 
   return response.data as OAuthTokenResponse;
-};
-
-export const refreshSession = async (refreshToken: string) => {
-  const params = new URLSearchParams();
-  params.append("grant_type", "refresh_token");
-  params.append("client_id", configData.COGNITO_CLIENT_ID);
-  params.append("refresh_token", refreshToken);
-
-  const response = await instance.post("/oauth2/token", params);
-
-  return response.data as Omit<OAuthTokenResponse, "refresh_token">;
 };

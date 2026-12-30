@@ -20,7 +20,7 @@ type competitionUseCaseRepository interface {
 	GetCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) (domain.Competition, error)
 	GetAllCompetitions(ctx context.Context, tx domain.Transaction) ([]domain.Competition, error)
 	GetCompetitionsByIdentity(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID) ([]domain.Competition, error)
-	GetIdentityProfileByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.IdentityProfile, error)
+	GetIdentityProfile(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID) (domain.IdentityProfile, error)
 	GetCompetitorsByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) ([]domain.Competitor, error)
 	GetCompetitionsByOrganizer(ctx context.Context, tx domain.Transaction, organizerID domain.OrganizerID) ([]domain.Competition, error)
 	GetOrganizer(ctx context.Context, tx domain.Transaction, organizerID domain.OrganizerID) (domain.Organizer, error)
@@ -76,11 +76,11 @@ func (uc *CompetitionUseCase) GetCompetitionsByIdentity(ctx context.Context, ide
 		return nil, errors.Wrap(err, 0)
 	}
 
-	if authentication.Username == "" {
+	if authentication.Identity.ID == (domain.IdentityID{}) || authentication.Identity.Email == "" {
 		return nil, errors.Wrap(domain.ErrNotAuthenticated, 0)
 	}
 
-	profile, err := uc.Repo.GetIdentityProfileByUsername(ctx, nil, authentication.Username)
+	profile, err := uc.Repo.GetIdentityProfile(ctx, nil, authentication.Identity.ID)
 	if err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
@@ -467,11 +467,11 @@ func (uc *CompetitionUseCase) getCreatorIdentityID(ctx context.Context) (domain.
 		return domain.IdentityID{}, errors.Wrap(err, 0)
 	}
 
-	if authentication.Username == "" {
+	if authentication.Identity.ID == (domain.IdentityID{}) || authentication.Identity.Email == "" {
 		return domain.IdentityID{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
 	}
 
-	profile, err := uc.Repo.GetIdentityProfileByUsername(ctx, nil, authentication.Username)
+	profile, err := uc.Repo.GetIdentityProfile(ctx, nil, authentication.Identity.ID)
 	if err != nil {
 		return domain.IdentityID{}, errors.Wrap(err, 0)
 	}

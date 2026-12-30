@@ -1,6 +1,16 @@
 import { sampleClock } from "../sample-clock";
 import { expect, test } from "@playwright/test";
 import {
+  createHash,
+  generateKeyPairSync,
+  randomBytes,
+  randomUUID,
+} from "node:crypto";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import {
   MariaDbContainer,
   StartedMariaDbContainer,
 } from "@testcontainers/mariadb";
@@ -18,12 +28,40 @@ let samples: Awaited<ReturnType<typeof createSamples>>;
 let codes: typeof samples.codes;
 
 test.describe.configure({ mode: "serial" });
+test.use({ trace: "off", screenshot: "off" });
 
 test.beforeAll(async ({ baseURL }) => {
   if (!baseURL) {
     throw new Error("The E2E base URL must be configured");
   }
   const network = await new Network().start();
+  const { privateKey } = generateKeyPairSync("ec", {
+    namedCurve: "prime256v1",
+    privateKeyEncoding: { type: "pkcs8", format: "pem" },
+    publicKeyEncoding: { type: "spki", format: "pem" },
+  });
+  const directory = mkdtempSync(join(tmpdir(), "climblive-e2e-tls-"));
+  const keyPath = join(directory, "app.key");
+  let certificate: string;
+  try {
+    writeFileSync(keyPath, privateKey, { mode: 0o600 });
+    certificate = execFileSync("openssl", [
+      "req",
+      "-new",
+      "-x509",
+      "-key",
+      keyPath,
+      "-days",
+      "1",
+      "-subj",
+      "/CN=localhost",
+      "-addext",
+      "subjectAltName=DNS:localhost,DNS:host.docker.internal",
+    ]).toString();
+  } finally {
+    rmSync(keyPath, { force: true });
+    rmdirSync(directory);
+  }
 
   startedDbContainer = await new MariaDbContainer("mariadb:11.4")
     .withUsername("climblive")
@@ -44,27 +82,45 @@ test.beforeAll(async ({ baseURL }) => {
       DB_PORT: "3306",
       DB_DATABASE: "climblive",
       RUN_AS_USER: "climblive",
-      NO_TLS: "true",
+      TLS_APP_CERT_FILE: "/fixture/app.pem",
+      TLS_APP_KEY_FILE: "/fixture/app.key",
+      TLS_WWW_CERT_FILE: "/fixture/app.pem",
+      TLS_WWW_KEY_FILE: "/fixture/app.key",
+      APP_ORIGIN: new URL(baseURL).origin,
     })
+    .withCopyContentToContainer([
+      { content: certificate, target: "/fixture/app.pem", mode: 0o644 },
+      { content: privateKey, target: "/fixture/app.key", mode: 0o600 },
+    ])
     .withNetwork(network)
     .withExposedPorts({
-      container: 8090,
+      container: 443,
       host: Number(new URL(baseURL).port || 8090),
     })
-    .withWaitStrategy(Wait.forHttp("/api/health/ok", 8090));
+    .withWaitStrategy(
+      Wait.forHttp("/api/health/ok", 443).usingTls().allowInsecure(),
+    );
 
   startedAppContainer = await appContainer.start();
-  samples = await createSamples(baseURL, async (sql) => {
-    const seeded = await startedDbContainer!.exec([
-      "mariadb",
-      "-uclimblive",
-      "-psecretpassword",
-      "climblive",
-      "-e",
-      sql,
-    ]);
-    expect(seeded.exitCode, seeded.output).toBe(0);
-  });
+  const identityID = randomUUID();
+  const sessionID = randomUUID();
+  const secret = randomBytes(32).toString("base64url");
+  const hash = createHash("sha256").update(secret).digest("hex");
+  const seeded = await startedDbContainer.exec([
+    "mariadb",
+    "-uclimblive",
+    "-psecretpassword",
+    "climblive",
+    "-e",
+    `START TRANSACTION;
+     INSERT INTO identity (id, username, email)
+       VALUES ('${identityID}', 'offline-organizer', 'organizer@example.invalid');
+     INSERT INTO session (id, identity_id, secret_hash, created_at, last_seen_at, expires_at)
+       VALUES ('${sessionID}', '${identityID}', UNHEX('${hash}'), UTC_TIMESTAMP(), UTC_TIMESTAMP(), DATE_ADD(UTC_TIMESTAMP(), INTERVAL 7 DAY));
+     COMMIT;`,
+  ]);
+  expect(seeded.exitCode).toBe(0);
+  samples = await createSamples(baseURL, secret, certificate);
   codes = samples.codes;
 });
 

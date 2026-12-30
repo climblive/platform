@@ -256,8 +256,8 @@ func (m *repositoryMock) DeleteRaffleWinner(ctx context.Context, tx domain.Trans
 	return args.Error(0)
 }
 
-func (m *repositoryMock) GetIdentityProfileByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.IdentityProfile, error) {
-	args := m.Called(ctx, tx, username)
+func (m *repositoryMock) GetIdentityProfile(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID) (domain.IdentityProfile, error) {
+	args := m.Called(ctx, tx, identityID)
 	return args.Get(0).(domain.IdentityProfile), args.Error(1)
 }
 

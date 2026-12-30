@@ -14,14 +14,29 @@ SELECT * FROM identity WHERE email = ?;
 INSERT INTO identity (id, email, created_at) VALUES (?, ?, ?);
 
 -- name: GetIdentityByCognitoUsername :one
-SELECT * FROM identity WHERE username = ?;
+SELECT * FROM identity WHERE username = ? FOR UPDATE;
 
 -- name: GetIdentityByUsername :one
 SELECT * FROM identity WHERE username = ?;
+-- name: BindCognitoSubject :execrows
+UPDATE identity SET cognito_subject = ? WHERE username = ? AND cognito_subject IS NULL;
 
 -- name: GetOrganizersByIdentity :many
 SELECT organizer.* FROM organizer JOIN identity_organizer ON identity_organizer.organizer_id = organizer.id
 WHERE identity_organizer.identity_id = ?;
+
+-- name: GetSessionByHash :one
+SELECT * FROM session WHERE secret_hash = ? FOR UPDATE;
+
+-- name: InsertSession :exec
+INSERT INTO session (id, identity_id, secret_hash, created_at, last_seen_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?);
+
+-- name: RenewSession :exec
+UPDATE session SET last_seen_at = ?, expires_at = ? WHERE id = ? AND revoked_at IS NULL;
+
+-- name: RevokeSession :exec
+UPDATE session SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL;
 
 -- name: GetIdentityCompetitor :one
 SELECT competitor_id FROM identity_competitor WHERE identity_id = ? AND competition_id = ? FOR UPDATE;
@@ -329,19 +344,10 @@ VALUES
 ON DUPLICATE KEY UPDATE
     name = VALUES(name);
 
--- name: UpsertIdentityProfile :exec
-INSERT INTO identity (id, username, created_at) VALUES (?, ?, ?)
-ON DUPLICATE KEY UPDATE username = VALUES(username);
-
 -- name: GetIdentityProfile :one
 SELECT identity.id, COALESCE(identity.username, '') AS username, identity.email,
     EXISTS(SELECT 1 FROM identity_admin WHERE identity_admin.identity_id = identity.id) AS admin
 FROM identity WHERE identity.id = ?;
-
--- name: GetIdentityProfileByUsername :one
-SELECT identity.id, COALESCE(identity.username, '') AS username, identity.email,
-    EXISTS(SELECT 1 FROM identity_admin WHERE identity_admin.identity_id = identity.id) AS admin
-FROM identity WHERE identity.username = ?;
 
 -- name: GetIdentityProfilesByOrganizer :many
 SELECT identity.id, COALESCE(identity.username, '') AS username, identity.email,

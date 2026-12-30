@@ -52,6 +52,23 @@ func (q *Queries) AssignIdentityOrganizer(ctx context.Context, arg AssignIdentit
 	return err
 }
 
+const bindCognitoSubject = `-- name: BindCognitoSubject :execrows
+UPDATE identity SET cognito_subject = ? WHERE username = ? AND cognito_subject IS NULL
+`
+
+type BindCognitoSubjectParams struct {
+	CognitoSubject sql.NullString
+	Username       sql.NullString
+}
+
+func (q *Queries) BindCognitoSubject(ctx context.Context, arg BindCognitoSubjectParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, bindCognitoSubject, arg.CognitoSubject, arg.Username)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const countCompetitors = `-- name: CountCompetitors :one
 SELECT COUNT(*)
 FROM competitor
@@ -782,7 +799,7 @@ func (q *Queries) GetIdentity(ctx context.Context, id string) (Identity, error) 
 }
 
 const getIdentityByCognitoUsername = `-- name: GetIdentityByCognitoUsername :one
-SELECT id, username, email, cognito_subject, created_at FROM identity WHERE username = ?
+SELECT id, username, email, cognito_subject, created_at FROM identity WHERE username = ? FOR UPDATE
 `
 
 func (q *Queries) GetIdentityByCognitoUsername(ctx context.Context, username sql.NullString) (Identity, error) {
@@ -864,31 +881,6 @@ type GetIdentityProfileRow struct {
 func (q *Queries) GetIdentityProfile(ctx context.Context, id string) (GetIdentityProfileRow, error) {
 	row := q.db.QueryRowContext(ctx, getIdentityProfile, id)
 	var i GetIdentityProfileRow
-	err := row.Scan(
-		&i.ID,
-		&i.Username,
-		&i.Email,
-		&i.Admin,
-	)
-	return i, err
-}
-
-const getIdentityProfileByUsername = `-- name: GetIdentityProfileByUsername :one
-SELECT identity.id, COALESCE(identity.username, '') AS username, identity.email,
-    EXISTS(SELECT 1 FROM identity_admin WHERE identity_admin.identity_id = identity.id) AS admin
-FROM identity WHERE identity.username = ?
-`
-
-type GetIdentityProfileByUsernameRow struct {
-	ID       string
-	Username string
-	Email    sql.NullString
-	Admin    bool
-}
-
-func (q *Queries) GetIdentityProfileByUsername(ctx context.Context, username sql.NullString) (GetIdentityProfileByUsernameRow, error) {
-	row := q.db.QueryRowContext(ctx, getIdentityProfileByUsername, username)
-	var i GetIdentityProfileByUsernameRow
 	err := row.Scan(
 		&i.ID,
 		&i.Username,
@@ -1293,6 +1285,25 @@ func (q *Queries) GetScrubEligibleCompetitors(ctx context.Context, scrubBefore s
 	return items, nil
 }
 
+const getSessionByHash = `-- name: GetSessionByHash :one
+SELECT id, identity_id, secret_hash, created_at, last_seen_at, expires_at, revoked_at FROM session WHERE secret_hash = ? FOR UPDATE
+`
+
+func (q *Queries) GetSessionByHash(ctx context.Context, secretHash []byte) (Session, error) {
+	row := q.db.QueryRowContext(ctx, getSessionByHash, secretHash)
+	var i Session
+	err := row.Scan(
+		&i.ID,
+		&i.IdentityID,
+		&i.SecretHash,
+		&i.CreatedAt,
+		&i.LastSeenAt,
+		&i.ExpiresAt,
+		&i.RevokedAt,
+	)
+	return i, err
+}
+
 const getTick = `-- name: GetTick :one
 SELECT id, organizer_id, competition_id, competitor_id, problem_id, timestamp, revision, zone_1, attempts_zone_1, zone_2, attempts_zone_2, top, attempts_top
 FROM tick
@@ -1671,6 +1682,32 @@ func (q *Queries) InsertOrganizerInvite(ctx context.Context, arg InsertOrganizer
 	return err
 }
 
+const insertSession = `-- name: InsertSession :exec
+INSERT INTO session (id, identity_id, secret_hash, created_at, last_seen_at, expires_at)
+VALUES (?, ?, ?, ?, ?, ?)
+`
+
+type InsertSessionParams struct {
+	ID         string
+	IdentityID string
+	SecretHash []byte
+	CreatedAt  time.Time
+	LastSeenAt time.Time
+	ExpiresAt  time.Time
+}
+
+func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) error {
+	_, err := q.db.ExecContext(ctx, insertSession,
+		arg.ID,
+		arg.IdentityID,
+		arg.SecretHash,
+		arg.CreatedAt,
+		arg.LastSeenAt,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
 const insertTicket = `-- name: InsertTicket :exec
 INSERT INTO ticket (id, number, competition_id, registration_code, competitor_id, created_at, claimed_at)
 VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -1762,6 +1799,35 @@ func (q *Queries) LockTicketsByCompetition(ctx context.Context, competitionID st
 		return nil, err
 	}
 	return items, nil
+}
+
+const renewSession = `-- name: RenewSession :exec
+UPDATE session SET last_seen_at = ?, expires_at = ? WHERE id = ? AND revoked_at IS NULL
+`
+
+type RenewSessionParams struct {
+	LastSeenAt time.Time
+	ExpiresAt  time.Time
+	ID         string
+}
+
+func (q *Queries) RenewSession(ctx context.Context, arg RenewSessionParams) error {
+	_, err := q.db.ExecContext(ctx, renewSession, arg.LastSeenAt, arg.ExpiresAt, arg.ID)
+	return err
+}
+
+const revokeSession = `-- name: RevokeSession :exec
+UPDATE session SET revoked_at = ? WHERE id = ? AND revoked_at IS NULL
+`
+
+type RevokeSessionParams struct {
+	RevokedAt sql.NullTime
+	ID        string
+}
+
+func (q *Queries) RevokeSession(ctx context.Context, arg RevokeSessionParams) error {
+	_, err := q.db.ExecContext(ctx, revokeSession, arg.RevokedAt, arg.ID)
+	return err
 }
 
 const updateTicket = `-- name: UpdateTicket :exec
@@ -1954,22 +2020,6 @@ func (q *Queries) UpsertCompetitor(ctx context.Context, arg UpsertCompetitorPara
 		return 0, err
 	}
 	return result.LastInsertId()
-}
-
-const upsertIdentityProfile = `-- name: UpsertIdentityProfile :exec
-INSERT INTO identity (id, username, created_at) VALUES (?, ?, ?)
-ON DUPLICATE KEY UPDATE username = VALUES(username)
-`
-
-type UpsertIdentityProfileParams struct {
-	ID        string
-	Username  sql.NullString
-	CreatedAt time.Time
-}
-
-func (q *Queries) UpsertIdentityProfile(ctx context.Context, arg UpsertIdentityProfileParams) error {
-	_, err := q.db.ExecContext(ctx, upsertIdentityProfile, arg.ID, arg.Username, arg.CreatedAt)
-	return err
 }
 
 const upsertOrganizer = `-- name: UpsertOrganizer :execlastid

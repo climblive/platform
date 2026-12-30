@@ -1,189 +1,135 @@
-import { ApiClient, OrganizerCredentialsProvider } from "@climblive/lib";
 import configData from "@climblive/lib/config.json";
+import {
+  currentIdentityQueryOptions,
+  sessionActions,
+} from "@climblive/lib/queries";
 import { base64UrlEncode } from "@climblive/lib/utils";
-import { navigate } from "svelte-routing";
-import { SvelteDate } from "svelte/reactivity";
-import { exchangeCode, refreshSession } from "./utils/cognito";
+import type { QueryClient } from "@tanstack/svelte-query";
+import { isAxiosError } from "axios";
+import { exchangeCode } from "./utils/cognito";
 
-const checkTokensInterval = 60 * 1_000;
-const minimumUsableTokenRemainingLifetime = 15 * 60 * 1_000;
+const checkSessionInterval = 60 * 1_000;
 
 export class Authenticator {
-  private authenticated: boolean;
-  private accessTokenExpiry: SvelteDate | undefined;
-  private checkTokensIntervalTimer: number;
-  private refreshTokensPromise: Promise<void> | undefined;
+  private authenticated = $state(false);
+  private timer: ReturnType<typeof setInterval> | undefined;
+  private generation = 0;
+  private actions;
+  public errorMessage = $state<string>();
 
-  constructor() {
-    this.authenticated = $state(false);
-    this.checkTokensIntervalTimer = 0;
-
-    const accessToken = localStorage.getItem("access_token");
-
-    if (accessToken && localStorage.getItem("refresh_token")) {
-      try {
-        this.storeExpiryTime(accessToken);
-        ApiClient.getInstance().setCredentialsProvider(
-          new OrganizerCredentialsProvider(accessToken),
-        );
-
-        this.authenticated = true;
-      } catch {
-        localStorage.removeItem("access_token");
-        this.accessTokenExpiry = undefined;
-      }
-    }
+  constructor(private queryClient: QueryClient) {
+    this.actions = sessionActions(queryClient);
+    this.clearLegacyLogin();
   }
 
-  public isAuthenticated = (): boolean => this.authenticated;
+  public isAuthenticated = () => this.authenticated;
 
   public authenticate = async () => {
     const query = new URLSearchParams(location.search);
     const code = query.get("code");
     const state = query.get("state");
-
-    if (code != null) {
-      const { access_token, refresh_token } = await exchangeCode(code, state);
-
-      ApiClient.getInstance().setCredentialsProvider(
-        new OrganizerCredentialsProvider(access_token),
-      );
-      this.storeExpiryTime(access_token);
-      localStorage.setItem("access_token", access_token);
-
-      localStorage.setItem("refresh_token", refresh_token);
-
-      this.authenticated = true;
-
-      navigate("./", { replace: true });
-
-      return;
-    }
-
-    await this.refreshTokens();
-  };
-
-  private refreshTokens = () => {
-    if (this.refreshTokensPromise === undefined) {
-      this.refreshTokensPromise = this.performTokenRefresh().finally(() => {
-        this.refreshTokensPromise = undefined;
-      });
-    }
-
-    return this.refreshTokensPromise;
-  };
-
-  private performTokenRefresh = async () => {
-    if (
-      this.accessTokenExpiry !== undefined &&
-      this.accessTokenExpiry.getTime() - new SvelteDate().getTime() >=
-        minimumUsableTokenRemainingLifetime
-    ) {
-      return;
-    }
-
     try {
-      const refreshToken = localStorage.getItem("refresh_token");
-
-      if (refreshToken) {
-        const { access_token } = await refreshSession(refreshToken);
-
-        ApiClient.getInstance().setCredentialsProvider(
-          new OrganizerCredentialsProvider(access_token),
-        );
-        this.storeExpiryTime(access_token);
-        localStorage.setItem("access_token", access_token);
-
-        this.authenticated = true;
+      if (code !== null) {
+        history.replaceState(null, "", location.pathname);
+        const { access_token } = await exchangeCode(code, state);
+        await this.actions.signIn(access_token);
+        this.queryClient.clear();
       }
-    } catch {
-      localStorage.removeItem("refresh_token");
-      localStorage.removeItem("access_token");
+      await this.refreshIdentity();
+      this.startKeepAlive();
+    } catch (error) {
       this.authenticated = false;
+      this.errorMessage =
+        isAxiosError(error) &&
+        error.response?.data?.code === "identity_import_required"
+          ? "Your account has not been migrated yet. Contact ClimbLive support to import your verified Cognito email and existing access."
+          : "Sign-in could not be completed. Please try again.";
     }
   };
 
-  private storeExpiryTime = (accessToken: string) => {
-    const jwtPayload = JSON.parse(window.atob(accessToken.split(".")[1]));
-    this.accessTokenExpiry = new SvelteDate(jwtPayload.exp * 1_000);
+  private refreshIdentity = async () => {
+    const generation = this.generation;
+    try {
+      const identity = await this.queryClient.fetchQuery(
+        currentIdentityQueryOptions(),
+      );
+      if (generation === this.generation) {
+        this.authenticated = identity.email !== undefined;
+      }
+    } catch (error) {
+      if (
+        isAxiosError(error) &&
+        [401, 403].includes(error.response?.status ?? 0)
+      ) {
+        if (generation === this.generation) {
+          this.authenticated = false;
+          this.queryClient.clear();
+        }
+        return;
+      }
+      throw error;
+    }
   };
 
   public startKeepAlive = () => {
     this.stopKeepAlive();
-
-    this.refreshTokens();
-
-    this.checkTokensIntervalTimer = setInterval(
-      this.refreshTokens,
-      checkTokensInterval,
-    );
+    if (!this.authenticated) {
+      return;
+    }
+    this.timer = setInterval(() => {
+      void this.refreshIdentity().catch(() => undefined);
+    }, checkSessionInterval);
   };
 
   public stopKeepAlive = () => {
-    if (this.checkTokensIntervalTimer) {
-      clearInterval(this.checkTokensIntervalTimer);
-      this.checkTokensIntervalTimer = 0;
-    }
+    clearInterval(this.timer);
+    this.timer = undefined;
   };
 
   public redirectLogin = async () => {
-    const codeVerifier = randomUrlSafeValue();
-    const challenge = await challengeFromVerifier(codeVerifier);
+    this.clearLegacyLogin();
+    const verifier = randomUrlSafeValue();
+    const hash = await crypto.subtle.digest(
+      "SHA-256",
+      new TextEncoder().encode(verifier),
+    );
     const state = randomUrlSafeValue();
-    sessionStorage.setItem("oauth_code_verifier", codeVerifier);
+    sessionStorage.setItem("oauth_code_verifier", verifier);
     sessionStorage.setItem("oauth_state", state);
-
-    const url = authorizationUrl("login", challenge, state);
-    window.location.href = url;
+    const params = new URLSearchParams({
+      response_type: "code",
+      client_id: configData.COGNITO_CLIENT_ID,
+      redirect_uri: window.location.origin + "/admin",
+      code_challenge: base64UrlEncode(
+        String.fromCharCode(...new Uint8Array(hash)),
+      ),
+      code_challenge_method: "S256",
+      state,
+    });
+    window.location.href = `https://clmb.auth.eu-west-1.amazoncognito.com/login?${params}`;
   };
 
-  public redirectSignup = async () => {
-    const codeVerifier = randomUrlSafeValue();
-    const challenge = await challengeFromVerifier(codeVerifier);
-    const state = randomUrlSafeValue();
-    sessionStorage.setItem("oauth_code_verifier", codeVerifier);
-    sessionStorage.setItem("oauth_state", state);
-
-    const url = authorizationUrl("signup", challenge, state);
-    window.location.href = url;
-  };
-
-  public logout = () => {
-    localStorage.removeItem("refresh_token");
-    localStorage.removeItem("access_token");
-
+  public logout = async () => {
+    this.generation++;
+    this.stopKeepAlive();
+    this.clearLegacyLogin();
+    sessionStorage.removeItem("oauth_code_verifier");
+    sessionStorage.removeItem("oauth_state");
+    await this.actions.logout();
+    this.authenticated = false;
+    this.queryClient.clear();
+    localStorage.removeItem("organizerId");
     const redirectUri = encodeURIComponent(window.location.origin + "/admin");
-    const url = `https://clmb.auth.eu-west-1.amazoncognito.com/logout?client_id=${configData.COGNITO_CLIENT_ID}&logout_uri=${redirectUri}`;
-    window.location.href = url;
+    window.location.href = `https://clmb.auth.eu-west-1.amazoncognito.com/logout?client_id=${configData.COGNITO_CLIENT_ID}&logout_uri=${redirectUri}`;
+  };
+
+  private clearLegacyLogin = () => {
+    localStorage.removeItem("access_token");
+    localStorage.removeItem("refresh_token");
   };
 }
 
 const randomUrlSafeValue = () => {
   const bytes = crypto.getRandomValues(new Uint8Array(32));
   return base64UrlEncode(String.fromCharCode(...bytes));
-};
-
-const authorizationUrl = (
-  endpoint: "login" | "signup",
-  challenge: string,
-  state: string,
-) => {
-  const params = new URLSearchParams({
-    response_type: "code",
-    client_id: configData.COGNITO_CLIENT_ID,
-    redirect_uri: window.location.origin + "/admin",
-    code_challenge: challenge,
-    code_challenge_method: "S256",
-    state,
-  });
-  return `https://clmb.auth.eu-west-1.amazoncognito.com/${endpoint}?${params}`;
-};
-
-const challengeFromVerifier = async (verifier: string) => {
-  const hash = await crypto.subtle.digest(
-    "SHA-256",
-    new TextEncoder().encode(verifier),
-  );
-
-  return base64UrlEncode(String.fromCharCode(...new Uint8Array(hash)));
 };

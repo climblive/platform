@@ -7,6 +7,7 @@ import (
 
 	"github.com/climblive/platform/backend/internal/authorizer"
 	"github.com/climblive/platform/backend/internal/domain"
+	"github.com/climblive/platform/backend/internal/sessions"
 	"github.com/climblive/platform/backend/internal/testutils"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
@@ -18,36 +19,42 @@ func authorizeRequest(auth *authorizer.Authorizer, header string, permission dom
 		result = auth.Authorize(r.Context(), permission, resource)
 	}))
 	request := httptest.NewRequest(http.MethodPost, "/", nil)
-	request.Header.Set("Authorization", header)
+	if header == "session" {
+		request.AddCookie(&http.Cookie{Name: sessions.CookieName, Value: "secret"})
+	} else {
+		request.Header.Set("Authorization", header)
+	}
 	handler.ServeHTTP(httptest.NewRecorder(), request)
 	return result
 }
 
 func TestAuthorizeOrganizerUsesLoadedScope(t *testing.T) {
 	repo := new(repositoryMock)
-	decoder := new(jwtDecoderMock)
+	resolver := new(sessionResolverMock)
 	problem := domain.Problem{
 		ID:            1,
 		CompetitionID: testutils.RandomCompetitionID(),
 		Ownership:     domain.OwnershipData{OrganizerID: 2},
 	}
-	decoder.On("Decode", "valid").Return(authorizer.Claims{Username: "organizer"}, nil)
+	identity := sessionCredentials(repo, resolver)
+	repo.On("HasIdentityAdmin", mock.Anything, nil, identity.ID).Return(false, nil).Once()
 	repo.On(
-		"GetIdentityProfileByUsername",
+		"HasIdentityOrganizer",
 		mock.Anything,
 		nil,
-		"organizer",
+		identity.ID,
+		domain.OrganizerID(2),
 	).Return(
-		domain.IdentityProfile{Organizers: []domain.Organizer{{ID: 2}}},
+		true,
 		nil,
 	).Once()
-	auth := authorizer.NewAuthorizer(repo, decoder)
+	auth := authorizer.NewAuthorizer(repo, resolver)
 
 	assert.NoError(
 		t,
 		authorizeRequest(
 			auth,
-			"Bearer valid",
+			"session",
 			domain.ManageCompetition,
 			problem,
 		),
@@ -57,28 +64,30 @@ func TestAuthorizeOrganizerUsesLoadedScope(t *testing.T) {
 
 func TestAuthorizeCrossOrganizerDenied(t *testing.T) {
 	repo := new(repositoryMock)
-	decoder := new(jwtDecoderMock)
+	resolver := new(sessionResolverMock)
 	competition := domain.Competition{
 		ID:        testutils.RandomCompetitionID(),
 		Ownership: domain.OwnershipData{OrganizerID: 2},
 	}
-	decoder.On("Decode", "valid").Return(authorizer.Claims{Username: "organizer"}, nil)
+	identity := sessionCredentials(repo, resolver)
+	repo.On("HasIdentityAdmin", mock.Anything, nil, identity.ID).Return(false, nil)
 	repo.On(
-		"GetIdentityProfileByUsername",
+		"HasIdentityOrganizer",
 		mock.Anything,
 		nil,
-		"organizer",
+		identity.ID,
+		domain.OrganizerID(2),
 	).Return(
-		domain.IdentityProfile{Organizers: []domain.Organizer{{ID: 1}}},
+		false,
 		nil,
 	)
-	auth := authorizer.NewAuthorizer(repo, decoder)
+	auth := authorizer.NewAuthorizer(repo, resolver)
 
 	assert.ErrorIs(
 		t,
 		authorizeRequest(
 			auth,
-			"Bearer valid",
+			"session",
 			domain.ManageCompetition,
 			competition,
 		),
@@ -89,14 +98,14 @@ func TestAuthorizeCrossOrganizerDenied(t *testing.T) {
 
 func TestAuthorizeCompetitorScorecard(t *testing.T) {
 	repo := new(repositoryMock)
-	decoder := new(jwtDecoderMock)
+	resolver := new(sessionResolverMock)
 	competitor := domain.Competitor{
 		ID:            1,
 		CompetitionID: testutils.RandomCompetitionID(),
 		Ownership:     domain.OwnershipData{OrganizerID: 2},
 	}
 	repo.On("GetCompetitorByCode", mock.Anything, nil, "ABCD1234").Return(competitor, nil)
-	auth := authorizer.NewAuthorizer(repo, decoder)
+	auth := authorizer.NewAuthorizer(repo, resolver)
 
 	assert.NoError(
 		t,
@@ -122,7 +131,7 @@ func TestAuthorizeCompetitorScorecard(t *testing.T) {
 
 func TestAuthorizeCrossCompetitionScorecardDenied(t *testing.T) {
 	repo := new(repositoryMock)
-	decoder := new(jwtDecoderMock)
+	resolver := new(sessionResolverMock)
 	target := domain.Competitor{
 		ID:            2,
 		CompetitionID: testutils.RandomCompetitionID(),
@@ -130,7 +139,7 @@ func TestAuthorizeCrossCompetitionScorecardDenied(t *testing.T) {
 	}
 	caller := domain.Competitor{ID: 1, CompetitionID: testutils.RandomCompetitionID()}
 	repo.On("GetCompetitorByCode", mock.Anything, nil, "ABCD1234").Return(caller, nil)
-	auth := authorizer.NewAuthorizer(repo, decoder)
+	auth := authorizer.NewAuthorizer(repo, resolver)
 
 	assert.ErrorIs(
 		t,
@@ -147,8 +156,8 @@ func TestAuthorizeCrossCompetitionScorecardDenied(t *testing.T) {
 
 func TestAuthorizeUnknownPermissionAndIncompatibleScopeDenied(t *testing.T) {
 	repo := new(repositoryMock)
-	decoder := new(jwtDecoderMock)
-	auth := authorizer.NewAuthorizer(repo, decoder)
+	resolver := new(sessionResolverMock)
+	auth := authorizer.NewAuthorizer(repo, resolver)
 	assert.ErrorIs(
 		t,
 		auth.Authorize(
@@ -184,13 +193,13 @@ func TestAuthorizeUnknownPermissionAndIncompatibleScopeDenied(t *testing.T) {
 		),
 		domain.ErrNotAuthorized,
 	)
-	repo.AssertNotCalled(t, "GetIdentityProfileByUsername", mock.Anything, mock.Anything, mock.Anything)
+	resolver.AssertNotCalled(t, "Resolve", mock.Anything, mock.Anything)
 }
 
 func TestAuthorizeMissingCredentials(t *testing.T) {
 	repo := new(repositoryMock)
-	decoder := new(jwtDecoderMock)
-	auth := authorizer.NewAuthorizer(repo, decoder)
+	resolver := new(sessionResolverMock)
+	auth := authorizer.NewAuthorizer(repo, resolver)
 	assert.ErrorIs(
 		t,
 		authorizeRequest(
@@ -200,28 +209,21 @@ func TestAuthorizeMissingCredentials(t *testing.T) {
 		),
 		domain.ErrNotAuthenticated,
 	)
-	repo.AssertNotCalled(t, "GetIdentityProfileByUsername", mock.Anything, mock.Anything, mock.Anything)
+	resolver.AssertNotCalled(t, "Resolve", mock.Anything, mock.Anything)
 }
 
 func TestAuthorizeAdminCannotBypassInvalidScope(t *testing.T) {
 	repo := new(repositoryMock)
-	decoder := new(jwtDecoderMock)
-	decoder.On("Decode", "valid").Return(authorizer.Claims{Username: "admin"}, nil)
-	repo.On("GetIdentityProfileByUsername", mock.Anything, nil, "admin").Return(domain.IdentityProfile{Admin: true}, nil)
-	auth := authorizer.NewAuthorizer(repo, decoder)
-	assert.NoError(
-		t,
-		authorizeRequest(
-			auth,
-			"Bearer valid",
-			domain.ManagePlatform, domain.PlatformResource{},
-		),
-	)
+	resolver := new(sessionResolverMock)
+	identity := sessionCredentials(repo, resolver)
+	repo.On("HasIdentityAdmin", mock.Anything, nil, identity.ID).Return(true, nil)
+	auth := authorizer.NewAuthorizer(repo, resolver)
+	assert.NoError(t, authorizeRequest(auth, "session", domain.ManagePlatform, domain.PlatformResource{}))
 	assert.ErrorIs(
 		t,
 		authorizeRequest(
 			auth,
-			"Bearer valid",
+			"session",
 			domain.ManagePlatform,
 			domain.Organizer{ID: 1},
 		),
@@ -231,7 +233,7 @@ func TestAuthorizeAdminCannotBypassInvalidScope(t *testing.T) {
 		t,
 		authorizeRequest(
 			auth,
-			"Bearer valid",
+			"session",
 			domain.ManageCompetition,
 			domain.Competition{},
 		),

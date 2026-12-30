@@ -20,7 +20,7 @@ type organizerUseCaseRepository interface {
 	StoreOrganizerInvite(ctx context.Context, tx domain.Transaction, invite domain.OrganizerInvite) error
 	DeleteOrganizerInvite(ctx context.Context, tx domain.Transaction, inviteID domain.OrganizerInviteID) error
 	AddIdentityToOrganizer(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID, organizerID domain.OrganizerID) error
-	GetIdentityProfileByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.IdentityProfile, error)
+	GetIdentityProfile(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID) (domain.IdentityProfile, error)
 }
 
 type OrganizerUseCase struct {
@@ -44,11 +44,11 @@ func (uc *OrganizerUseCase) CreateOrganizer(ctx context.Context, template domain
 		return domain.Organizer{}, errors.Wrap(err, 0)
 	}
 
-	if authentication.Username == "" {
+	if authentication.Identity.ID == (domain.IdentityID{}) || authentication.Identity.Email == "" {
 		return domain.Organizer{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
 	}
 
-	profile, err := uc.Repo.GetIdentityProfileByUsername(ctx, nil, authentication.Username)
+	profile, err := uc.Repo.GetIdentityProfile(ctx, nil, authentication.Identity.ID)
 	if err != nil {
 		return domain.Organizer{}, errors.Wrap(err, 0)
 	}
@@ -185,8 +185,15 @@ func (uc *OrganizerUseCase) CreateOrganizerInvite(ctx context.Context, organizer
 }
 
 func (uc *OrganizerUseCase) DeleteOrganizerInvite(ctx context.Context, inviteID domain.OrganizerInviteID) error {
-	_, err := uc.Repo.GetOrganizerInvite(ctx, nil, inviteID)
+	invite, err := uc.Repo.GetOrganizerInvite(ctx, nil, inviteID)
 	if err != nil {
+		return errors.Wrap(err, 0)
+	}
+	if err := uc.Authorizer.Authorize(
+		ctx,
+		domain.ManageOrganizer,
+		invite,
+	); err != nil {
 		return errors.Wrap(err, 0)
 	}
 
@@ -215,7 +222,7 @@ func (uc *OrganizerUseCase) AcceptOrganizerInvite(ctx context.Context, inviteID 
 		return errors.Wrap(err, 0)
 	}
 
-	profile, err := uc.Repo.GetIdentityProfileByUsername(ctx, nil, authentication.Username)
+	profile, err := uc.Repo.GetIdentityProfile(ctx, nil, authentication.Identity.ID)
 	if err != nil {
 		return errors.Wrap(err, 0)
 	}
