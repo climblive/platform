@@ -5,7 +5,6 @@
   import { navigate } from "svelte-routing";
 
   interface Props {
-    registrationCode: string;
     competitionId: string;
     competitionName: string;
     categoryName: string | undefined;
@@ -15,7 +14,6 @@
   }
 
   const {
-    registrationCode,
     competitionId,
     competitionName,
     categoryName,
@@ -42,13 +40,13 @@
     </div>
 
     {#if typeof navigator.share === "function"}
-      <wa-button size="small" appearance="plain" onclick={shareScoreboard}>
+      <wa-button size="s" appearance="plain" onclick={shareScoreboard}>
         <wa-icon name="share-nodes" label="Share scoreboard"></wa-icon>
       </wa-button>
     {/if}
     <wa-button
-      size="small"
-      onclick={() => navigate(`/${registrationCode}/edit`)}
+      size="s"
+      onclick={() => navigate(`/scorecards/${competitorId}/edit`)}
       appearance="plain"
     >
       <wa-icon name="gear" label="Edit profile"></wa-icon>

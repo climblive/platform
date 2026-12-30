@@ -2,6 +2,8 @@ import configData from "@climblive/lib/config.json";
 import {
   currentIdentityQueryOptions,
   sessionActions,
+  resolveCurrentIdentity,
+  myScorecardsQueryOptions,
 } from "@climblive/lib/queries";
 import { base64UrlEncode } from "@climblive/lib/utils";
 import type { QueryClient } from "@tanstack/svelte-query";
@@ -32,6 +34,22 @@ export class Authenticator {
       if (code !== null) {
         history.replaceState(null, "", location.pathname);
         const { access_token } = await exchangeCode(code, state);
+        const current = await resolveCurrentIdentity(this.queryClient);
+        if (current && !current.email) {
+          const scorecards = await this.queryClient.fetchQuery(
+            myScorecardsQueryOptions(),
+          );
+          if (
+            scorecards.length > 0 &&
+            !window.confirm(
+              "Signing in replaces this device’s anonymous session. Its scorecard access will not transfer to your named account. Your results remain, but organizer-assisted recovery will be needed to restore access. Continue?",
+            )
+          ) {
+            this.errorMessage =
+              "Sign-in canceled. Your anonymous scorecard access has been kept on this device.";
+            return;
+          }
+        }
         await this.actions.signIn(access_token);
         this.queryClient.clear();
       }

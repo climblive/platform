@@ -54,7 +54,6 @@ type Competitor struct {
 	Ownership           OwnershipData `json:"-"`
 	CompetitionID       CompetitionID `json:"competitionId"`
 	CategoryID          CategoryID    `json:"categoryId,omitzero"`
-	RegistrationCode    string        `json:"registrationCode"`
 	Name                string        `json:"name,omitzero"`
 	Entered             time.Time     `json:"entered,omitzero"`
 	WithdrawnFromFinals bool          `json:"withdrawnFromFinals"`

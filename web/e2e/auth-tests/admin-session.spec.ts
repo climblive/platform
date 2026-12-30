@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { scorecardCompetitor } from "../scripts/www-sample-data.mjs";
 
 const identity = {
   id: "00000000-0000-4000-8000-000000000001",
@@ -7,10 +8,27 @@ const identity = {
 };
 const secret = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 
-async function mockAuthentication(page: Page, importRequired = false) {
-  let active = false;
+async function mockAuthentication(
+  page: Page,
+  importRequired = false,
+  anonymousAccess = false,
+) {
+  let active = anonymousAccess;
   let bridges = 0;
   let tokens = 0;
+  let named = !anonymousAccess;
+  if (anonymousAccess) {
+    await page.context().addCookies([
+      {
+        name: "__Host-session",
+        value: secret,
+        url: "https://localhost:4174/",
+        secure: true,
+        httpOnly: true,
+        sameSite: "Strict",
+      },
+    ]);
+  }
   await page
     .context()
     .route(
@@ -48,6 +66,7 @@ async function mockAuthentication(page: Page, importRequired = false) {
         return;
       }
       active = true;
+      named = true;
       await route.fulfill({
         status: 204,
         headers: {
@@ -60,10 +79,16 @@ async function mockAuthentication(page: Page, importRequired = false) {
     if (path === "/api/auth/identity") {
       if (active) {
         expect(headers.cookie).toContain(`__Host-session=${secret}`);
-        await route.fulfill({ json: identity });
+        await route.fulfill({
+          json: named
+            ? identity
+            : { id: identity.id, createdAt: identity.createdAt },
+        });
       } else {
         await route.fulfill({ status: 401 });
       }
+    } else if (path === "/api/scorecards") {
+      await route.fulfill({ json: [scorecardCompetitor] });
     } else if (path === "/api/auth/logout") {
       expect(request.method()).toBe("POST");
       expect(headers.cookie).toContain(`__Host-session=${secret}`);
@@ -91,6 +116,28 @@ async function mockAuthentication(page: Page, importRequired = false) {
   });
   return { bridges: () => bridges, tokens: () => tokens };
 }
+
+test("canceling account replacement preserves anonymous competitor access", async ({
+  page,
+}) => {
+  const calls = await mockAuthentication(page, false, true);
+  page.once("dialog", async (dialog) => {
+    expect(dialog.message()).toContain("scorecard access will not transfer");
+    await dialog.dismiss();
+  });
+  await prepareCallback(page);
+  await expect(
+    page.getByText(
+      "Sign-in canceled. Your anonymous scorecard access has been kept on this device.",
+    ),
+  ).toBeVisible();
+  expect(calls.bridges()).toBe(0);
+  expect(
+    (await page.context().cookies()).some(
+      (cookie) => cookie.name === "__Host-session",
+    ),
+  ).toBe(true);
+});
 
 async function prepareCallback(page: Page, state = "expected-state") {
   await page.addInitScript(() => {

@@ -1,5 +1,4 @@
 export * from "./base64";
-export * from "./code";
 export * from "./compat";
 export * from "./countries";
 export * from "./darkmode";

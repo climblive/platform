@@ -62,17 +62,6 @@ try {
     [`/api/competitions/${competition.id}/problems`, problems],
     [`/api/competitions/${competition.id}/ticks`, ticks],
     [`/api/competitions/${competition.id}/scoreboard`, scoreboard],
-    [
-      `/api/codes/${scorecardCompetitor.registrationCode}/ticket`,
-      {
-        id: scorecardCompetitor.id,
-        competitionId: scorecardCompetitor.competitionId,
-        registrationCode: scorecardCompetitor.registrationCode,
-        competitorId: scorecardCompetitor.id,
-        createdAt: scorecardCompetitor.entered,
-        claimedAt: scorecardCompetitor.entered,
-      },
-    ],
     [`/api/competitors/${scorecardCompetitor.id}`, scorecardCompetitor],
     [`/api/competitors/${scorecardCompetitor.id}/ticks`, scorecardTicks],
     [`/api/competitors/${scorecardCompetitor.id}/points`, pointValues],
@@ -129,7 +118,7 @@ try {
     "admin-results.jpg",
   );
   await capture(
-    `${scorecardUrl}/${scorecardCompetitor.registrationCode}`,
+    `${scorecardUrl}/scorecards/${scorecardCompetitor.id}`,
     { width: 390, height: 844 },
     (page) =>
       page.getByRole("region", { name: "Problem 1", exact: true }).waitFor(),

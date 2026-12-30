@@ -1,5 +1,11 @@
 package domain
 
+type IdentityCompetitor struct {
+	IdentityID    IdentityID
+	CompetitionID CompetitionID
+	CompetitorID  CompetitorID
+}
+
 type CognitoIdentity struct {
 	Identity Identity
 	Username string
