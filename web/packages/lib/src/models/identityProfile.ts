@@ -1,9 +1,9 @@
 import { z } from "@climblive/lib/utils";
-import type { User } from "./generated";
+import type { IdentityProfile } from "./generated";
 import { organizerSchema } from "./organizer";
 
-export const userSchema: z.ZodType<User> = z.object({
-  id: z.number(),
+export const identityProfileSchema: z.ZodType<IdentityProfile> = z.object({
+  id: z.uuid(),
   username: z.string(),
   admin: z.boolean(),
   organizers: z.array(organizerSchema),

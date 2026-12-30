@@ -354,7 +354,7 @@ func setupMux(
 		EventBroker: eventBroker,
 	}
 
-	userUseCase := usecases.UserUseCase{
+	identityUseCase := usecases.IdentityUseCase{
 		Repo:       repo,
 		Authorizer: authorizer,
 	}
@@ -397,7 +397,7 @@ func setupMux(
 	rest.InstallEventHandler(mux, eventBroker, 10*time.Second)
 	rest.InstallScoreEngineHandler(mux, &scoreEngineUseCase)
 	rest.InstallRaffleHandler(mux, &raffleUseCase)
-	rest.InstallUserHandler(mux, &userUseCase)
+	rest.InstallIdentityHandler(mux, &identityUseCase)
 	rest.InstallOrganizerHandler(mux, &organizerUseCase)
 	rest.InstallHealthHandler(mux, &healthUseCase)
 	rest.InstallStatsHandler(mux, &statsUseCase)

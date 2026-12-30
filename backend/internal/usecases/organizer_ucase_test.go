@@ -19,8 +19,8 @@ const whitespaceCharacters = "\u0009\u000A\u000B\u000C\u000D\u0020\u0085\u00A0\u
 
 func TestCreateOrganizer(t *testing.T) {
 	fakedUsername := "alice"
-	fakedUserID := testutils.RandomResourceID[domain.UserID]()
-	fakedUser := domain.User{ID: fakedUserID, Username: fakedUsername}
+	fakedIdentityID := testutils.RandomCompetitionID()
+	fakedUser := domain.IdentityProfile{ID: fakedIdentityID, Username: fakedUsername}
 	fakedAuthentication := domain.Authentication{Username: fakedUsername}
 	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
 
@@ -34,7 +34,7 @@ func TestCreateOrganizer(t *testing.T) {
 			Return(fakedAuthentication, nil)
 
 		mockedRepo.
-			On("GetUserByUsername", mock.Anything, mock.Anything, fakedUsername).
+			On("GetIdentityProfileByUsername", mock.Anything, mock.Anything, fakedUsername).
 			Return(fakedUser, nil)
 
 		mockedRepo.
@@ -54,7 +54,7 @@ func TestCreateOrganizer(t *testing.T) {
 			}, nil)
 
 		mockedRepo.
-			On("AddUserToOrganizer", mock.Anything, mockedTx, fakedUserID, fakedOrganizerID).
+			On("AddIdentityToOrganizer", mock.Anything, mockedTx, fakedIdentityID, fakedOrganizerID).
 			Return(nil)
 
 		mockedTx.
@@ -380,7 +380,7 @@ func TestCreateOrganizerInvite(t *testing.T) {
 func TestAcceptOrganizerInvite(t *testing.T) {
 	fakedInviteID := domain.OrganizerInviteID(uuid.New())
 	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
-	fakedUserID := testutils.RandomResourceID[domain.UserID]()
+	fakedIdentityID := testutils.RandomCompetitionID()
 	fakedUsername := "alice"
 
 	t.Run("HappyPath", func(t *testing.T) {
@@ -395,7 +395,7 @@ func TestAcceptOrganizerInvite(t *testing.T) {
 				ExpiresAt:   time.Now().Add(time.Nanosecond),
 			}
 
-			fakedUser := domain.User{ID: fakedUserID, Username: fakedUsername}
+			fakedUser := domain.IdentityProfile{ID: fakedIdentityID, Username: fakedUsername}
 
 			mockedRepo.
 				On("GetOrganizerInvite", mock.Anything, mock.Anything, fakedInviteID).
@@ -406,7 +406,7 @@ func TestAcceptOrganizerInvite(t *testing.T) {
 				Return(domain.Authentication{Username: fakedUsername}, nil)
 
 			mockedRepo.
-				On("GetUserByUsername", mock.Anything, mock.Anything, fakedUsername).
+				On("GetIdentityProfileByUsername", mock.Anything, mock.Anything, fakedUsername).
 				Return(fakedUser, nil)
 
 			mockedRepo.
@@ -414,7 +414,7 @@ func TestAcceptOrganizerInvite(t *testing.T) {
 				Return(mockedTx, nil)
 
 			mockedRepo.
-				On("AddUserToOrganizer", mock.Anything, mockedTx, fakedUserID, fakedOrganizerID).
+				On("AddIdentityToOrganizer", mock.Anything, mockedTx, fakedIdentityID, fakedOrganizerID).
 				Return(nil)
 
 			mockedRepo.

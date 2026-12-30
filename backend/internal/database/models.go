@@ -37,7 +37,7 @@ type Competition struct {
 	GracePeriod          int32
 	NameRetentionTime    int32
 	Created              time.Time
-	CreatedBy            sql.NullInt32
+	CreatedBy            sql.NullString
 	DuplicatedFrom       sql.NullString
 }
 
@@ -53,6 +53,29 @@ type Competitor struct {
 	WithdrawnFromFinals bool
 	ScrubbedAt          sql.NullTime
 	ScrubBefore         sql.NullTime
+}
+
+type Identity struct {
+	ID             string
+	Username       sql.NullString
+	Email          sql.NullString
+	CognitoSubject sql.NullString
+	CreatedAt      time.Time
+}
+
+type IdentityAdmin struct {
+	IdentityID string
+}
+
+type IdentityCompetitor struct {
+	IdentityID    string
+	CompetitionID string
+	CompetitorID  int32
+}
+
+type IdentityOrganizer struct {
+	IdentityID  string
+	OrganizerID int32
 }
 
 type Organizer struct {
@@ -129,15 +152,4 @@ type Ticket struct {
 	CompetitorID     sql.NullInt32
 	CreatedAt        time.Time
 	ClaimedAt        sql.NullTime
-}
-
-type User struct {
-	ID       int32
-	Username string
-	Admin    bool
-}
-
-type UserOrganizer struct {
-	UserID      int32
-	OrganizerID int32
 }

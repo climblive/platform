@@ -10,12 +10,12 @@ type OrganizerID ResourceID
 type ProblemID ResourceID
 type RaffleID ResourceID
 type RaffleWinnerID ResourceID
-type UserID ResourceID
 type TickID ResourceID
 type TicketID = uuid.UUID
 
 type OrganizerInviteID = uuid.UUID
 type CompetitionID = uuid.UUID
+type IdentityID = uuid.UUID
 
 type ResourceIDType interface {
 	CategoryID |
@@ -24,7 +24,6 @@ type ResourceIDType interface {
 		ProblemID |
 		RaffleID |
 		RaffleWinnerID |
-		UserID |
 		TickID
 }
 

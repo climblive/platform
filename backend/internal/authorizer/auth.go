@@ -25,10 +25,10 @@ type authorizerRepository interface {
 	domain.Transactor
 
 	GetCompetitorByCode(ctx context.Context, tx domain.Transaction, registrationCode string) (domain.Competitor, error)
-	GetUserByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.User, error)
-	StoreUser(ctx context.Context, tx domain.Transaction, user domain.User) (domain.User, error)
+	GetIdentityProfileByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.IdentityProfile, error)
+	StoreIdentityProfile(ctx context.Context, tx domain.Transaction, user domain.IdentityProfile) (domain.IdentityProfile, error)
 	StoreOrganizer(ctx context.Context, tx domain.Transaction, organizer domain.Organizer) (domain.Organizer, error)
-	AddUserToOrganizer(ctx context.Context, tx domain.Transaction, userID domain.UserID, organizerID domain.OrganizerID) error
+	AddIdentityToOrganizer(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID, organizerID domain.OrganizerID) error
 }
 
 type Claims struct {
@@ -102,7 +102,7 @@ func (a *Authorizer) authorizeByRegCode(ctx context.Context, regcode string, res
 }
 
 func (a *Authorizer) authorizeByUsername(ctx context.Context, username string, resourceOwnership domain.OwnershipData) (domain.AuthRole, error) {
-	user, err := a.repo.GetUserByUsername(ctx, nil, username)
+	user, err := a.repo.GetIdentityProfileByUsername(ctx, nil, username)
 
 	switch {
 	case errors.Is(err, domain.ErrNotFound):
@@ -151,8 +151,8 @@ func (a *Authorizer) createUser(ctx context.Context, username string) error {
 			return errors.Wrap(err, 0)
 		}
 
-		user, err := a.repo.StoreUser(ctx, tx, domain.User{
-			ID:         0,
+		user, err := a.repo.StoreIdentityProfile(ctx, tx, domain.IdentityProfile{
+			ID:         domain.IdentityID{},
 			Username:   username,
 			Admin:      false,
 			Organizers: nil,
@@ -161,7 +161,7 @@ func (a *Authorizer) createUser(ctx context.Context, username string) error {
 			return errors.Wrap(err, 0)
 		}
 
-		err = a.repo.AddUserToOrganizer(ctx, tx, user.ID, organizer.ID)
+		err = a.repo.AddIdentityToOrganizer(ctx, tx, user.ID, organizer.ID)
 		if err != nil {
 			return errors.Wrap(err, 0)
 		}

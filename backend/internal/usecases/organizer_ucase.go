@@ -19,8 +19,8 @@ type organizerUseCaseRepository interface {
 	GetOrganizerInvite(ctx context.Context, tx domain.Transaction, inviteID domain.OrganizerInviteID) (domain.OrganizerInvite, error)
 	StoreOrganizerInvite(ctx context.Context, tx domain.Transaction, invite domain.OrganizerInvite) error
 	DeleteOrganizerInvite(ctx context.Context, tx domain.Transaction, inviteID domain.OrganizerInviteID) error
-	AddUserToOrganizer(ctx context.Context, tx domain.Transaction, userID domain.UserID, organizerID domain.OrganizerID) error
-	GetUserByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.User, error)
+	AddIdentityToOrganizer(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID, organizerID domain.OrganizerID) error
+	GetIdentityProfileByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.IdentityProfile, error)
 }
 
 type OrganizerUseCase struct {
@@ -48,7 +48,7 @@ func (uc *OrganizerUseCase) CreateOrganizer(ctx context.Context, template domain
 		return domain.Organizer{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
 	}
 
-	user, err := uc.Repo.GetUserByUsername(ctx, nil, authentication.Username)
+	profile, err := uc.Repo.GetIdentityProfileByUsername(ctx, nil, authentication.Username)
 	if err != nil {
 		return domain.Organizer{}, errors.Wrap(err, 0)
 	}
@@ -64,7 +64,7 @@ func (uc *OrganizerUseCase) CreateOrganizer(ctx context.Context, template domain
 		return domain.Organizer{}, errors.Wrap(err, 0)
 	}
 
-	err = uc.Repo.AddUserToOrganizer(ctx, tx, user.ID, organizer.ID)
+	err = uc.Repo.AddIdentityToOrganizer(ctx, tx, profile.ID, organizer.ID)
 	if err != nil {
 		tx.Rollback()
 		return domain.Organizer{}, errors.Wrap(err, 0)
@@ -215,7 +215,7 @@ func (uc *OrganizerUseCase) AcceptOrganizerInvite(ctx context.Context, inviteID 
 		return errors.Wrap(err, 0)
 	}
 
-	user, err := uc.Repo.GetUserByUsername(ctx, nil, authentication.Username)
+	profile, err := uc.Repo.GetIdentityProfileByUsername(ctx, nil, authentication.Username)
 	if err != nil {
 		return errors.Wrap(err, 0)
 	}
@@ -225,7 +225,7 @@ func (uc *OrganizerUseCase) AcceptOrganizerInvite(ctx context.Context, inviteID 
 		return errors.Wrap(err, 0)
 	}
 
-	err = uc.Repo.AddUserToOrganizer(ctx, tx, user.ID, invite.OrganizerID)
+	err = uc.Repo.AddIdentityToOrganizer(ctx, tx, profile.ID, invite.OrganizerID)
 	if err != nil {
 		tx.Rollback()
 		return errors.Wrap(err, 0)

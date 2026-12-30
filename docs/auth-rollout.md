@@ -75,3 +75,77 @@ not replace loaded resources at authorization boundaries.
 The legacy credential and ownership implementation remains inside the authorizer
 until identity/session cutover. It is not part of the use-case authorization
 interface. Public competition information remains public.
+
+## Manual Cognito email import
+
+PR 03 converts the existing user records directly into `identity`. Existing users
+keep their exact, optional `username`; permanent UUIDs identify all identities.
+Competition creator references are converted to these same UUIDs. No `user`,
+`legacy_identity`, `cognito_identity` or duplicate membership tables remain after
+migration 56. The SQL conversion assigns UUIDs using MariaDB's `UUID()` function;
+these are stable account identifiers, not credentials or authentication secrets.
+
+Migration 56 copies the exact organizer memberships and admin flags automatically,
+then retargets competition creator references and removes the old tables. There is
+no separate role-backfill script to run. Take an access-membership snapshot before
+deployment and compare it with the new role tables before authentication cutover.
+Legacy authentication remains active while verified emails are imported.
+
+Only import addresses confirmed as verified in the authoritative Cognito export.
+Normalize surrounding whitespace and the domain's case, preserve the local part
+exactly, and do not strip dots, tags, or provider aliases. Initial email support is
+ASCII, including punycode domains. Conflicting addresses require manual review;
+never merge identities to resolve a uniqueness error.
+
+For each verified export entry, update the identity through its existing username:
+
+```sql
+UPDATE identity SET email = 'LocalPart@example.com'
+WHERE username = 'exact-cognito-username' AND email IS NULL;
+```
+
+Keep the export and imported addresses out of version control and application logs.
+No email address is guessed from a username, and email matching never copies roles.
+
+Account APIs use `GET /identities/self`,
+`GET /identities/{identityID}/competitions` and
+`GET /organizers/{organizerID}/identities`. The ID is the same permanent UUID used
+by authentication; no numeric-ID or synthetic-username lookup is required. Deploy
+all clients with the API because the old `/users` paths are not retained.
+
+### Identity schema rationale
+
+- `identity.id` is the UUID used by sessions, associations, account/member APIs
+  and `competition.created_by`. No numeric user ID or separate user model remains.
+- `identity.username` is a nullable, case-sensitive legacy login alias, not a
+  required username for new users. It has no scheduled retirement. During the
+  PR 04 bridge, `cognito_subject` binds the validated provider subject directly on
+  this same record. PR 08 drops `cognito_subject` and its index when removing that
+  bridge. Neither field grants roles.
+- `identity_competitor.competition_id` is part of the primary key so an identity
+  can have at most one competitor per competition. Its composite foreign key also
+  ensures that the competitor belongs to that competition.
+- Organizer/admin associations contain identity IDs only. The role assigner reads
+  the stored identity and requires a verified email in application code. Identity
+  creation is insert-only: existing verified emails are never cleared by user
+  synchronization, anonymous-session creation, logout or device reset.
+
+Before PR 04 cutover, the following query must return no rows:
+
+```sql
+SELECT identity.id, identity.username FROM identity
+WHERE identity.email IS NULL
+  AND (EXISTS (SELECT 1 FROM identity_admin WHERE identity_id = identity.id) OR EXISTS (
+    SELECT 1 FROM identity_organizer WHERE identity_id = identity.id
+  ));
+```
+
+Review role counts and memberships against the pre-migration access snapshot before
+cutover. The bridge validates the provider subject and username against the same
+identity record; email alone is not proof of legacy ownership. Retain the optional
+username after Cognito application removal so existing users can request email
+codes using their old username in PR 08.
+
+Migration 56 is intentionally irreversible: rolling back application code must not
+regenerate permanent identity IDs. Restore a database backup only as an explicit
+operational recovery action.

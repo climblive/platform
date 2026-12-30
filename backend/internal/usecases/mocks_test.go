@@ -121,8 +121,8 @@ func (m *repositoryMock) GetCompetitionsByOrganizer(ctx context.Context, tx doma
 	return args.Get(0).([]domain.Competition), args.Error(1)
 }
 
-func (m *repositoryMock) GetCompetitionsByUser(ctx context.Context, tx domain.Transaction, userID domain.UserID) ([]domain.Competition, error) {
-	args := m.Called(ctx, tx, userID)
+func (m *repositoryMock) GetCompetitionsByIdentity(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID) ([]domain.Competition, error) {
+	args := m.Called(ctx, tx, identityID)
 	return args.Get(0).([]domain.Competition), args.Error(1)
 }
 
@@ -256,14 +256,14 @@ func (m *repositoryMock) DeleteRaffleWinner(ctx context.Context, tx domain.Trans
 	return args.Error(0)
 }
 
-func (m *repositoryMock) GetUserByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.User, error) {
+func (m *repositoryMock) GetIdentityProfileByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.IdentityProfile, error) {
 	args := m.Called(ctx, tx, username)
-	return args.Get(0).(domain.User), args.Error(1)
+	return args.Get(0).(domain.IdentityProfile), args.Error(1)
 }
 
-func (m *repositoryMock) GetUsersByOrganizer(ctx context.Context, tx domain.Transaction, organizerID domain.OrganizerID) ([]domain.User, error) {
+func (m *repositoryMock) GetIdentityProfilesByOrganizer(ctx context.Context, tx domain.Transaction, organizerID domain.OrganizerID) ([]domain.IdentityProfile, error) {
 	args := m.Called(ctx, tx, organizerID)
-	return args.Get(0).([]domain.User), args.Error(1)
+	return args.Get(0).([]domain.IdentityProfile), args.Error(1)
 }
 
 func (m *repositoryMock) GetAllOrganizers(ctx context.Context, tx domain.Transaction) ([]domain.Organizer, error) {
@@ -271,8 +271,8 @@ func (m *repositoryMock) GetAllOrganizers(ctx context.Context, tx domain.Transac
 	return args.Get(0).([]domain.Organizer), args.Error(1)
 }
 
-func (m *repositoryMock) AddUserToOrganizer(ctx context.Context, tx domain.Transaction, userID domain.UserID, organizerID domain.OrganizerID) error {
-	args := m.Called(ctx, tx, userID, organizerID)
+func (m *repositoryMock) AddIdentityToOrganizer(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID, organizerID domain.OrganizerID) error {
+	args := m.Called(ctx, tx, identityID, organizerID)
 	return args.Error(0)
 }
 

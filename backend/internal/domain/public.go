@@ -107,7 +107,7 @@ type Competition struct {
 	TimeBegin             time.Time     `json:"timeBegin,omitzero"`
 	TimeEnd               time.Time     `json:"timeEnd,omitzero"`
 	Created               time.Time     `json:"created"`
-	CreatedBy             UserID        `json:"-"`
+	CreatedBy             IdentityID    `json:"-"`
 	DuplicatedFrom        CompetitionID `json:"duplicatedFrom,omitzero"`
 	RegisteredCompetitors int           `json:"registeredCompetitors"`
 }
@@ -279,11 +279,17 @@ type Tick struct {
 	AttemptsTop   int           `json:"attemptsTop"`
 }
 
-type User struct {
-	ID         UserID      `json:"id"`
+type IdentityProfile struct {
+	ID         IdentityID  `json:"id"`
 	Username   string      `json:"username"`
 	Admin      bool        `json:"admin"`
 	Organizers []Organizer `json:"organizers"`
+}
+
+type Identity struct {
+	ID        IdentityID `json:"id"`
+	Email     string     `json:"email,omitzero"`
+	CreatedAt time.Time  `json:"createdAt"`
 }
 
 type ServiceStatus struct {

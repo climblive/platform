@@ -31,7 +31,7 @@ import { problemSchema } from "./models/problem";
 import { raffleSchema, raffleWinnerSchema } from "./models/raffle";
 import type { StartScoreEngineArguments } from "./models/rest";
 import { tickSchema } from "./models/tick";
-import { userSchema } from "./models/user";
+import { identityProfileSchema } from "./models/identityProfile";
 import { ticketSchema } from "./models/ticket";
 
 interface ApiCredentialsProvider {
@@ -95,13 +95,13 @@ export class ApiClient {
   };
 
   getSelf = async () => {
-    const endpoint = "/users/self";
+    const endpoint = "/identities/self";
 
     const result = await this.axiosInstance.get(endpoint, {
       headers: this.credentialsProvider?.getAuthHeaders(),
     });
 
-    return userSchema.parse(result.data);
+    return identityProfileSchema.parse(result.data);
   };
 
   findCompetitor = async (registrationCode: string) => {
@@ -224,8 +224,8 @@ export class ApiClient {
     return competitorSchema.parse(result.data);
   };
 
-  getCompetitionsByUser = async (userId: number) => {
-    const endpoint = `/users/${userId}/competitions`;
+  getCompetitionsByIdentity = async (identityId: string) => {
+    const endpoint = `/identities/${identityId}/competitions`;
 
     const result = await this.axiosInstance.get(endpoint, {
       headers: this.credentialsProvider?.getAuthHeaders(),
@@ -624,14 +624,14 @@ export class ApiClient {
     return organizerInviteSchema.parse(result.data);
   };
 
-  getUsersByOrganizer = async (organizerId: number) => {
-    const endpoint = `/organizers/${organizerId}/users`;
+  getIdentityProfilesByOrganizer = async (organizerId: number) => {
+    const endpoint = `/organizers/${organizerId}/identities`;
 
     const result = await this.axiosInstance.get(endpoint, {
       headers: this.credentialsProvider?.getAuthHeaders(),
     });
 
-    return z.array(userSchema).parse(result.data);
+    return z.array(identityProfileSchema).parse(result.data);
   };
 
   downloadResults = async (competitionId: string) => {

@@ -10,11 +10,11 @@ export type OrganizerID = ResourceID;
 export type ProblemID = ResourceID;
 export type RaffleID = ResourceID;
 export type RaffleWinnerID = ResourceID;
-export type UserID = ResourceID;
 export type TickID = ResourceID;
 export type TicketID = string;
 export type OrganizerInviteID = string;
 export type CompetitionID = string;
+export type IdentityID = string;
 export type ResourceIDType =
   | CategoryID
   | CompetitorID
@@ -22,7 +22,6 @@ export type ResourceIDType =
   | ProblemID
   | RaffleID
   | RaffleWinnerID
-  | UserID
   | TickID;
 export type ScoreEngineInstanceID = string;
 
@@ -259,11 +258,16 @@ export interface Tick {
   top: boolean;
   attemptsTop: number /* int */;
 }
-export interface User {
-  id: UserID;
+export interface IdentityProfile {
+  id: IdentityID;
   username: string;
   admin: boolean;
   organizers: Organizer[];
+}
+export interface Identity {
+  id: IdentityID;
+  email?: string;
+  createdAt: Date;
 }
 export interface ServiceStatus {
   name: string;

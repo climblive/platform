@@ -16,7 +16,7 @@
     ServiceStatus,
   } from "@climblive/lib/models";
   import {
-    getCompetitionsByUserQuery,
+    getCompetitionsByIdentityQuery,
     getHealthQuery,
     getScoreEnginesQuery,
     getSelfQuery,
@@ -81,7 +81,7 @@
 
   const selfQuery = $derived(getSelfQuery());
   const competitionsQuery = $derived(
-    getCompetitionsByUserQuery(selfQuery.data?.id),
+    getCompetitionsByIdentityQuery(selfQuery.data?.id),
   );
   const competitions = $derived(competitionsQuery.data);
 

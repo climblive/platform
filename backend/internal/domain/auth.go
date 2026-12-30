@@ -4,7 +4,9 @@ import (
 	"context"
 )
 
-type AuthRole string
+type Role string
+
+type AuthRole = Role
 
 const (
 	NilRole        AuthRole = ""
