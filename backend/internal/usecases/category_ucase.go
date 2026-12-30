@@ -32,7 +32,11 @@ func (uc *CategoryUseCase) GetCategory(ctx context.Context, categoryID domain.Ca
 		return domain.Category{}, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, category.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(
+		ctx,
+		domain.ManageCompetition,
+		category,
+	); err != nil {
 		return domain.Category{}, errors.Wrap(err, 0)
 	}
 
@@ -54,7 +58,7 @@ func (uc *CategoryUseCase) CreateCategory(ctx context.Context, competitionID dom
 		return domain.Category{}, errors.Wrap(err, 0)
 	}
 
-	_, err = uc.Authorizer.HasOwnership(ctx, competition.Ownership)
+	err = uc.Authorizer.Authorize(ctx, domain.ManageCompetition, competition)
 	if err != nil {
 		return domain.Category{}, errors.Wrap(err, 0)
 	}
@@ -96,7 +100,11 @@ func (uc *CategoryUseCase) DeleteCategory(ctx context.Context, categoryID domain
 		return errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, category.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(
+		ctx,
+		domain.ManageCompetition,
+		category,
+	); err != nil {
 		return errors.Wrap(err, 0)
 	}
 
@@ -123,7 +131,11 @@ func (uc *CategoryUseCase) PatchCategory(ctx context.Context, categoryID domain.
 		return domain.Category{}, errors.Wrap(err, 0)
 	}
 
-	if _, err = uc.Authorizer.HasOwnership(ctx, category.Ownership); err != nil {
+	if err = uc.Authorizer.Authorize(
+		ctx,
+		domain.ManageCompetition,
+		category,
+	); err != nil {
 		return domain.Category{}, errors.Wrap(err, 0)
 	}
 

@@ -32,7 +32,11 @@ func InstallCompetitorHandler(mux *Mux, competitorUseCase competitorUseCase) {
 	mux.HandleFunc("GET", "/competitors/{competitorID}/points", handler.GetPointValues)
 	mux.HandleFunc("GET", "/codes/{registrationCode}/competitor", handler.GetCompetitorByCode)
 	mux.HandleFunc("GET", "/categories/{categoryID}/competitors", handler.GetCompetitorsByCategory)
-	mux.HandleFunc("GET", "/competitions/{competitionID}/competitors", handler.GetCompetitorsByCompetition)
+	mux.HandleFunc(
+		"GET",
+		"/competitions/{competitionID}/competitors",
+		handler.GetCompetitorsByCompetition,
+	)
 	mux.HandleFunc("PATCH", "/competitors/{competitorID}", handler.PatchCompetitor)
 	mux.HandleFunc("POST", "/competitors/{competitorID}:register", handler.RegisterCompetitor)
 	mux.HandleFunc("POST", "/competitors/{competitorID}/scrub", handler.ScrubCompetitor)

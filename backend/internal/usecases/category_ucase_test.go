@@ -24,8 +24,9 @@ func TestGetCategory(t *testing.T) {
 	}
 
 	fakedCategory := domain.Category{
-		ID:        fakedCategoryID,
-		Ownership: fakedOwnership,
+		ID:            fakedCategoryID,
+		Ownership:     fakedOwnership,
+		CompetitionID: testutils.RandomCompetitionID(),
 	}
 
 	makeMocks := func() (*repositoryMock, *authorizerMock) {
@@ -205,7 +206,11 @@ func TestCreateCategory(t *testing.T) {
 			Authorizer: mockedAuthorizer,
 		}
 
-		_, err := ucase.CreateCategory(context.Background(), fakedCompetitionID, domain.CategoryTemplate{})
+		_, err := ucase.CreateCategory(
+			context.Background(),
+			fakedCompetitionID,
+			domain.CategoryTemplate{},
+		)
 
 		assert.ErrorIs(t, err, domain.ErrInvalidData)
 		assert.True(t, validators.CategoryValidator{}.IsValidationError(err))
@@ -231,7 +236,11 @@ func TestCreateCategory(t *testing.T) {
 			Authorizer: mockedAuthorizer,
 		}
 
-		_, err := ucase.CreateCategory(context.Background(), fakedCompetitionID, domain.CategoryTemplate{})
+		_, err := ucase.CreateCategory(
+			context.Background(),
+			fakedCompetitionID,
+			domain.CategoryTemplate{},
+		)
 
 		require.ErrorIs(t, err, domain.ErrLimitExceeded)
 
@@ -251,7 +260,11 @@ func TestCreateCategory(t *testing.T) {
 			Authorizer: mockedAuthorizer,
 		}
 
-		_, err := ucase.CreateCategory(context.Background(), fakedCompetitionID, domain.CategoryTemplate{})
+		_, err := ucase.CreateCategory(
+			context.Background(),
+			fakedCompetitionID,
+			domain.CategoryTemplate{},
+		)
 
 		require.ErrorIs(t, err, domain.ErrNoOwnership)
 
@@ -275,8 +288,9 @@ func TestDeleteCategory(t *testing.T) {
 		mockedRepo.
 			On("GetCategory", mock.Anything, nil, fakedCategoryID).
 			Return(domain.Category{
-				ID:        fakedCategoryID,
-				Ownership: fakedOwnership,
+				ID:            fakedCategoryID,
+				Ownership:     fakedOwnership,
+				CompetitionID: testutils.RandomCompetitionID(),
 			}, nil)
 
 		mockedAuthorizer := new(authorizerMock)
@@ -360,6 +374,7 @@ func TestPatchCategory(t *testing.T) {
 	t.Parallel()
 
 	fakedCategoryID := testutils.RandomResourceID[domain.CategoryID]()
+	fakedCompetitionID := testutils.RandomCompetitionID()
 	fakedOrganizerID := testutils.RandomResourceID[domain.OrganizerID]()
 	fakedOwnership := domain.OwnershipData{
 		OrganizerID: fakedOrganizerID,
@@ -373,8 +388,9 @@ func TestPatchCategory(t *testing.T) {
 		mockedRepo.
 			On("GetCategory", mock.Anything, nil, fakedCategoryID).
 			Return(domain.Category{
-				ID:        fakedCategoryID,
-				Ownership: fakedOwnership,
+				ID:            fakedCategoryID,
+				Ownership:     fakedOwnership,
+				CompetitionID: fakedCompetitionID,
 			}, nil)
 
 		mockedAuthorizer := new(authorizerMock)
@@ -392,21 +408,23 @@ func TestPatchCategory(t *testing.T) {
 		mockedRepo.
 			On("StoreCategory", mock.Anything, nil,
 				domain.Category{
-					ID:          fakedCategoryID,
-					Ownership:   fakedOwnership,
-					Name:        "Females",
-					Description: "Female climbers",
-					TimeBegin:   now,
-					TimeEnd:     now.Add(time.Hour),
+					ID:            fakedCategoryID,
+					Ownership:     fakedOwnership,
+					CompetitionID: fakedCompetitionID,
+					Name:          "Females",
+					Description:   "Female climbers",
+					TimeBegin:     now,
+					TimeEnd:       now.Add(time.Hour),
 				},
 			).
 			Return(domain.Category{
-				ID:          fakedCategoryID,
-				Ownership:   fakedOwnership,
-				Name:        "Females",
-				Description: "Female climbers",
-				TimeBegin:   now,
-				TimeEnd:     now.Add(time.Hour),
+				ID:            fakedCategoryID,
+				Ownership:     fakedOwnership,
+				CompetitionID: fakedCompetitionID,
+				Name:          "Females",
+				Description:   "Female climbers",
+				TimeBegin:     now,
+				TimeEnd:       now.Add(time.Hour),
 			}, nil)
 
 		ucase := usecases.CategoryUseCase{

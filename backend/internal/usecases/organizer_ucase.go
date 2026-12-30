@@ -84,7 +84,11 @@ func (uc *OrganizerUseCase) GetOrganizer(ctx context.Context, organizerID domain
 		return domain.Organizer{}, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, organizer.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(
+		ctx,
+		domain.ManageOrganizer,
+		organizer,
+	); err != nil {
 		return domain.Organizer{}, errors.Wrap(err, 0)
 	}
 
@@ -97,7 +101,11 @@ func (uc *OrganizerUseCase) PatchOrganizer(ctx context.Context, organizerID doma
 		return domain.Organizer{}, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, organizer.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(
+		ctx,
+		domain.ManageOrganizer,
+		organizer,
+	); err != nil {
 		return domain.Organizer{}, errors.Wrap(err, 0)
 	}
 
@@ -123,7 +131,11 @@ func (uc *OrganizerUseCase) GetOrganizerInvitesByOrganizer(ctx context.Context, 
 		return nil, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, organizer.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(
+		ctx,
+		domain.ManageOrganizer,
+		organizer,
+	); err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
 
@@ -150,7 +162,11 @@ func (uc *OrganizerUseCase) CreateOrganizerInvite(ctx context.Context, organizer
 		return domain.OrganizerInvite{}, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, organizer.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(
+		ctx,
+		domain.ManageOrganizer,
+		organizer,
+	); err != nil {
 		return domain.OrganizerInvite{}, errors.Wrap(err, 0)
 	}
 

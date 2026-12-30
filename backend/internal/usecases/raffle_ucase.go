@@ -38,7 +38,11 @@ func (uc *RaffleUseCase) GetRaffle(ctx context.Context, raffleID domain.RaffleID
 		return domain.Raffle{}, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, raffle.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(
+		ctx,
+		domain.ManageCompetition,
+		raffle,
+	); err != nil {
 		return domain.Raffle{}, errors.Wrap(err, 0)
 	}
 
@@ -51,7 +55,11 @@ func (uc *RaffleUseCase) GetRafflesByCompetition(ctx context.Context, competitio
 		return nil, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, competition.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(
+		ctx,
+		domain.ManageCompetition,
+		competition,
+	); err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
 
@@ -69,7 +77,7 @@ func (uc *RaffleUseCase) CreateRaffle(ctx context.Context, competitionID domain.
 		return domain.Raffle{}, errors.Wrap(err, 0)
 	}
 
-	_, err = uc.Authorizer.HasOwnership(ctx, competition.Ownership)
+	err = uc.Authorizer.Authorize(ctx, domain.ManageCompetition, competition)
 	if err != nil {
 		return domain.Raffle{}, errors.Wrap(err, 0)
 	}
@@ -103,7 +111,11 @@ func (uc *RaffleUseCase) DrawRaffleWinner(ctx context.Context, raffleID domain.R
 		return domain.RaffleWinner{}, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, raffle.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(
+		ctx,
+		domain.ManageCompetition,
+		raffle,
+	); err != nil {
 		return domain.RaffleWinner{}, errors.Wrap(err, 0)
 	}
 
@@ -185,7 +197,11 @@ func (uc *RaffleUseCase) GetRaffleWinners(ctx context.Context, raffleID domain.R
 		return nil, errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, raffle.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(
+		ctx,
+		domain.ManageCompetition,
+		raffle,
+	); err != nil {
 		return nil, errors.Wrap(err, 0)
 	}
 
@@ -203,7 +219,11 @@ func (uc *RaffleUseCase) DeleteRaffle(ctx context.Context, raffleID domain.Raffl
 		return errors.Wrap(err, 0)
 	}
 
-	if _, err := uc.Authorizer.HasOwnership(ctx, raffle.Ownership); err != nil {
+	if err := uc.Authorizer.Authorize(
+		ctx,
+		domain.ManageCompetition,
+		raffle,
+	); err != nil {
 		return errors.Wrap(err, 0)
 	}
 

@@ -169,7 +169,12 @@ func main() {
 	pointValueKeeper := scores.NewPointValueKeeper(eventBroker, scoreEngineMaxLifetime+time.Hour)
 	scoreEngineStoreHydrator := &scores.StandardEngineStoreHydrator{Repo: database}
 
-	scoreEngineManager := scores.NewScoreEngineManager(database, scoreEngineStoreHydrator, eventBroker, scoreEngineMaxLifetime)
+	scoreEngineManager := scores.NewScoreEngineManager(
+		database,
+		scoreEngineStoreHydrator,
+		eventBroker,
+		scoreEngineMaxLifetime,
+	)
 
 	competitorUseCase := usecases.CompetitorUseCase{
 		Repo:             database,
@@ -188,7 +193,15 @@ func main() {
 		scrubberRunner.Run(ctx, scrubber.WithPanicRecovery()),
 		pointValueKeeper.Run(ctx, scores.WithPanicRecovery()))
 
-	apiMux := setupMux(database, authorizer, eventBroker, resultKeeper, &scoreEngineManager, scrubberRunner, pointValueKeeper)
+	apiMux := setupMux(
+		database,
+		authorizer,
+		eventBroker,
+		resultKeeper,
+		&scoreEngineManager,
+		scrubberRunner,
+		pointValueKeeper,
+	)
 
 	appMux := http.NewServeMux()
 	appMux.Handle("/api/", http.StripPrefix("/api", noCacheHandler(apiMux)))
@@ -371,7 +384,13 @@ func setupMux(
 	rest.InstallTicketHandler(mux, &usecases.TicketUseCase{
 		Repo: repo, Authorizer: authorizer, CodeGenerator: &registrationCodeGenerator{}, EventBroker: eventBroker,
 	})
-	rest.InstallCompetitionHandler(mux, &competitionUseCase, &categoryUseCase, &tickUseCase, &problemUseCase)
+	rest.InstallCompetitionHandler(
+		mux,
+		&competitionUseCase,
+		&categoryUseCase,
+		&tickUseCase,
+		&problemUseCase,
+	)
 	rest.InstallCategoryHandler(mux, &categoryUseCase)
 	rest.InstallProblemHandler(mux, &problemUseCase)
 	rest.InstallTickHandler(mux, &tickUseCase)
