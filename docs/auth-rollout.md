@@ -1067,6 +1067,16 @@ No production/AWS/mail access was used. These real-device/labs gates remain
 
 ## PR 11: unattended rotating registration
 
+The kiosk uses a light, vertically centered layout. Connection badges sit beside
+the competition name; reconnecting/offline states hide only the QR. Rotation has
+no animation. The QR logo covers a much smaller central area so surrounding dots
+remain available. Supported browsers are asked for a screen wake lock, reacquired
+when visible and released on exit; the OS/browser may refuse it. After pairing,
+fullscreen is suggested and remains available below the QR outside fullscreen.
+Release kiosk and Pair again revoke the dedicated session through ordinary logout
+before fresh setup, so its previous pairing cannot issue more grants. Previously
+exchanged recipient completions retain their documented lifetime.
+
 Deploy API and all frontend assets together after PR 10/migration 60. No additional
 migration, secret, duration setting, token table, reservation or redemption tracking
 is introduced. Keep all eleven dependent layers separately reviewable/deployable.

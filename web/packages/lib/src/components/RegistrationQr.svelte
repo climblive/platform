@@ -6,11 +6,9 @@
     $props();
 </script>
 
-{#key grant.token}
-  <GrantQr
-    token={grant.token}
-    path="/register"
-    label="Dynamic registration QR code"
-    {showLink}
-  />
-{/key}
+<GrantQr
+  token={grant.token}
+  path="/register"
+  label="Dynamic registration QR code"
+  {showLink}
+/>

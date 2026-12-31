@@ -2,12 +2,16 @@
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
+  import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
+  import "@awesome.me/webawesome/dist/components/progress-bar/progress-bar.js";
+  import KioskFullscreen from "@/components/KioskFullscreen.svelte";
   import { FullLogo, RotatingRegistrationQr } from "@climblive/lib/components";
   import type { PairingCode } from "@climblive/lib/models";
   import {
     deviceActions,
     devicePairingQuery,
     resolveCurrentIdentity,
+    sessionActions,
   } from "@climblive/lib/queries";
   import { useQueryClient } from "@tanstack/svelte-query";
   import { isAxiosError } from "axios";
@@ -22,6 +26,21 @@
   let checked = $state(false);
   let error = $state("");
   let now = $state(Date.now());
+  let named = $state(false);
+  let releaseOpen = $state(false);
+  const release = async () => {
+    pending = true;
+    error = "";
+    try {
+      await sessionActions(client).logout();
+      client.clear();
+      location.replace("/kiosk");
+    } catch {
+      error = "Could not release this device. Please try again.";
+    } finally {
+      pending = false;
+    }
+  };
   const device = $derived(status.data?.device);
   const start = async () => {
     if (pending || blocked) {
@@ -44,11 +63,54 @@
   };
   onMount(() => {
     let active = true;
+    const root = document.documentElement;
+    const wasDark = root.classList.contains("wa-dark");
+    const wasLight = root.classList.contains("wa-light");
+    root.classList.remove("wa-dark");
+    root.classList.add("wa-light");
+    let wakeLock: WakeLockSentinel | undefined;
+    let requesting = false;
+    const keepAwake = async () => {
+      if (
+        !active ||
+        document.hidden ||
+        !navigator.wakeLock ||
+        wakeLock ||
+        requesting
+      ) {
+        return;
+      }
+      requesting = true;
+      try {
+        const lock = await navigator.wakeLock.request("screen");
+        if (!active) {
+          await lock.release();
+          return;
+        }
+        wakeLock = lock;
+        lock.addEventListener("release", () => {
+          if (wakeLock === lock) {
+            wakeLock = undefined;
+          }
+        });
+      } catch {
+        return;
+      } finally {
+        requesting = false;
+      }
+    };
+    const visibility = () => {
+      void keepAwake();
+    };
+    document.addEventListener("visibilitychange", visibility);
+    document.addEventListener("fullscreenchange", visibility);
+    void keepAwake();
     const timer = setInterval(() => {
       now = Date.now();
     }, 1000);
     const initialize = async () => {
       const identity = await resolveCurrentIdentity(client);
+      named = !!identity?.email;
       const pairing = await status.refetch();
       if (!active) {
         return;
@@ -71,6 +133,11 @@
     return () => {
       active = false;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", visibility);
+      document.removeEventListener("fullscreenchange", visibility);
+      void wakeLock?.release().catch(() => undefined);
+      root.classList.toggle("wa-dark", wasDark);
+      root.classList.toggle("wa-light", wasLight);
       code = undefined;
     };
   });
@@ -79,50 +146,116 @@
 <main>
   <header><FullLogo /></header>
   {#if device}
-    <h1>{device.competitionName}</h1>
     {#if device.active && now < device.expiresAt.getTime()}
       {#key device.competitionId}<RotatingRegistrationQr
           competitionId={device.competitionId}
+          competitionName={device.competitionName}
         />{/key}
+      <KioskFullscreen />
+      <wa-button
+        size="s"
+        appearance="plain"
+        onclick={() => (releaseOpen = true)}
+      >
+        Release kiosk
+      </wa-button>
     {:else}<wa-callout variant="warning">
         This kiosk is no longer active. Ask the organizer for help.
-      </wa-callout>{/if}
+      </wa-callout>
+      <wa-button onclick={release} loading={pending}>Pair again</wa-button>
+    {/if}
   {:else}
     <h1>Set up a registration kiosk</h1>
     <wa-callout variant="warning">
       <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
-      {#if blocked}This browser is already signed in and cannot be used as a
-        kiosk.
+      {#if blocked}
+        This browser is already signed in and cannot be used as a kiosk. Use a
+        dedicated, unattended device, like an iPad.
+      {:else}
+        Make sure to use a dedicated, unattended device, like an iPad, for
+        kiosks.
       {/if}
-      Use a dedicated, unattended device, like an iPad, for competitor registration.
     </wa-callout>
     {#if !checked}<p>Checking this device…</p>
-    {:else if !blocked}
+    {:else if blocked}
+      <wa-button onclick={() => (releaseOpen = true)}>
+        {named ? "Sign out" : "Reset device"}
+      </wa-button>
+    {:else}
       {#if code && now < code.expiresAt.getTime()}
         <h2>Pairing code</h2>
         <output aria-label="Pairing code">
           {code.code.slice(0, 4)}-{code.code.slice(4)}
         </output>
         <p>
-          On your own phone, open the competition’s tickets → Manage
-          registration kiosks and enter this code.
+          On your own phone, open the competition’s Registrations → Kiosks → Add
+          kiosk and enter this code.
         </p>
         <p>Waiting for organizer approval…</p>
+        <wa-progress-bar indeterminate label="Waiting for organizer approval"
+        ></wa-progress-bar>
       {:else if pending}<p role="status">Creating pairing code…</p>
       {:else if code}<p>This pairing code has expired.</p>
         <wa-button onclick={start}>Try again</wa-button>
       {:else if error}<wa-button onclick={start}>Try again</wa-button>{/if}
     {/if}
   {/if}
-  {#if error}<p role="alert">{error}</p>{/if}
+  {#if error}<wa-callout variant="warning" role="alert">
+      {error}
+    </wa-callout>{/if}
+  <wa-dialog
+    label={device
+      ? "Release kiosk?"
+      : named
+        ? "Sign out?"
+        : "Reset this device?"}
+    open={releaseOpen}
+    onwa-after-hide={() => (releaseOpen = false)}
+  >
+    <wa-callout variant="warning">
+      {#if device}This kiosk will stop registering competitors for <strong>
+          {device.competitionName}
+        </strong>. You can then pair it with another competition.
+      {:else if named}Sign out of your account on this browser before setting up
+        a kiosk.
+      {:else}Resetting removes this device’s scorecard access. Your results will
+        be kept, but an organizer may need to restore access.{/if}
+    </wa-callout>
+    <wa-button
+      slot="footer"
+      appearance="plain"
+      disabled={pending}
+      onclick={() => (releaseOpen = false)}
+    >
+      Cancel
+    </wa-button>
+    <wa-button
+      slot="footer"
+      variant="danger"
+      loading={pending}
+      onclick={release}
+    >
+      {device ? "Release kiosk" : named ? "Sign out" : "Reset and lose access"}
+    </wa-button>
+  </wa-dialog>
 </main>
 
 <style>
   main {
+    box-sizing: border-box;
+    min-height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: var(--wa-space-s);
     max-width: 48rem;
     margin-inline: auto;
     padding: var(--wa-space-l);
     text-align: center;
+  }
+  wa-progress-bar {
+    width: min(100%, 24rem);
+    align-self: center;
   }
   header {
     height: var(--wa-font-size-2xl);

@@ -12,6 +12,26 @@ const secret = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA";
 async function prepare(page: Page) {
   await page.clock.install({ time: now });
   await page.addInitScript(() => {
+    Object.assign(window, { kioskWakeRequests: 0, kioskWakeReleases: 0 });
+    Object.defineProperty(navigator, "wakeLock", {
+      value: {
+        request: async () => {
+          const state = window as unknown as {
+            kioskWakeRequests: number;
+            kioskWakeReleases: number;
+          };
+          state.kioskWakeRequests++;
+          const lock = new EventTarget();
+          Object.assign(lock, {
+            release: async () => {
+              state.kioskWakeReleases++;
+              lock.dispatchEvent(new Event("release"));
+            },
+          });
+          return lock;
+        },
+      },
+    });
     const streams: EventSource[] = [];
     Object.assign(window, { registrationStreams: streams });
     window.EventSource = class extends EventTarget {
@@ -96,7 +116,18 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
         );
       }
     } else {
-      throw new Error(`Unexpected kiosk API: ${path}`);
+      if (path === "/api/auth/logout") {
+        started = paired = revoked = false;
+        await route.fulfill({
+          status: 204,
+          headers: {
+            "Set-Cookie":
+              "__Host-session=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0",
+          },
+        });
+      } else {
+        throw new Error(`Unexpected kiosk API: ${path}`);
+      }
     }
   });
   await organizer.route("**/api/**", async (route) => {
@@ -224,6 +255,11 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
       ).registrationStreams.every((stream) => stream.readyState === 2),
     ),
   ).toBe(true);
+  await kiosk.getByRole("button", { name: "Pair again", exact: true }).click();
+  await expect(kiosk.getByRole("status", { name: "Pairing code" })).toHaveText(
+    "ABCD-EFGH",
+  );
+  expect(starts).toBe(2);
   await kioskContext.close();
   await organizerContext.close();
 });
@@ -260,13 +296,13 @@ test("personal browser rejection preserves its session without pairing or reset"
   });
   await page.goto("http://localhost:4175/kiosk");
   expect(starts).toBe(0);
-  await expect(page.locator("wa-callout")).toContainText(
+  await expect(page.locator("wa-callout").first()).toContainText(
     "already signed in and cannot be used as a kiosk",
   );
   expect(starts).toBe(0);
   await expect(
-    page.getByRole("button", { name: "Reset this device" }),
-  ).toHaveCount(0);
+    page.getByRole("button", { name: "Sign out", exact: true }),
+  ).toBeVisible();
   expect(resets).toBe(0);
   await expect(page).toHaveURL("http://localhost:4175/kiosk");
 });
@@ -302,6 +338,17 @@ test("kiosk clears disconnected, stale and expired codes, reconnects and cleans 
   });
   await page.goto("http://localhost:4175/kiosk");
   await expect(page.locator("[data-qr-value]")).toHaveCount(1);
+  expect(
+    await page.evaluate(
+      () =>
+        (window as unknown as { kioskWakeRequests: number }).kioskWakeRequests,
+    ),
+  ).toBe(1);
+  await page.getByRole("button", { name: "Not now", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Enter fullscreen", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("html")).toHaveClass(/wa-light/);
   for (const [name, width, height] of [
     ["desktop", 1280, 900],
     ["mobile", 390, 844],
@@ -322,8 +369,24 @@ test("kiosk clears disconnected, stale and expired codes, reconnects and cleans 
     streams.at(-1)!.dispatchEvent(new Event("error"));
   });
   await expect(page.locator("[data-qr-value]")).toHaveCount(0);
-  await expect(page.getByRole("status")).toContainText("Reconnecting");
+  await expect(page.locator("wa-badge")).toContainText("Reconnecting");
+  await expect(
+    page.locator("wa-badge").filter({ hasText: "Reconnecting" }),
+  ).toHaveAttribute("variant", "warning");
+  await expect(
+    page.getByRole("heading", { name: competition.name, exact: true }),
+  ).toBeVisible();
   await page.clock.runFor(3250);
+  await expect(page.locator("[data-qr-value]")).toHaveCount(1);
+  await page.context().setOffline(true);
+  await expect(page.locator("[data-qr-value]")).toHaveCount(0);
+  await expect(
+    page.locator("wa-badge").filter({ hasText: "Offline" }),
+  ).toHaveAttribute("variant", "danger");
+  await expect(
+    page.getByRole("heading", { name: "Scan to register", exact: true }),
+  ).toBeVisible();
+  await page.context().setOffline(false);
   await expect(page.locator("[data-qr-value]")).toHaveCount(1);
   await page.evaluate(() => {
     const streams = (
@@ -362,7 +425,7 @@ test("kiosk clears disconnected, stale and expired codes, reconnects and cleans 
     ).registrationStreams;
     streams.at(-1)!.dispatchEvent(new MessageEvent("stopped", { data: "{}" }));
   });
-  await expect(page.getByRole("status")).toContainText("Registration stopped");
+  await expect(page.locator("wa-badge")).toContainText("Registration stopped");
   await expect(page.locator("[data-qr-value]")).toHaveCount(0);
   await page.clock.runFor(31000);
   expect(
