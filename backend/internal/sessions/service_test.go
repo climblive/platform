@@ -28,7 +28,8 @@ func TestAnonymousSessionCreatesIdentityAndSessionAtomically(t *testing.T) {
 		return identity.ID != (domain.IdentityID{}) && identity.Email == ""
 	})).Run(func(args mock.Arguments) { created = args.Get(2).(domain.Identity) }).Return(nil).Once()
 	stored := repo.On("InsertSession", mock.Anything, tx, mock.MatchedBy(func(session domain.Session) bool {
-		return session.IdentityID == created.ID && session.ExpiresAt.Sub(session.CreatedAt) == sessions.AnonymousLifetime
+		return session.IdentityID == created.ID &&
+			session.ExpiresAt.Sub(session.CreatedAt) == sessions.AnonymousLifetime
 	})).Return(nil).Once().NotBefore(inserted)
 	tx.On("Commit").Return(nil).Once().NotBefore(stored)
 	tx.On("Rollback").Return()

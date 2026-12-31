@@ -141,7 +141,8 @@ func (uc *TicketUseCase) ClaimTicket(ctx context.Context, competitionID domain.C
 	if err != nil {
 		return domain.Competitor{}, errors.Wrap(err, 0)
 	}
-	if authentication.Identity.ID == (domain.IdentityID{}) || authentication.SessionID == (domain.SessionID{}) {
+	if authentication.Identity.ID == (domain.IdentityID{}) ||
+		authentication.SessionID == (domain.SessionID{}) {
 		return domain.Competitor{}, errors.Wrap(domain.ErrNotAuthenticated, 0)
 	}
 	tx, err := uc.Repo.Begin()

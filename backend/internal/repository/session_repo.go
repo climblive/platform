@@ -42,6 +42,23 @@ func (d *Database) InsertSession(ctx context.Context, tx domain.Transaction, ses
 	return nil
 }
 
+func (d *Database) GetSessionByID(ctx context.Context, tx domain.Transaction, id domain.SessionID) (domain.Session, error) {
+	if tx == nil {
+		return domain.Session{}, errors.Wrap(domain.ErrInvalidData, 0)
+	}
+	record, err := d.WithTx(tx).GetSessionByID(ctx, id.String())
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.Session{}, errors.Wrap(domain.ErrNotFound, 0)
+	}
+	if err != nil {
+		return domain.Session{}, errors.Wrap(err, 0)
+	}
+	return domain.Session{
+		ID: uuid.MustParse(record.ID), IdentityID: uuid.MustParse(record.IdentityID), SecretHash: [32]byte(record.SecretHash),
+		CreatedAt: record.CreatedAt, LastSeenAt: record.LastSeenAt, ExpiresAt: record.ExpiresAt, RevokedAt: record.RevokedAt.Time,
+	}, nil
+}
+
 func (d *Database) RenewSession(ctx context.Context, tx domain.Transaction, session domain.Session) error {
 	if tx == nil {
 		return errors.Wrap(domain.ErrInvalidData, 0)

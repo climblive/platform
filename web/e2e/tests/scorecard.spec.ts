@@ -112,6 +112,7 @@ test.beforeAll(async ({ baseURL }) => {
       TLS_WWW_CERT_FILE: "/fixture/app.pem",
       TLS_WWW_KEY_FILE: "/fixture/app.key",
       APP_ORIGIN: new URL(baseURL).origin,
+      GRANT_SIGNING_KEY: randomBytes(32).toString("base64"),
     })
     .withCopyContentToContainer([
       { content: certificate, target: "/fixture/app.pem", mode: 0o644 },
@@ -205,6 +206,45 @@ test("scorecard links do not grant access on a different device", async ({
   await expect(page.getByRole("alert")).toContainText(
     "cannot open this scorecard",
   );
+});
+
+test("one organizer recovery grant restores the existing scorecard on independent devices", async ({
+  browser,
+  baseURL,
+}) => {
+  const grant = await samples.issueRecovery(samples.scorecards.albert);
+  for (const basic of [false, true]) {
+    const context = await browser.newContext({ baseURL });
+    try {
+      const page = await context.newPage();
+      const prefix = basic ? "/failsafe" : "";
+      await page.goto(
+        `${prefix}/recover#grant=${encodeURIComponent(grant.token)}`,
+      );
+      await expect(
+        page.getByText("Albert Einstein", { exact: true }),
+      ).toBeVisible();
+      await expect(page).toHaveURL(new URL(`${prefix}/recover`, baseURL).href);
+      await page
+        .getByRole("button", { name: "Confirm and open scorecard" })
+        .click();
+      await page.waitForURL(
+        `${prefix}/scorecards/${samples.scorecards.albert}`,
+      );
+      await page.reload();
+      if (basic) {
+        await expect(
+          page.getByRole("textbox", { name: "Name", exact: true }),
+        ).toHaveValue("Albert Einstein");
+      } else {
+        await expect(
+          page.getByText("Albert Einstein", { exact: true }).first(),
+        ).toBeVisible();
+      }
+    } finally {
+      await context.close();
+    }
+  }
 });
 
 test("edit name", async ({ page }) => {

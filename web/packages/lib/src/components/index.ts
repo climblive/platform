@@ -1,3 +1,4 @@
+export { default as GrantQr } from "./GrantQr.svelte";
 export { default as BrandedQr } from "./BrandedQr.svelte";
 export { default as CompetitorName } from "./CompetitorName.svelte";
 export { default as CompetitionStateProvider } from "./CompetitionStateProvider.svelte";
