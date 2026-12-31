@@ -21,23 +21,58 @@ inputs:
   grant-signing-key:
     description: "Environment-specific base64 Ed25519 seed"
     required: true
+  smtp-host:
+    description: "SMTP provider hostname (all SMTP settings may be empty until email authentication is enabled)"
+    required: false
+  smtp-port:
+    description: "465 for implicit TLS or 587 for required STARTTLS"
+    required: false
+  smtp-username:
+    description: "SMTP authentication username"
+    required: false
+  smtp-password:
+    description: "SMTP authentication password"
+    required: false
+  smtp-from:
+    description: "Verified sender mailbox, without a display name"
+    required: false
 runs:
   using: "composite"
   steps:
     - shell: bash
       env:
+        PACKAGE_FILE_NAME: ${{ inputs.package-file-name }}
+        DEPLOY_HOST: ${{ inputs.deploy-host }}
+        DEPLOY_USER: ${{ inputs.deploy-user }}
+        SSH_AUTH_SOCK: ${{ inputs.ssh-auth-sock }}
+        DB_PASSWORD: ${{ inputs.database-password }}
+        APP_ORIGIN: ${{ inputs.app-origin }}
         GRANT_SIGNING_KEY: ${{ inputs.grant-signing-key }}
+        SMTP_HOST: ${{ inputs.smtp-host }}
+        SMTP_PORT: ${{ inputs.smtp-port }}
+        SMTP_USERNAME: ${{ inputs.smtp-username }}
+        SMTP_PASSWORD: ${{ inputs.smtp-password }}
+        SMTP_FROM: ${{ inputs.smtp-from }}
       run: |
-        if [[ ! "$GRANT_SIGNING_KEY" =~ ^[A-Za-z0-9+/]{43}=$ ]]; then
-          echo "A base64-encoded 32-byte GRANT_SIGNING_KEY is required"
+        set -euo pipefail
+        if [[ ! "$PACKAGE_FILE_NAME" =~ ^climblive_[A-Za-z0-9._+-]+_amd64\.deb$ ]]; then
+          echo "Invalid deployment package filename"
           exit 1
         fi
-        export SSH_AUTH_SOCK=${{ inputs.ssh-auth-sock }}
-        scp -o StrictHostKeyChecking=accept-new ${{ inputs.package-file-name }} ${{ inputs.deploy-user }}@${{ inputs.deploy-host }}:
-        ssh ${{ inputs.deploy-user }}@${{ inputs.deploy-host }} "sudo -n install -m 600 /dev/null /etc/climblive-grants.env"
-        printf 'GRANT_SIGNING_KEY=%s\n' "$GRANT_SIGNING_KEY" | ssh ${{ inputs.deploy-user }}@${{ inputs.deploy-host }} "sudo -n tee /etc/climblive-grants.env >/dev/null"
-        ssh -t ${{ inputs.deploy-user }}@${{ inputs.deploy-host }} "sudo apt-get install -y --allow-downgrades ~/${{ inputs.package-file-name }}"
-        ssh -t ${{ inputs.deploy-user }}@${{ inputs.deploy-host }} 'sudo sed -i "s/DB_PASSWORD=.*/DB_PASSWORD=${{ inputs.database-password }}\"/g" /etc/systemd/system/climblive.service.d/override.conf'
-        ssh -t ${{ inputs.deploy-user }}@${{ inputs.deploy-host }} 'sudo sed -i "s|APP_ORIGIN=.*|APP_ORIGIN=${{ inputs.app-origin }}\"|g" /etc/systemd/system/climblive.service.d/override.conf'
-        ssh -t ${{ inputs.deploy-user }}@${{ inputs.deploy-host }} "sudo systemctl daemon-reload"
-        ssh -t ${{ inputs.deploy-user }}@${{ inputs.deploy-host }} "sudo systemctl restart climblive"
+        environment_file=$(mktemp)
+        trap 'rm -f -- "$environment_file"' EXIT
+        chmod 600 "$environment_file"
+        python3 "$GITHUB_ACTION_PATH/environment.py" > "$environment_file"
+        target="$DEPLOY_USER@$DEPLOY_HOST"
+        scp -o StrictHostKeyChecking=accept-new "$PACKAGE_FILE_NAME" "$target:"
+        ssh "$target" '
+          set -eu
+          temporary=$(sudo -n mktemp /etc/climblive-runtime.env.XXXXXX)
+          trap "sudo -n rm -f -- $temporary" EXIT
+          sudo -n chmod 600 "$temporary"
+          sudo -n tee "$temporary" >/dev/null
+          sudo -n mv -f "$temporary" /etc/climblive-runtime.env
+        ' < "$environment_file"
+        ssh "$target" "sudo -n apt-get install -y --allow-downgrades ~/$PACKAGE_FILE_NAME"
+        ssh "$target" "sudo -n systemctl daemon-reload"
+        ssh "$target" "sudo -n systemctl restart climblive"

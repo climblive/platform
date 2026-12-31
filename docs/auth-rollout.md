@@ -363,7 +363,7 @@ environment (`test` and `production`). It is a standard-base64-encoded random
 32-byte Ed25519 seed, for example generated offline with `openssl rand -base64 32`.
 Never commit, print, reuse across environments, or include it in support logs. The
 deploy action requires it and supplies it over SSH stdin into the root-only (0600)
-`/etc/climblive-grants.env` environment file loaded by systemd, not command arguments
+`/etc/climblive-runtime.env` environment file loaded by systemd, not command arguments
 or deployment output. Local API runs
 also require their own development key. Startup fails closed if the key is absent
 or malformed. Do not copy the deterministic keys used in automated fixtures.
@@ -467,3 +467,117 @@ named-account reuse, manual QR expiry/regeneration, completion after original ex
 multiple recipients, existing results, revocation/retry, and logout/account switching
 in labs. Do not capture live QR screenshots or JWTs in logs. The PR 04 verified-email
 import/backfill review and PR 05 between-competitions cutover remain mandatory.
+
+## PR 07: SMTP delivery infrastructure
+
+This is an additive delivery layer only. Cognito sign-in, opaque sessions, scorecards,
+recovery, and permissions are unchanged. There are no email challenge records, OTP
+issuance/verification endpoints, or login UI changes until PR 08. Code generation,
+keyed hashing, ten-minute expiry enforcement, attempt limits, browser binding, and
+rate limiting also belong to PR 08; the template's ten-minute wording is not an
+authentication implementation. No token lifetimes become runtime configuration.
+
+### Provider and runtime configuration
+
+`emaildelivery.Provider` has one context-first `SendCode` operation. The SMTP adapter
+and concurrency-safe, in-memory `fakeemail.Provider` implement it separately. The
+fake is for automated tests only, exposes snapshot deliveries to assertions, and
+never sends mail or logs codes. The SMTP adapter renders a six-ASCII-digit code in
+both plain text and HTML, as a `multipart/alternative` message. It rejects malformed
+codes, multiple mailboxes, display-name inputs, and control/header injection before
+opening a connection. Local-part case is preserved; domain case is normalized.
+
+Set these five environment variables together:
+
+| Setting | Meaning |
+| --- | --- |
+| `SMTP_HOST` | Provider DNS hostname matching its TLS certificate (not a URL or `host:port`). |
+| `SMTP_PORT` | `465` for implicit TLS, or `587` for mandatory STARTTLS. No other ports or plaintext mode. |
+| `SMTP_USERNAME` | Provider's SMTP authentication username. |
+| `SMTP_PASSWORD` | Provider's SMTP authentication password. |
+| `SMTP_FROM` | Provider-verified bare sender mailbox, e.g. `signin@example.test`. No display name or mailbox list. |
+
+In PR 07 only, leaving **all five empty** keeps SMTP disabled and existing login
+working. Partial settings or unsupported ports fail both deployment validation and
+API startup; other malformed settings fail startup. Startup validates configuration
+without connecting to the provider, so
+the "configured" log does not prove credentials or deliverability. PR 08 must wire
+the configured provider into authentication and require it before enabling OTP.
+`NO_TLS=true` affects only the local HTTP server; it never weakens SMTP transport.
+
+TLS 1.2 or newer and certificate-chain/hostname validation against the system trust
+store are mandatory. Port 587 refuses to continue when STARTTLS is absent or fails;
+authentication and mail commands are issued only after TLS succeeds. Providers must
+advertise SASL `PLAIN` over TLS; there is no unauthenticated or insecure fallback.
+Each delivery has a fixed 15-second total network budget (including DNS, connection,
+TLS, SMTP commands, and acceptance), shortened by any caller deadline. Cancellation
+closes the connection even while waiting for a greeting or command response.
+
+Application errors and structured logs expose only fixed delivery stages, never
+credentials, recipient addresses, codes, message bodies, or untrusted relay error
+text. Do not enable SMTP wire/debug logging, process-environment dumps, tracing of
+message payloads, or shell tracing. Provider-side mail logs still contain personal
+data and must have restricted access/retention. Relay acceptance is not proof of
+inbox delivery. A disconnect after DATA can have an ambiguous outcome; this adapter
+does not retry automatically. A failure to QUIT after acceptance is not reported as
+a failed delivery. PR 08 must define resend behavior without blindly retrying sends.
+
+### Deployment and operations
+
+In **each** GitHub environment (`test` and `production`), configure environment
+variables `SMTP_HOST`, `SMTP_PORT`, and `SMTP_FROM`, and environment secrets
+`SMTP_USERNAME` and `SMTP_PASSWORD`. Use environment-isolated provider credentials
+and senders where possible; keep labs from sending mail to uncontrolled recipients.
+No credentials are bundled in the Debian package, checked into the repository, or
+needed for offline tests. No AWS SES SDK is used; SES SMTP or another compatible
+authenticated SMTP provider can be selected operationally.
+
+Both deployment workflows pass settings as action environment values, not shell
+source. The action validates the complete configuration and serializes a systemd
+EnvironmentFile with quoting for spaces, quotes, backslashes, dollar signs, and
+backticks; control characters are rejected. The database password, grant key, and
+APP_ORIGIN now travel through the same safe path, replacing secret interpolation in
+remote `sed` commands. Values go through a temporary runner file (0600), SSH stdin,
+and an atomic root-owned temporary-file rename to `/etc/climblive-runtime.env`
+(0600). Nothing is echoed to deployment output or placed in remote command arguments.
+The runner temporary file is removed on exit. systemd reads this file before
+starting the unprivileged process; EnvironmentFile values override packaged defaults.
+The service already permits outbound IPv4/IPv6 connections; retain a current system
+CA bundle and permit provider DNS and outbound TCP 465/587 in the host firewall.
+
+The new runtime file supersedes the PR 06 grant-only file. The deployment action
+creates it **before** package installation/restart and includes the existing grant
+key. Manual upgrades must do the equivalent, not merely install the package. Keep
+the old `/etc/climblive-grants.env` root-only for application rollback if necessary;
+it remains an optional file read first for upgrade compatibility, with the new
+runtime file taking precedence. Rollback to PR 06 requires the
+old grant file and its original environment-specific key. On subsequent deploys,
+keep all settings provisioned in the GitHub environment: absent SMTP inputs disable
+SMTP, they do not preserve values from a previous deployment.
+
+Before enabling email authentication in labs, an operator must:
+
+1. Select the SMTP provider, verify the sender/domain, configure SPF/DKIM and DMARC,
+   and confirm any sandbox restrictions, quotas, bounce handling, and credential
+   rotation procedure. Do not weaken TLS to accommodate an incompatible provider.
+2. Provision the five settings, inspect file ownership/mode without printing values,
+   verify successful service startup without secret-bearing diagnostics, and confirm
+   that the provider hostname resolves and secure SMTP egress is allowed.
+3. Perform an explicitly authorized delivery to a controlled labs mailbox using the
+   adapter once credentials are available. Confirm TLS/certificate verification,
+   authentication, envelope/header sender, both template alternatives, leading-zero
+   codes, spam placement, sender authentication results, and mobile readability.
+4. Confirm failure behavior for rejected credentials and unreachable delivery without
+   exposing provider responses or codes in logs. Review delivery monitoring, quotas,
+   and alerting before PR 08 goes live. Do not add a public test-send endpoint.
+5. Independently review production configuration and repeat the controlled delivery
+   gate before production OTP cutover; retain the earlier identity-import, origin,
+   cookie, recovery, and between-competitions deployment gates.
+
+Automated coverage uses local TLS SMTP fixtures, synthetic certificates/credentials,
+and the fake provider. It verifies both transport modes, TLS trust/hostname rejection,
+no downgrade or unauthenticated send, cancellation, MIME templates, injection denial,
+sanitized logs/errors, concurrent fake capture, and safe deployment serialization.
+No live credentials were available and no real email, labs, or production access was
+used to verify this layer. Live deliverability and operational provisioning remain
+explicit gates, not completed checks.
