@@ -17,13 +17,11 @@
   import { onMount } from "svelte";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
-  import "@awesome.me/webawesome/dist/components/popover/popover.js";
-  import "@awesome.me/webawesome/dist/components/details/details.js";
+  import "@awesome.me/webawesome/dist/components/progress-bar/progress-bar.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
 
   const { competitorId }: { competitorId: number } = $props();
-  const id = $props.id();
   const actions = recoveryActions(useQueryClient());
   const associations = $derived(competitorAssociationsQuery(competitorId));
   let grant = $state<SignedToken>();
@@ -97,31 +95,29 @@
   </wa-button>
 {/snippet}
 
-<h2>Scorecard access</h2>
 {#if error && !open}<p role="alert">{error}</p>{/if}
-<wa-button {id} loading={pending}>Generate recovery QR</wa-button>
-<wa-popover
-  for={id}
-  {open}
-  placement="bottom-start"
-  onwa-show={() => {
+<wa-button
+  loading={pending}
+  onclick={() => {
     open = true;
-    if (!grant) {
-      void generate();
-    }
-  }}
-  onwa-hide={() => (open = false)}
-  onwa-after-hide={() => {
-    if (!open) {
-      grant = undefined;
-    }
+    void generate();
   }}
 >
-  <h3>Restore competitor access</h3>
-  <p>
-    Verify the recipient before showing a recovery QR. Anyone with the code can
-    restore access during its two-minute lifetime. Multiple devices may scan it.
-  </p>
+  Generate recovery QR
+</wa-button>
+<wa-dialog
+  label="Restore competitor access"
+  {open}
+  onwa-after-hide={() => {
+    open = false;
+    grant = undefined;
+  }}
+>
+  <wa-callout variant="warning">
+    <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+    Verify the recipient before showing a recovery QR. Anyone with the code can restore
+    access during its two-minute lifetime. Multiple devices may scan it.
+  </wa-callout>
   {#if error}<wa-callout variant="warning" role="alert">
       {error}
     </wa-callout>{/if}
@@ -136,55 +132,58 @@
           path="/recover"
           label="Competitor recovery QR code"
         />{/key}
-      <p>Expires at {grant.expiresAt.toLocaleTimeString()}.</p>
     {/if}
+    <wa-progress-bar
+      value={Math.max(
+        0,
+        Math.min(100, (grant.expiresAt.getTime() - now) / 1200),
+      )}
+      label="Recovery QR time remaining"
+    ></wa-progress-bar>
   {:else if pending}<p role="status">Generating recovery QR…</p>{/if}
-  <footer>
-    <wa-button onclick={generate} loading={pending}>Regenerate QR</wa-button>
-    <wa-button appearance="plain" data-popover="close">Close</wa-button>
-  </footer>
-</wa-popover>
+  <wa-button slot="footer" onclick={generate} loading={pending}>
+    Regenerate
+  </wa-button>
+  <wa-button slot="footer" appearance="plain" onclick={() => (open = false)}>
+    Close
+  </wa-button>
+</wa-dialog>
 
-<wa-details>
-  <span slot="summary" class="associations-heading">
-    Identity associations
-    <wa-button
-      appearance="plain"
-      size="s"
-      onclick={(event: MouseEvent) => {
-        event.stopPropagation();
-        event.preventDefault();
-        void associations.refetch();
-      }}
-    >
-      <wa-icon name="arrows-rotate" label="Refresh associations"></wa-icon>
-    </wa-button>
-  </span>
-  {#if associations.isPending}<p>Loading associations…</p>
-  {:else if associations.isError}<wa-callout variant="warning" role="alert">
-      Unable to load associations.
-    </wa-callout>
-  {:else if !associations.data?.length}
-    <EmptyState
-      title="No identity associations"
-      description="No device currently has access to this competitor’s scorecard. Generate a recovery QR to restore access."
-    />
-  {:else}<Table
-      {columns}
-      data={associations.data}
-      getId={({ identityId }) => identityId}
-    />{/if}
-</wa-details>
+<h3 class="associations-heading">
+  Identity associations
+  <wa-button
+    appearance="plain"
+    size="s"
+    onclick={(event: MouseEvent) => {
+      event.stopPropagation();
+      event.preventDefault();
+      void associations.refetch();
+    }}
+  >
+    <wa-icon name="arrows-rotate" label="Refresh associations"></wa-icon>
+  </wa-button>
+</h3>
+{#if associations.isPending}<p>Loading associations…</p>
+{:else if associations.isError}<wa-callout variant="warning" role="alert">
+    Unable to load associations.
+  </wa-callout>
+{:else if !associations.data?.length}
+  <EmptyState
+    title="No identity associations"
+    description="No device currently has access to this competitor’s scorecard. Generate a recovery QR to restore access."
+  />
+{:else}<Table
+    {columns}
+    data={associations.data}
+    getId={({ identityId }) => identityId}
+  />{/if}
 
 <wa-dialog
   label="Revoke competitor association"
   open={!!revokeIdentity}
   onwa-after-hide={() => (revokeIdentity = undefined)}
 >
-  <p>
-    Remove access for {revokeIdentity}? Results, tickets, and other identity
-    associations will not change.
-  </p>
+  <p>Remove access? Results and other identity associations will not change.</p>
   <wa-button
     slot="footer"
     appearance="plain"
@@ -199,24 +198,20 @@
 </wa-dialog>
 
 <style>
-  wa-popover {
-    --max-width: min(32rem, calc(100vw - 2rem));
+  wa-progress-bar {
+    display: block;
+    width: 100%;
   }
-  wa-popover h3 {
-    margin-block-start: 0;
+  wa-dialog {
+    --width: calc(384px + 2 * var(--wa-space-l));
+    --spacing: var(--wa-space-l);
   }
-  footer,
   .associations-heading {
     display: flex;
     align-items: center;
     gap: var(--wa-space-s);
-  }
-  .associations-heading {
     justify-content: space-between;
     width: 100%;
-  }
-  wa-details {
-    margin-block-start: var(--wa-space-l);
   }
   small {
     color: var(--wa-color-text-quiet);

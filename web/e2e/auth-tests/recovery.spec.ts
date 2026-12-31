@@ -317,7 +317,7 @@ test("organizers manually generate and regenerate static QR codes and explicitly
   );
   await expect(
     page.getByText("Anonymous identity", { exact: false }),
-  ).not.toBeVisible();
+  ).toBeVisible();
   expect(issues).toBe(0);
   await page
     .getByRole("button", { name: "Generate recovery QR", exact: true })
@@ -327,22 +327,42 @@ test("organizers manually generate and regenerate static QR codes and explicitly
     "data-qr-value",
     `http://localhost:4174/recover#grant=${grant}-1`,
   );
-  await page.clock.runFor(121_000);
+  await expect(page.locator("wa-copy-button")).toHaveJSProperty(
+    "value",
+    `http://localhost:4174/recover#grant=${grant}-1`,
+  );
+  await expect(
+    page.getByRole("progressbar", { name: "Recovery QR time remaining" }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: ".local/recovery-dialog.png",
+    fullPage: true,
+    animations: "disabled",
+  });
+  await page.clock.runFor(60_000);
+  const remaining = await page
+    .locator('wa-dialog[label="Restore competitor access"] wa-progress-bar')
+    .evaluate((element) => (element as unknown as { value: number }).value);
+  expect(remaining).toBeGreaterThan(45);
+  expect(remaining).toBeLessThan(55);
+  await page.clock.runFor(61_000);
   await expect(
     page.getByText("This QR code has expired.", { exact: false }),
   ).toBeVisible();
   await expect(qr).toHaveCount(0);
   expect(issues).toBe(1);
-  await page
-    .getByRole("button", { name: "Regenerate QR", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Regenerate", exact: true }).click();
   await expect(qr).toHaveAttribute(
     "data-qr-value",
     `http://localhost:4174/recover#grant=${grant}-2`,
   );
   expect(issues).toBe(2);
-  await page.getByRole("button", { name: "Close", exact: true }).click();
-  await page.getByText("Identity associations", { exact: true }).click();
+  await page
+    .locator(
+      'wa-dialog[label="Restore competitor access"] wa-button[slot="footer"]',
+    )
+    .filter({ hasText: "Close" })
+    .click();
   await page
     .getByRole("button", { name: "Revoke access", exact: true })
     .click();

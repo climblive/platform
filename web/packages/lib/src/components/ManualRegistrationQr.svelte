@@ -8,6 +8,7 @@
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
+  import "@awesome.me/webawesome/dist/components/progress-bar/progress-bar.js";
 
   const { competitionId }: { competitionId: string } = $props();
   const actions = registrationActions(useQueryClient());
@@ -59,6 +60,11 @@
     grant = undefined;
   }}
 >
+  <wa-callout variant="warning">
+    <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+    Anyone with this code can register during its 30-second lifetime. Multiple devices
+    may scan it.
+  </wa-callout>
   {#if error}<p role="alert">{error}</p>{/if}
   {#if grant}
     {#if expired}<wa-callout variant="warning">
@@ -67,13 +73,17 @@
       </wa-callout>
     {:else}
       <RegistrationQr {grant} />
-      <p>
-        Have the competitor scan the code before {grant.expiresAt.toLocaleTimeString()}.
-      </p>
     {/if}
+    <wa-progress-bar
+      value={Math.max(
+        0,
+        Math.min(100, (grant.expiresAt.getTime() - now) / 300),
+      )}
+      label="Registration QR time remaining"
+    ></wa-progress-bar>
   {/if}
   <wa-button slot="footer" onclick={generate} loading={pending}>
-    Regenerate QR
+    Regenerate
   </wa-button>
   <wa-button
     slot="footer"
@@ -88,7 +98,12 @@
 </wa-dialog>
 
 <style>
+  wa-progress-bar {
+    display: block;
+    width: 100%;
+  }
   wa-dialog {
-    --width: 32rem;
+    --width: calc(384px + 2 * var(--wa-space-l));
+    --spacing: var(--wa-space-l);
   }
 </style>

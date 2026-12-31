@@ -20,7 +20,6 @@
   import ResultsPage from "./pages/ResultsPage.svelte";
   import Root from "./pages/Root.svelte";
   import TicketsListPage from "./pages/TicketsListPage.svelte";
-  import RegistrationDevices from "./pages/RegistrationDevices.svelte";
 </script>
 
 <Router basepath="/admin">
@@ -108,7 +107,7 @@
     </Route>
     <Route path="/competitions/:competitionId/devices">
       {#snippet children({ params }: { params: { competitionId: string } })}
-        {#key params.competitionId}<RegistrationDevices
+        {#key params.competitionId}<TicketsListPage
             competitionId={params.competitionId}
           />{/key}
       {/snippet}

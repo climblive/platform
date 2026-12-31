@@ -3,7 +3,8 @@
   import Loader from "@/components/Loader.svelte";
   import QrCode from "@/components/QrCode.svelte";
   import RegistrationCapacity from "@/components/RegistrationCapacity.svelte";
-  import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
+  import RegistrationDevices from "./RegistrationDevices.svelte";
+  import "@awesome.me/webawesome/dist/components/popover/popover.js";
   import "@awesome.me/webawesome/dist/components/badge/badge.js";
   import "@awesome.me/webawesome/dist/components/breadcrumb-item/breadcrumb-item.js";
   import "@awesome.me/webawesome/dist/components/breadcrumb/breadcrumb.js";
@@ -34,6 +35,7 @@
   }
 
   const { competitionId }: Props = $props();
+  const previewId = $props.id();
 
   const competitionQuery = $derived(getCompetitionQuery(competitionId));
   const competitorsQuery = $derived(
@@ -207,7 +209,11 @@
   #{number.toString().padStart(6, "0")}
 {/snippet}
 
-{#snippet renderRegistrationCode({ competitorId, registrationCode }: Ticket)}
+{#snippet renderRegistrationCode({
+  id,
+  competitorId,
+  registrationCode,
+}: Ticket)}
   {#if competitorId}
     <Link
       to={`/admin/competitions/${competitionId}/competitors/${competitorId}`}
@@ -216,17 +222,28 @@
       <span class="regcode"><RegistrationCode code={registrationCode} /></span>
     </Link>
   {:else}
-    <wa-button
-      appearance="plain"
-      size="s"
-      onclick={() =>
+    <button class="ticket-code" id={`${previewId}-${id}`} type="button">
+      <wa-icon name="qrcode"></wa-icon>
+      <span class="regcode"><RegistrationCode code={registrationCode} /></span>
+    </button>
+    <wa-popover
+      for={`${previewId}-${id}`}
+      placement="bottom-start"
+      onwa-show={() =>
         (previewTicket = competitors?.find(
           (ticket) => ticket.registrationCode === registrationCode,
         ))}
+      onwa-after-hide={() => {
+        if (previewTicket?.id === id) {
+          previewTicket = undefined;
+        }
+      }}
     >
-      <wa-icon name="qrcode" slot="start"></wa-icon>
-      <span class="regcode"><RegistrationCode code={registrationCode} /></span>
-    </wa-button>
+      {#if previewTicket?.id === id}<QrCode
+          {registrationCode}
+          width={384}
+        />{/if}
+    </wa-popover>
   {/if}
 {/snippet}
 
@@ -270,23 +287,18 @@
     >
       {competition.name}
     </wa-breadcrumb-item>
-    <wa-breadcrumb-item>Tickets</wa-breadcrumb-item>
+    <wa-breadcrumb-item>Registrations</wa-breadcrumb-item>
   </wa-breadcrumb>
 
-  <h1>Tickets</h1>
-  <wa-button
-    variant="brand"
-    href={`/admin/competitions/${competitionId}/devices`}
-  >
-    <wa-icon slot="start" name="tablet-screen-button"></wa-icon>
-    Manage registration kiosks
-  </wa-button>
-  <ManualRegistrationQr {competitionId} />
+  <h1>Registrations</h1>
   <RegistrationCapacity {competitionId} />
+  <h2>Kiosks</h2>
+  <RegistrationDevices {competitionId} />
 
+  <h2>Printed tickets</h2>
   <p class="copy">
-    Tickets contain registration codes that allow competitors to enter your
-    competition. These tickets may be printed on paper and distributed on site.
+    Printed tickets are distributed on site and allows competitors to enter your
+    competition using a registration code.
   </p>
 
   {#if competitors && competitors.length > 0}
@@ -344,25 +356,8 @@
       description="All tickets have been used. Turn off the filter to see all tickets."
     />
   {/if}
+  <ManualRegistrationQr {competitionId} />
 {/if}
-
-<wa-dialog
-  label="Ticket QR code"
-  open={!!previewTicket}
-  onwa-after-hide={() => (previewTicket = undefined)}
->
-  {#if previewTicket}<QrCode
-      registrationCode={previewTicket.registrationCode}
-      width={384}
-    />{/if}
-  <wa-button
-    slot="footer"
-    appearance="plain"
-    onclick={() => (previewTicket = undefined)}
-  >
-    Close
-  </wa-button>
-</wa-dialog>
 
 <style>
   wa-breadcrumb {
@@ -388,6 +383,19 @@
   .regcode {
     font-family: monospace;
     font-size: var(--wa-font-size-m);
+  }
+  .ticket-code {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--wa-space-xs);
+    border: 0;
+    padding: 0;
+    background: none;
+    color: var(--wa-color-text-link);
+    cursor: pointer;
+  }
+  wa-popover {
+    --max-width: min(416px, calc(100vw - 2rem));
   }
 
   .copy {

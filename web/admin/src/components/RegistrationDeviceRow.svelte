@@ -12,6 +12,7 @@
   import { useQueryClient } from "@tanstack/svelte-query";
 
   const { device }: { device: RegistrationDevice } = $props();
+  const formId = $props.id();
   const actions = deviceActions(useQueryClient());
   let error = $state("");
   let pending = $state(false);
@@ -75,7 +76,7 @@
   open={dialog === "rename"}
   onwa-after-hide={() => (dialog = undefined)}
 >
-  <form onsubmit={rename}>
+  <form id={formId} onsubmit={rename}>
     <wa-input
       name="name"
       label="Device name"
@@ -84,9 +85,6 @@
       required
     ></wa-input>
     {#if error}<p role="alert">{error}</p>{/if}
-    <wa-button type="submit" variant="brand" loading={pending}>
-      Save name
-    </wa-button>
   </form>
   <wa-button
     slot="footer"
@@ -95,6 +93,15 @@
   >
     Cancel
   </wa-button>
+  <wa-button
+    slot="footer"
+    type="submit"
+    form={formId}
+    variant="brand"
+    loading={pending}
+  >
+    Save
+  </wa-button>
 </wa-dialog>
 <wa-dialog
   label="Revoke kiosk"
@@ -102,8 +109,8 @@
   onwa-after-hide={() => (dialog = undefined)}
 >
   <p>
-    Revoke {device.name}? This kiosk will no longer be able to register
-    competitors.
+    Revoke <strong>{device.name}</strong>? This kiosk will no longer be able to
+    register competitors.
   </p>
   {#if error}<p role="alert">{error}</p>{/if}
   <wa-button

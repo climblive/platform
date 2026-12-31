@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { competition, now } from "../scripts/www-sample-data.mjs";
+import { competition, categories, now } from "../scripts/www-sample-data.mjs";
 
 const code = "ABCDEFGH";
 const identity = {
@@ -78,6 +78,7 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
   let paired = false;
   let revoked = false;
   let starts = 0;
+  let approvals = 0;
   let name = "Entrance iPad";
   const device = () => ({
     identityId: identity.id,
@@ -148,9 +149,19 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
         },
       });
     } else if (path === `/api/competitions/${competition.id}`) {
-      await route.fulfill({ json: competition });
+      await route.fulfill({
+        json: { ...competition, gracePeriod: 300_000_000_000 },
+      });
+    } else if (path === `/api/competitions/${competition.id}/categories`) {
+      await route.fulfill({ json: categories });
+    } else if (path === `/api/competitions/${competition.id}/tickets`) {
+      await route.fulfill({ json: [] });
     } else if (path === `/api/competitions/${competition.id}/devices`) {
       if (request.method() === "POST") {
+        if (++approvals === 1) {
+          await route.fulfill({ status: 400 });
+          return;
+        }
         expect(request.postDataJSON()).toEqual({
           code: "ABCDEFGH",
           name: "Entrance iPad",
@@ -181,11 +192,21 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
     `http://localhost:4174/admin/competitions/${competition.id}/devices`,
   );
   await organizer
+    .getByRole("button", { name: "Add kiosk", exact: true })
+    .click();
+  await expect(
+    organizer.getByRole("textbox", { name: "Device name" }),
+  ).toHaveValue("Entrance iPad");
+  await organizer
     .getByRole("textbox", { name: "Pairing code" })
     .fill("ABCDEFGH");
   await organizer
     .getByRole("textbox", { name: "Device name" })
     .fill("Entrance iPad");
+  await organizer
+    .getByRole("button", { name: "Approve registration kiosk" })
+    .click();
+  await expect(organizer.getByRole("alert")).toContainText("Pairing failed.");
   await organizer
     .getByRole("button", { name: "Approve registration kiosk" })
     .click();
@@ -220,7 +241,7 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
     .locator('wa-dialog[label="Rename kiosk"]')
     .getByRole("textbox", { name: "Device name" })
     .fill("Front desk");
-  await organizer.getByRole("button", { name: "Save name" }).click();
+  await organizer.getByRole("button", { name: "Save", exact: true }).click();
   await expect(
     organizer.getByRole("cell", { name: "Front desk", exact: true }),
   ).toBeVisible();
@@ -260,6 +281,19 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
     "ABCD-EFGH",
   );
   expect(starts).toBe(2);
+  await organizer.clock.setSystemTime(
+    new Date(new Date(competition.timeEnd).getTime() - 299_999),
+  );
+  await organizer.clock.runFor(1000);
+  await expect(
+    organizer.getByText("Registration closes within five minutes.", {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await organizer.clock.runFor(300_000);
+  await expect(
+    organizer.getByText("All categories have ended.", { exact: false }),
+  ).toBeVisible();
   await kioskContext.close();
   await organizerContext.close();
 });

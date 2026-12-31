@@ -1,5 +1,7 @@
 <script lang="ts">
   import BrandedQr from "./BrandedQr.svelte";
+  import "@awesome.me/webawesome/dist/components/copy-button/copy-button.js";
+  import "@awesome.me/webawesome/dist/components/button/button.js";
 
   const {
     token,
@@ -20,8 +22,13 @@
 <BrandedQr value={link} {label} />
 {#if showLink}
   <p>
-    <a href={link} target="_blank" rel="noreferrer">
-      {path === "/recover" ? "Open recovery link" : "Open registration link"}
-    </a>
+    <wa-copy-button
+      value={link}
+      copy-label={path === "/recover"
+        ? "Copy recovery link"
+        : "Copy registration link"}
+    >
+      <wa-button size="s" appearance="plain">Copy link</wa-button>
+    </wa-copy-button>
   </p>
 {/if}

@@ -315,6 +315,8 @@ test("organizers manually generate and regenerate registration QR without rotati
         [`/api/competitions/${competition.id}`, competition],
         [`/api/competitions/${competition.id}/tickets`, []],
         [`/api/competitions/${competition.id}/competitors`, []],
+        [`/api/competitions/${competition.id}/categories`, categories],
+        [`/api/competitions/${competition.id}/devices`, []],
       ]);
       if (!responses.has(path)) {
         throw new Error(`Unexpected admin request: ${path}`);
@@ -326,7 +328,7 @@ test("organizers manually generate and regenerate registration QR without rotati
     `http://localhost:4174/admin/competitions/${competition.id}/tickets`,
   );
   await expect(
-    page.getByText("Unused printed tickets do not reserve places", {
+    page.getByText("of a maximum 500 registered", {
       exact: false,
     }),
   ).toBeVisible();
@@ -339,15 +341,25 @@ test("organizers manually generate and regenerate registration QR without rotati
     "data-qr-value",
     `http://localhost:4174/register#grant=${grant}-1`,
   );
+  await expect(page.locator("wa-copy-button")).toHaveJSProperty(
+    "value",
+    `http://localhost:4174/register#grant=${grant}-1`,
+  );
+  await expect(
+    page.getByRole("progressbar", { name: "Registration QR time remaining" }),
+  ).toBeVisible();
+  await page.screenshot({
+    path: ".local/registration-dialog.png",
+    fullPage: true,
+    animations: "disabled",
+  });
   await page.clock.runFor(31_000);
   await expect(
     page.getByText("This QR code has expired.", { exact: false }),
   ).toBeVisible();
   await expect(qr).toHaveCount(0);
   expect(issues).toBe(1);
-  await page
-    .getByRole("button", { name: "Regenerate QR", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Regenerate", exact: true }).click();
   await expect(qr).toHaveAttribute(
     "data-qr-value",
     `http://localhost:4174/register#grant=${grant}-2`,

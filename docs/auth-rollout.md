@@ -920,6 +920,15 @@ requirements still apply. This draft targets PR 08 in the native GitHub stack.
 
 ## PR 10: session-bound registration devices
 
+The admin Registrations page groups Kiosks, Printed tickets and Dynamic registration
+under one shared capacity indicator. Pairing is explicit through Add kiosk, with
+warnings within five minutes of the final category cutoff and after registration
+or kiosk access ends. Kiosk access expiry still includes the configured grace period;
+the warning does not extend registration. The legacy `/devices` admin route remains
+an alias for the consolidated page. Recovery lives under competitor Access, with an
+always-visible association table. Recovery/manual registration dialogs offer copy
+links and remaining-lifetime indicators, without changing token lifetimes or APIs.
+
 Deploy API, admin and scorecard assets together after additive migration 60. This
 layer adds device pairing and scoped RegistrationGranter associations; it does not
 add SSE, automatic QR rotation, configurable durations, grant/reservation/redemption
