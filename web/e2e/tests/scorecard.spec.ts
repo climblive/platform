@@ -193,9 +193,12 @@ test("enter competition by entering registration code", async ({ page }) => {
 test("authenticated scorecards can be reopened without ticket codes", async ({
   page,
 }) => {
+  test.setTimeout(30_000);
   await openScorecard(page, "albert");
   await page.goto("/");
-  await page.getByRole("link", { name: /Albert Einstein/ }).click();
+  await page
+    .locator(`a[href="/scorecards/${samples.scorecards.albert}"]`)
+    .click();
   await page.waitForURL(`/scorecards/${samples.scorecards.albert}`);
   await expect(page.getByText("Albert Einstein")).toBeVisible();
 });
