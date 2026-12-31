@@ -20,12 +20,14 @@ export const getCompetitionQueryOptions = (competitionId: string) => ({
 });
 
 export const getCompetitionQuery = (
-  competitionId: string,
+  competitionId: string | (() => string),
   options?: Partial<Parameters<typeof createQuery<Competition>>[0]>,
 ) =>
   createQuery(() => ({
     ...options,
-    ...getCompetitionQueryOptions(competitionId),
+    ...getCompetitionQueryOptions(
+      typeof competitionId === "function" ? competitionId() : competitionId,
+    ),
   }));
 
 export const getCompetitionsByIdentityQuery = (

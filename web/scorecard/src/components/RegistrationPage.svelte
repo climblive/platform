@@ -35,8 +35,8 @@
     error?: string;
     children?: Snippet;
   } = $props();
-  const competition = $derived(getCompetitionQuery(competitionId));
-  const categories = $derived(getCategoriesQuery(competitionId));
+  const competition = getCompetitionQuery(() => competitionId);
+  const categories = getCategoriesQuery(() => competitionId);
   let now = $state(Date.now());
   let showSplash = $state(true);
   onMount(() => {
