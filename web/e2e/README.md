@@ -68,6 +68,16 @@ generation/expiry/regeneration and association revocation. These API mocks do no
 verify signatures; Go JWT and use-case tests cover signature/claim validation,
 session binding, association conflicts, and revocation policies using mock repositories.
 
+Dynamic registration checks cover standard/basic forms without any ticket API,
+named Strict-cookie resolution, multiple recipients, independent 15-minute form
+expiry, explicit submission, full-capacity errors and manual 30-second admin QR
+expiry/regeneration without rotation. JWT validation and shared printed/dynamic
+capacity checks are exercised by Go unit tests, not browser mocks.
+The container-backed suite also registers independent standard/basic
+participants using one real original JWT and reopens their cookie-authenticated
+scorecards, without ticket calls or credential traces. Real-camera and live
+environment validation remain pending.
+
 The live scorecard suite seeds each existing participant with a separate anonymous
 session, then installs that participant’s cookie when opening an ID-based scorecard.
 Fresh-registration tests use untouched tickets without cookies. It no longer stores

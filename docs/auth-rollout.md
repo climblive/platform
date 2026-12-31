@@ -1,6 +1,6 @@
 # Authentication rollout
 
-**Current cutover: PR 08.** Earlier PR sections describe historical deployment
+**Current cutover: PR 09.** Earlier PR sections describe historical deployment
 steps. PR 08 below supersedes the Cognito bridge/callback and optional SMTP setup;
 neither is part of the current application. Keep the manual verified-email import
 and exact-membership review as mandatory operational gates.
@@ -17,6 +17,10 @@ Implementation follows `ClimbLive-Auth-Plan.md` in eleven dependent PRs, rooted 
   organizer or administrator access is never inferred from email verification.
 - Named-account sessions have a seven-day sliding lifetime. Anonymous sessions retain the
   planned 365-day sliding lifetime.
+- Limit registered competitors to 500 per competition, shared by printed and dynamic
+  registration. Unused printed tickets do not reserve places; a valid printed ticket
+  can encounter a full competition without being consumed. The separate 500-ticket
+  creation limit remains unchanged.
 - Deploy PR 05 between competitions. Removing legacy code authentication invalidates
   old scorecard credentials, and organizer-assisted recovery becomes available in
   PR 06. Do not deploy that cutover during an active competition.
@@ -445,7 +449,7 @@ these endpoints. API responses remain `no-store`; access logs record paths only.
 
 QR links carry ordinary JWTs, with no custom compression or decompression. Old
 `z.` links are unsupported after the frontend update; request a fresh QR code.
-Original recovery grants expire within two minutes.
+Original recovery grants expire within two minutes (registration within 30 seconds).
 Deploy the backend before or together with the frontend; older backend revisions
 require the removed claims and cannot verify newly simplified tokens. Refresh old
 clients during rollout, including recipient pages that were already open.
@@ -804,3 +808,102 @@ initiating browser. Live provider, imported-account, labs/production, real-devic
 camera tests remain **pending** until explicitly authorized credentials/devices are
 available. Keep the PR 05 between-competitions deployment constraint. The eleven
 dependent PRs are linked in GitHub's native stack.
+
+## PR 09: manual dynamic registration
+
+Deploy API, admin, standard scorecard and basic scorecard assets together. No schema
+migration, new runtime setting, token table or reservation is introduced. Existing
+ticket URLs, manual eight-digit registration, results, email imports and sessions
+are preserved. This layer has no device pairing, delegated role or rotating/SSE QR.
+
+### Typed credentials and authorization
+
+The existing isolated Ed25519 signing key and exact `APP_ORIGIN` issuer also sign
+registration grants. Registration is a distinct typed operation, **not** a role
+grant for a competitor that does not exist yet. Its JWT discriminator is
+`type: registration` and scope is a required nonzero competition UUID. Role and
+resource-ID claims are prohibited, including empty/null claims. Role JWTs conversely
+prohibit competition scope. Original grants have the existing grant audience/header
+type and no session claim; completions have the completion audience/header type and
+a required internal SessionID. Only EdDSA is accepted; production/labs keys and
+issuers must remain isolated. Role recovery keeps its two-/five-minute lifetimes.
+
+Registration originals last **30 seconds** and are reusable by multiple recipients.
+Each valid exchange signs an independent **15-minute** fixed-expiry completion,
+copying only the authorized competition and binding the recipient's
+internal session ID, never the cookie secret. A completion cannot be exchanged or
+accepted by recovery or ordinary session authentication. Durations remain constants.
+
+Issuance loads the trusted competition record and authorizes `GrantRegistration`
+against its typed scope (organizers/admin only at this stage). Exchange and completion
+do not look up issuer roles. Revoking the issuer stops new issuance, but previously
+issued originals and completions keep their expiry windows. Recipient logout, reset,
+account switching, session expiry or revocation invalidates the bound completion.
+
+### API and presentation
+
+Paths below are relative to `/api`; existing exact-origin checks still apply.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `POST /competitions/{id}/registration` | Authorizes issuance and returns an attributed reusable registration JWT. |
+| `POST /registration/exchange` | `{token}` with an original registration JWT; resolves/reuses the current cookie identity/session or lazily creates anonymous access, returning competition/account details and a completion. No competitor is created. |
+| `POST /registration/complete` | `{token, registration: {name, categoryId, withdrawnFromFinals}}`; explicit form submission atomically creates the competitor and its identity association, with no ticket allocation, creation, claim or write. |
+
+The admin competition's tickets section manually generates the dynamic QR, hides it
+after expiry and allows explicit regeneration. Several recipients can scan it. Closing
+or regenerating does not invalidate already-issued credentials, and exchange reserves
+no capacity. Recipients open `/register#grant=...` or `/failsafe/register#grant=...`.
+Fragments are captured and removed before telemetry, including same-document scans.
+Credentials are sent only in POST JSON, kept in transient memory and excluded from
+URLs sent to servers, query keys, persistent storage, referrers and request telemetry.
+Navigation breadcrumbs for these routes are suppressed. Keep body logging, session
+replay and credential-bearing diagnostic captures disabled. Responses remain no-store.
+
+A same-origin identity request resolves the Strict cookie after external navigation,
+before exchange. Named accounts are displayed and never replaced with anonymous
+identities. Both scorecard variants reuse their printed-registration form; the
+recipient explicitly submits then opens the resulting scorecard. Cancel or reload
+discards the completion and requires rescanning a still-valid QR or obtaining a new
+one. Public GETs and link previews do not create identities, competitors or access.
+
+### Shared transactional participation limit
+
+Printed claims and dynamic completion take the **same competition lock** before
+reading the registered count and creating participation. Count is exactly the
+existing `RegisteredCompetitors` definition (`entered IS NOT NULL`), regardless of
+ticket existence, identity count, disqualification or scrubbing. Legacy empty rows
+and unused tickets do not count. The hardcoded shared limit is **500 registered
+competitors**, independently of the unchanged limit of 500 issued tickets.
+
+**Accepted consequence:** unused printed tickets are not guaranteed capacity. A full
+competition returns `409 {"code":"competition_full"}` with clear registration UI
+guidance. Full/failed claims leave the ticket unused and create no orphan competitor
+or association. Deleting participation can free capacity; removing an association
+does not. Printed and dynamic registration share category ownership, name validation,
+archival/end-time rules, retention, competitor creation and role-assignment logic.
+
+The completion transaction locks and rechecks the recipient session after waiting
+for the competition lock, then checks current form/category/time/capacity rules.
+Session and completion expiry are checked again before commit after creation/role
+writes. The unique identity/competition association prevents concurrent duplicates.
+Repeated registration returns a conflict rather than creating another participant;
+there is no per-token consumption, grant redemption, reservation or replay table.
+
+### Verification and remaining gates
+
+Focused JWT/use-case coverage verifies multi-recipient originals,
+independent expiry, incompatible operation/scope/audience/issuer, no completion
+re-exchange, current-session binding/revocation/switching, expiry after lock waits,
+issuer-role revocation policy, retries, no dynamic ticket writes,
+shared printed/dynamic capacity checks and failed-claim rollback. Offline browser
+coverage exercises both scorecard variants, external Strict-cookie navigation,
+named-account display, explicit forms, transient credentials and manual QR expiry.
+The container-backed browser suite additionally exchanges one real registration
+JWT on independent standard/basic devices and reopens the resulting scorecards.
+
+Live phones/cameras, actual gym networks, provider delivery, imported-account scope
+review and labs/production isolation remain **pending** operational gates. Do not
+capture live QR/JWT credentials in screenshots or logs. Earlier isolated-secret,
+verified-email import, exact-membership review and between-competitions cutover
+requirements still apply. This draft targets PR 08 in the native GitHub stack.

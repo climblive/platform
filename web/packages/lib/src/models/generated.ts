@@ -99,6 +99,12 @@ export interface RecoveryConfirmation {
   competitionName: string;
   identity: Identity;
 }
+export interface RegistrationConfirmation {
+  completion: SignedToken;
+  competitionId: CompetitionID;
+  competitionName: string;
+  identity: Identity;
+}
 export interface CompetitorAssociation {
   identityId: IdentityID;
   email?: string;

@@ -437,3 +437,36 @@ func TestClaimedTicketCannotLookUpScorecard(t *testing.T) {
 	_, err := uc.GetTicketByCode(t.Context(), "12345678")
 	assert.ErrorIs(t, err, domain.ErrAlreadyRegistered)
 }
+
+func TestFullCompetitionDoesNotConsumePrintedTicket(t *testing.T) {
+	competition := domain.Competition{ID: uuid.NewV4(), RegisteredCompetitors: 500}
+	ticket := domain.Ticket{
+		ID:               uuid.New(),
+		CompetitionID:    competition.ID,
+		RegistrationCode: "12345678",
+	}
+	uc, repo, tx, roles, _ := newClaim(t, ticket)
+	repo.On("GetCompetition", mock.Anything, tx, competition.ID).Return(competition, nil)
+	_, err := uc.ClaimTicket(
+		t.Context(),
+		competition.ID,
+		ticket.RegistrationCode,
+		domain.CompetitorRegistrationRequest{
+			Name:       "Alice",
+			CategoryID: 1,
+		},
+	)
+	assert.ErrorIs(t, err, domain.ErrCompetitionFull)
+	repo.AssertNotCalled(t, "StoreCompetitor", mock.Anything, mock.Anything, mock.Anything)
+	repo.AssertNotCalled(t, "StoreTicket", mock.Anything, mock.Anything, mock.Anything)
+	roles.AssertNotCalled(
+		t,
+		"Assign",
+		mock.Anything,
+		mock.Anything,
+		mock.Anything,
+		mock.Anything,
+		mock.Anything,
+	)
+	tx.AssertNotCalled(t, "Commit")
+}

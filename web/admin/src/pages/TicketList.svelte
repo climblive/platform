@@ -1,5 +1,7 @@
 <script lang="ts">
   import CreateTicketsDialog from "@/components/CreateTicketsDialog.svelte";
+  import RegistrationCapacity from "@/components/RegistrationCapacity.svelte";
+  import { ManualRegistrationQr } from "@climblive/lib/components";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { getTicketsByCompetitionQuery } from "@climblive/lib/queries";
@@ -65,6 +67,9 @@
     You may create {remainingCodes} more tickets.
   {/if}
 </p>
+
+<ManualRegistrationQr {competitionId} />
+<RegistrationCapacity {competitionId} />
 
 <style>
   .actions {

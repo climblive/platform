@@ -14,8 +14,12 @@ import {
   type CompetitionTemplate,
 } from "../models";
 
-export const getCompetitionQuery = (competitionId: string) =>
+export const getCompetitionQuery = (
+  competitionId: string,
+  options?: Partial<Parameters<typeof createQuery<Competition>>[0]>,
+) =>
   createQuery(() => ({
+    ...options,
     queryKey: ["competition", { id: competitionId }],
     queryFn: async () => ApiClient.getInstance().getCompetition(competitionId),
   }));

@@ -19,3 +19,8 @@ export const competitorAssociationSchema = z.object({
   identityId: z.string(),
   email: z.string().optional(),
 });
+
+export const registrationConfirmationSchema = recoveryConfirmationSchema.omit({
+  competitorId: true,
+  competitorName: true,
+});

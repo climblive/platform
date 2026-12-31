@@ -1,9 +1,12 @@
 <script lang="ts">
   import { basicRecoveryLink } from "@/utils/recovery";
+  import { basicRegistrationLink } from "@/utils/registration";
   const basicPath =
     location.pathname === "/recover"
       ? basicRecoveryLink()
-      : `/failsafe${location.pathname === "/" ? "" : location.pathname}`;
+      : location.pathname === "/register"
+        ? basicRegistrationLink()
+        : `/failsafe${location.pathname === "/" ? "" : location.pathname}`;
 </script>
 
 <p>

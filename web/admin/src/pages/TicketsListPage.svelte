@@ -2,6 +2,7 @@
   import CreateTicketsDialog from "@/components/CreateTicketsDialog.svelte";
   import Loader from "@/components/Loader.svelte";
   import QrCode from "@/components/QrCode.svelte";
+  import RegistrationCapacity from "@/components/RegistrationCapacity.svelte";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/badge/badge.js";
   import "@awesome.me/webawesome/dist/components/breadcrumb-item/breadcrumb-item.js";
@@ -14,6 +15,7 @@
   import type WaSwitch from "@awesome.me/webawesome/dist/components/switch/switch.js";
   import {
     EmptyState,
+    ManualRegistrationQr,
     RegistrationCode,
     Table,
     type ColumnDefinition,
@@ -272,6 +274,9 @@
   </wa-breadcrumb>
 
   <h1>Tickets</h1>
+
+  <ManualRegistrationQr {competitionId} />
+  <RegistrationCapacity {competitionId} />
 
   <p class="copy">
     Tickets contain registration codes that allow competitors to enter your

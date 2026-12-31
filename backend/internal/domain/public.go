@@ -90,6 +90,13 @@ type RecoveryConfirmation struct {
 	Identity        Identity      `json:"identity"`
 }
 
+type RegistrationConfirmation struct {
+	Completion      SignedToken   `json:"completion"`
+	CompetitionID   CompetitionID `json:"competitionId"`
+	CompetitionName string        `json:"competitionName"`
+	Identity        Identity      `json:"identity"`
+}
+
 type CompetitorAssociation struct {
 	IdentityID IdentityID `json:"identityId"`
 	Email      string     `json:"email,omitzero"`

@@ -18,6 +18,7 @@ var ErrRepositoryIntegrityViolation = errors.New("repository integrity violation
 var ErrInvalidData = errors.New("invalid data")
 var ErrEmptyName = errors.New("name is empty")
 var ErrLimitExceeded = errors.New("limit exceeded")
+var ErrCompetitionFull = errors.New("competition is full")
 var ErrNotRegistered = errors.New("not registered")
 var ErrAlreadyRegistered = errors.New("already registered")
 var ErrProblemNotInCompetition = errors.New("problem not in competition")

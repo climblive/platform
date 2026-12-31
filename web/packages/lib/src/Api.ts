@@ -38,6 +38,7 @@ import {
   signedTokenSchema,
   recoveryConfirmationSchema,
   competitorAssociationSchema,
+  registrationConfirmationSchema,
 } from "./models/recovery";
 
 export class ApiClient {
@@ -67,6 +68,31 @@ export class ApiClient {
   issueRecovery = async (id: number) => {
     const result = await this.axiosInstance.post(`/competitors/${id}/recovery`);
     return signedTokenSchema.parse(result.data);
+  };
+
+  issueRegistration = async (id: string) => {
+    const result = await this.axiosInstance.post(
+      `/competitions/${id}/registration`,
+    );
+    return signedTokenSchema.parse(result.data);
+  };
+
+  exchangeRegistration = async (token: string) => {
+    const result = await this.axiosInstance.post("/registration/exchange", {
+      token,
+    });
+    return registrationConfirmationSchema.parse(result.data);
+  };
+
+  completeRegistration = async (
+    token: string,
+    registration: CompetitorRegistrationRequest,
+  ) => {
+    const result = await this.axiosInstance.post("/registration/complete", {
+      token,
+      registration,
+    });
+    return competitorSchema.parse(result.data);
   };
 
   exchangeGrant = async (token: string) => {

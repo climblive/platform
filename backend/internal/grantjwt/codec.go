@@ -31,9 +31,10 @@ func New(issuer, encodedSeed string) (*Codec, error) {
 
 type claims struct {
 	jwt.Claims
-	Type       string              `json:"type"`
-	ResourceID domain.CompetitorID `json:"resource_id,omitempty"`
-	SessionID  string              `json:"session_id,omitempty"`
+	Type          string              `json:"type"`
+	ResourceID    domain.CompetitorID `json:"resource_id,omitempty"`
+	CompetitionID string              `json:"competition_id,omitempty"`
+	SessionID     string              `json:"session_id,omitempty"`
 }
 
 func (c *Codec) encodeClaims(payload claims, audience string) (string, error) {
@@ -61,7 +62,7 @@ func (c *Codec) encode(grant domain.RoleGrant, sessionID string, audience string
 			Expiry:    jwt.NewNumericDate(grant.ExpiresAt),
 			ID:        "",
 		},
-		Type: "role", ResourceID: grant.ResourceID, SessionID: sessionID,
+		Type: "role", ResourceID: grant.ResourceID, CompetitionID: "", SessionID: sessionID,
 	}, audience)
 }
 
@@ -100,6 +101,12 @@ func (c *Codec) decodeClaims(token, audience, operation string) (claims, error) 
 			if json.Unmarshal(role, &legacyRole) != nil || legacyRole != domain.CompetitorRole {
 				return invalid()
 			}
+		}
+	case "registration":
+		id, err := uuid.Parse(payload.CompetitionID)
+		if err != nil || id == (domain.CompetitionID{}) || fields["role"] != nil ||
+			fields["resource_id"] != nil {
+			return invalid()
 		}
 	default:
 		return invalid()
@@ -157,4 +164,56 @@ func (c *Codec) EncodeCompletion(completion domain.RoleCompletion) (string, erro
 
 func (c *Codec) DecodeCompletion(token string) (domain.RoleCompletion, error) {
 	return c.decode(token, completionAudience)
+}
+
+func (c *Codec) encodeRegistration(grant domain.RegistrationGrant, sessionID, audience string) (string, error) {
+	return c.encodeClaims(claims{
+		Claims: jwt.Claims{
+			Issuer:    c.issuer,
+			Subject:   "",
+			Audience:  jwt.Audience{audience},
+			NotBefore: nil,
+			IssuedAt:  nil,
+			Expiry:    jwt.NewNumericDate(grant.ExpiresAt),
+			ID:        "",
+		},
+		Type: "registration", ResourceID: 0, CompetitionID: grant.CompetitionID.String(), SessionID: sessionID,
+	}, audience)
+}
+
+func (c *Codec) decodeRegistration(token, audience string) (domain.RegistrationCompletion, error) {
+	payload, err := c.decodeClaims(token, audience, "registration")
+	if err != nil {
+		return domain.RegistrationCompletion{}, err
+	}
+	competitionID, _ := uuid.Parse(payload.CompetitionID)
+	sessionID, _ := uuid.Parse(payload.SessionID)
+	return domain.RegistrationCompletion{
+		RegistrationGrant: domain.RegistrationGrant{
+			CompetitionID: competitionID,
+			ExpiresAt:     payload.Expiry.Time(),
+		},
+		SessionID: sessionID,
+	}, nil
+}
+
+func (c *Codec) EncodeRegistration(grant domain.RegistrationGrant) (string, error) {
+	return c.encodeRegistration(grant, "", grantAudience)
+}
+
+func (c *Codec) DecodeRegistration(token string) (domain.RegistrationGrant, error) {
+	completion, err := c.decodeRegistration(token, grantAudience)
+	return completion.RegistrationGrant, err
+}
+
+func (c *Codec) EncodeRegistrationCompletion(completion domain.RegistrationCompletion) (string, error) {
+	return c.encodeRegistration(
+		completion.RegistrationGrant,
+		completion.SessionID.String(),
+		completionAudience,
+	)
+}
+
+func (c *Codec) DecodeRegistrationCompletion(token string) (domain.RegistrationCompletion, error) {
+	return c.decodeRegistration(token, completionAudience)
 }

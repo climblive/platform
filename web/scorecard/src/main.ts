@@ -1,5 +1,6 @@
 import "@/main.css";
 import "@/utils/recovery";
+import "@/utils/registration";
 import { Fallback } from "@climblive/lib/components";
 import {
   checkCompat,
@@ -19,7 +20,7 @@ if (import.meta.env.PROD) {
       if (
         breadcrumb.category === "navigation" &&
         [breadcrumb.data?.from, breadcrumb.data?.to].some(
-          (url) => typeof url === "string" && url.includes("/recover"),
+          (url) => typeof url === "string" && /\/(recover|register)/.test(url),
         )
       ) {
         return null;

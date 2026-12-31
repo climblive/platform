@@ -7,7 +7,6 @@ import (
 	"uuid"
 
 	"github.com/climblive/platform/backend/internal/domain"
-	"github.com/climblive/platform/backend/internal/usecases/validators"
 	"github.com/go-errors/errors"
 )
 
@@ -167,46 +166,16 @@ func (uc *TicketUseCase) ClaimTicket(ctx context.Context, competitionID domain.C
 	if err != nil {
 		return domain.Competitor{}, errors.Wrap(err, 0)
 	}
-	category, err := uc.Repo.GetCategory(ctx, tx, request.CategoryID)
-	if err != nil {
-		return domain.Competitor{}, errors.Wrap(err, 0)
-	}
-	if category.CompetitionID != competitionID {
-		return domain.Competitor{}, errors.Wrap(domain.ErrInvalidData, 0)
-	}
-	if time.Now().After(category.TimeEnd.Add(competition.GracePeriod)) {
-		return domain.Competitor{}, errors.Wrap(domain.ErrCompetitionEnded, 0)
-	}
-	competitor := domain.Competitor{
-		ID:                  0,
-		Ownership:           competition.Ownership,
-		CompetitionID:       competitionID,
-		CategoryID:          request.CategoryID,
-		Name:                strings.TrimSpace(request.Name),
-		Entered:             time.Now(),
-		WithdrawnFromFinals: request.WithdrawnFromFinals,
-		Disqualified:        false,
-		ScrubbedAt:          time.Time{},
-		ScrubBefore:         category.TimeEnd.Add(competition.NameRetentionTime),
-		Result:              nil,
-	}
-	if competitor.Name == "" {
-		return domain.Competitor{}, errors.Errorf("%w: %w", domain.ErrInvalidData, domain.ErrEmptyName)
-	}
-	if err := (validators.CompetitorValidator{}).Validate(competitor); err != nil {
-		return domain.Competitor{}, errors.Wrap(err, 0)
-	}
-	competitor, err = uc.Repo.StoreCompetitor(ctx, tx, competitor)
-	if err != nil {
-		return domain.Competitor{}, errors.Wrap(err, 0)
-	}
-	if err := uc.Roles.Assign(
+	competitor, err := createRegisteredCompetitor(
 		ctx,
 		tx,
+		uc.Repo,
+		uc.Roles,
+		competition,
 		authentication.Identity.ID,
-		domain.CompetitorRole,
-		competitor,
-	); err != nil {
+		request,
+	)
+	if err != nil {
 		return domain.Competitor{}, errors.Wrap(err, 0)
 	}
 	ticket.CompetitorID, ticket.ClaimedAt = competitor.ID, competitor.Entered
@@ -217,22 +186,28 @@ func (uc *TicketUseCase) ClaimTicket(ctx context.Context, competitionID domain.C
 		return domain.Competitor{}, errors.Wrap(err, 0)
 	}
 	competitor.Ownership.CompetitorID = &competitor.ID
-	uc.EventBroker.Dispatch(competitionID, domain.CompetitorEnteredEvent{
-		CompetitorID: competitor.ID,
-		CategoryID:   competitor.CategoryID,
-	})
+	dispatchRegistration(uc.EventBroker, competitor)
+	return competitor, nil
+}
+
+func dispatchRegistration(broker domain.EventBroker, competitor domain.Competitor) {
+	competitionID := competitor.CompetitionID
+	broker.Dispatch(
+		competitionID,
+		domain.CompetitorEnteredEvent{
+			CompetitorID: competitor.ID,
+			CategoryID:   competitor.CategoryID,
+		},
+	)
 	if competitor.WithdrawnFromFinals {
-		uc.EventBroker.Dispatch(
+		broker.Dispatch(
 			competitionID,
 			domain.CompetitorWithdrewFromFinalsEvent{CompetitorID: competitor.ID},
 		)
 	} else {
-		uc.EventBroker.Dispatch(
-			competitionID,
-			domain.CompetitorReenteredFinalsEvent{CompetitorID: competitor.ID},
-		)
+		broker.Dispatch(competitionID, domain.CompetitorReenteredFinalsEvent{CompetitorID: competitor.ID})
 	}
-	uc.EventBroker.Dispatch(competitionID, domain.CompetitorPublicInfoUpdatedEvent{
+	broker.Dispatch(competitionID, domain.CompetitorPublicInfoUpdatedEvent{
 		CompetitorID:        competitor.ID,
 		CategoryID:          competitor.CategoryID,
 		Name:                competitor.Name,
@@ -240,5 +215,4 @@ func (uc *TicketUseCase) ClaimTicket(ctx context.Context, competitionID domain.C
 		Disqualified:        competitor.Disqualified,
 		ScrubbedAt:          competitor.ScrubbedAt,
 	})
-	return competitor, nil
 }
