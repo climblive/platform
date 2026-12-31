@@ -9,7 +9,8 @@
   } from "@climblive/lib/queries";
   import { createQuery, useQueryClient } from "@tanstack/svelte-query";
 
-  const { returnTo }: { returnTo?: string } = $props();
+  const { returnTo, inline = false }: { returnTo?: string; inline?: boolean } =
+    $props();
   const client = useQueryClient();
   const identity = createQuery(currentIdentityQueryOptions);
   let open = $state(false);
@@ -33,17 +34,25 @@
   };
 </script>
 
+{#snippet resetButton()}
+  <wa-button
+    variant="danger"
+    appearance="outlined"
+    onclick={() => (open = true)}
+  >
+    Reset this device
+  </wa-button>
+{/snippet}
+
 {#if identity.data}
-  <details>
-    <summary>Device options</summary>
-    <wa-button
-      variant="danger"
-      appearance="outlined"
-      onclick={() => (open = true)}
-    >
-      Reset this device
-    </wa-button>
-  </details>
+  {#if inline}
+    {@render resetButton()}
+  {:else}
+    <details>
+      <summary>Device options</summary>
+      {@render resetButton()}
+    </details>
+  {/if}
   <wa-dialog
     label="Reset this device?"
     {open}

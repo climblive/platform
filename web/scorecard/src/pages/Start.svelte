@@ -1,5 +1,6 @@
 <script lang="ts">
   import "@awesome.me/webawesome/dist/components/button/button.js";
+  import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { FullLogo, SplashScreen } from "@climblive/lib/components";
   import { myScorecardsQueryOptions } from "@climblive/lib/queries";
   import { createQuery } from "@tanstack/svelte-query";
@@ -14,6 +15,10 @@
 {:else}
   <main>
     <header><FullLogo /></header>
+    <wa-button href="/enter" variant="brand">
+      Register for a competition
+      <wa-icon slot="end" name="arrow-right"></wa-icon>
+    </wa-button>
     {#if scorecards.data?.length}
       <h1>Your scorecards</h1>
       <div class="scorecards">
@@ -22,11 +27,8 @@
         {/each}
       </div>
     {/if}
-    <wa-button href="/enter" variant="brand">
-      Register for a competition
-    </wa-button>
     <ResetDevice />
-    <p>Looking for the <a href="/admin">admin</a> page?</p>
+    <p class="admin">Looking for the <a href="/admin">admin</a> page?</p>
   </main>
 {/if}
 
@@ -38,10 +40,10 @@
     gap: var(--wa-space-m);
     max-width: 52rem;
     margin-inline: auto;
-    min-height: 100vh;
+    min-height: 100dvh;
+    box-sizing: border-box;
   }
   header {
-    margin-block-start: 10vh;
     height: var(--wa-font-size-xl);
     margin-block-end: var(--wa-space-m);
   }
@@ -56,5 +58,9 @@
   p {
     font-size: var(--wa-font-size-s);
     color: var(--wa-color-text-quiet);
+  }
+  .admin {
+    margin-block-start: auto;
+    padding-block-start: var(--wa-space-l);
   }
 </style>

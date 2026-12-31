@@ -35,9 +35,9 @@
 
 <header>
   <div class="top">
-    <div class="logo">
+    <a class="logo" href="/" aria-label="ClimbLive home">
       <FullLogo />
-    </div>
+    </a>
 
     {#if typeof navigator.share === "function"}
       <wa-button size="s" appearance="plain" onclick={shareScoreboard}>
@@ -78,6 +78,7 @@
   }
 
   .logo {
+    color: inherit;
     height: var(--wa-font-size-l);
     margin-inline-end: auto;
   }

@@ -166,7 +166,9 @@ for (const basic of [false, true]) {
     await page.goto("https://camera.example.invalid/");
     await page.getByRole("link", { name: "Scanned registration" }).click();
     await expect(
-      page.getByText("recipient@example.invalid", { exact: true }),
+      page.getByText("Registering as recipient@example.invalid", {
+        exact: true,
+      }),
     ).toBeVisible();
     await expect(
       page.getByRole("heading", { name: competition.name }),
@@ -206,9 +208,7 @@ test("multiple anonymous browsers can use the same registration QR independently
       const calls = await mockRegistration(page);
       await page.goto(`http://localhost:4175/register#grant=${grant}`);
       await expect(
-        page.getByText(
-          "Registering with this device’s current anonymous identity.",
-        ),
+        page.getByRole("heading", { name: competition.name, exact: true }),
       ).toBeVisible();
       await fillRegistration(page, false);
       await page.getByRole("button", { name: "Register", exact: true }).click();

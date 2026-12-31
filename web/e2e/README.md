@@ -53,7 +53,7 @@ reloads that discard transient registration and recovery confirmations.
 These focused Chromium checks start the admin and scorecard preview servers from fresh development-mode builds automatically,
 mock the API/delivery completely, and require no mail account, backend, or AWS
 access. They cover email/legacy-username → code sign-in, leading zeroes, HttpOnly context cookies,
-resend countdowns, errors/rates, sign-out before changing accounts, anonymous-loss confirmation,
+resend countdowns, errors/rates, sign-out before changing accounts, anonymous-device reset before sign-in,
 no bearer injection, and no silent session recreation after logout or from obsolete
 callback links/localStorage credentials.
 They also cover standard/basic competitor registration, cookie persistence,
@@ -107,6 +107,14 @@ to avoid recording cookie/grant credentials. Never reuse fixture keys in a deplo
 `docs/auth-rollout.md` for required per-environment secret provisioning.
 
 ## QR scanability
+
+Registration and recovery dialogs use copy links and countdown progress. The
+Registrations page embeds kiosk management and warns near the final category end.
+Kiosk browser checks cover light theme, wake-lock requests, fullscreen availability,
+offline/reconnecting badges and re-pairing through session revocation. These are
+mocked capability checks, not guarantees that a physical device will stay awake.
+Printed and QR registration share their form layout, retention callout and ended
+category handling. Compact scorecard cards use the shared anonymized-name renderer.
 
 Recovery and registration QR codes use the shared branded renderer with a white
 background and a four-module quiet zone. Links contain the ordinary signed JWT;

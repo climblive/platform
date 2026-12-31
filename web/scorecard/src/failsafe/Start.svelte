@@ -11,6 +11,7 @@
   import ScorecardLink from "@/components/ScorecardLink.svelte";
   import Scorecard from "./Scorecard.svelte";
   import Register from "./Register.svelte";
+  import "@awesome.me/webawesome/dist/components/icon/icon.js";
 
   let competitor = $state<Competitor>();
   let ticket = $state<Ticket>();
@@ -85,14 +86,21 @@
       competitorId={competitor.id}
     />
   {:else if ticket}
-    {#if identity?.email}<p>Registering as {identity.email}</p>{/if}
-    <Register {ticket} onRegistered={registered} />
+    <Register {ticket} email={identity?.email} onRegistered={registered} />
   {:else}
     <h2>
       {location.pathname === "/failsafe/enter"
         ? "Register for a competition"
         : "Welcome!"}
     </h2>
+    {#if location.pathname !== "/failsafe/enter"}<p>
+        <a href="/failsafe/enter">
+          Register for a competition <wa-icon
+            name="arrow-right"
+            aria-hidden="true"
+          ></wa-icon>
+        </a>
+      </p>{/if}
     {#if scorecards.length && location.pathname !== "/failsafe/enter"}
       <h3>Your scorecards</h3>
       <ul>
@@ -115,8 +123,12 @@
         </small>
         <button type="submit">Enter</button>
       </form>
-    {:else}<p><a href="/failsafe/enter">Register for a competition</a></p>{/if}
+    {/if}
   {/if}
-  <p><a href="/failsafe">Your scorecards</a></p>
+  {#if location.pathname !== "/failsafe"}<p>
+      <a href="/failsafe">
+        <wa-icon name="arrow-left" aria-hidden="true"></wa-icon> Back
+      </a>
+    </p>{/if}
   <ResetDevice />
 {/if}

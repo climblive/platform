@@ -21,6 +21,7 @@ async function mockScorecard(
   named = false,
   existingScorecard = false,
   full = false,
+  scrubbed = false,
 ) {
   let active = named;
   let claimed = existingScorecard;
@@ -86,7 +87,16 @@ async function mockScorecard(
     } else if (path === "/api/scorecards") {
       await route.fulfill(
         active
-          ? { json: claimed ? [scorecardCompetitor] : [] }
+          ? {
+              json: claimed
+                ? [
+                    {
+                      ...scorecardCompetitor,
+                      ...(scrubbed ? { scrubbedAt: now.toISOString() } : {}),
+                    },
+                  ]
+                : [],
+            }
           : { status: 401 },
       );
     } else if (path === "/api/codes/12345678/ticket") {
@@ -178,9 +188,23 @@ for (const basic of [false, true]) {
             exact: true,
           }),
     ).toBeVisible();
-    await page.goto(prefix || "/");
+    if (basic) {
+      await page.goto("/failsafe");
+    } else {
+      await page.getByRole("button", { name: "Edit profile" }).click();
+      await expect(
+        page.getByRole("heading", { name: "Advanced", exact: true }),
+      ).toBeVisible();
+      await expect(
+        page.getByRole("link", { name: "Your scorecards", exact: true }),
+      ).toHaveCount(0);
+      await page.getByRole("link", { name: "Scorecard", exact: true }).click();
+      await page
+        .getByRole("link", { name: "ClimbLive home", exact: true })
+        .click();
+    }
     await page
-      .getByRole("link", { name: new RegExp(scorecardCompetitor.name) })
+      .getByRole("link", { name: competition.name, exact: true })
       .click();
     await page.waitForURL(`${prefix}/scorecards/${scorecardCompetitor.id}`);
     expect(calls.anonymousPosts()).toBe(1);
@@ -261,11 +285,21 @@ for (const basic of [false, true]) {
 test("reset warns, revokes the cookie and does not delete results", async ({
   page,
 }) => {
-  const calls = await mockScorecard(page, true, true);
+  const calls = await mockScorecard(page, true, true, false, true);
   await page.goto("/");
   await expect(
-    page.getByRole("link", { name: new RegExp(scorecardCompetitor.name) }),
+    page.getByRole("link", { name: competition.name, exact: true }),
   ).toBeVisible();
+  await expect(page.getByText(/Unknown Crusher/)).toBeVisible();
+  await expect(
+    page.getByText(scorecardCompetitor.name, { exact: true }),
+  ).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.screenshot({
+    path: ".local/scorecards-mobile.png",
+    fullPage: true,
+    animations: "disabled",
+  });
   await page.getByText("Device options", { exact: true }).click();
   await page
     .getByRole("button", { name: "Reset this device", exact: true })
@@ -283,7 +317,7 @@ test("reset warns, revokes the cookie and does not delete results", async ({
     }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: new RegExp(scorecardCompetitor.name) }),
+    page.getByRole("link", { name: competition.name, exact: true }),
   ).toHaveCount(0);
   expect(calls.anonymousPosts()).toBe(0);
   expect(calls.claims()).toBe(0);
@@ -300,6 +334,17 @@ test("public load and noncredential scorecard links never create access", async 
       exact: true,
     }),
   ).toBeVisible();
+  await page
+    .getByRole("link", { name: "Register for a competition", exact: true })
+    .click();
+  await expect(
+    page.getByText("Enter the registration code from your printed ticket.", {
+      exact: true,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("link", { name: "Back", exact: true }),
+  ).toHaveAttribute("href", "/");
   await page.goto(`/scorecards/${scorecardCompetitor.id}`);
   await expect(page.getByRole("alert")).toContainText(
     "cannot open this scorecard",

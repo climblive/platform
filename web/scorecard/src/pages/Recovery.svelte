@@ -5,6 +5,7 @@
   import { useQueryClient } from "@tanstack/svelte-query";
   import { onMount } from "svelte";
   import "@awesome.me/webawesome/dist/components/button/button.js";
+  import "@awesome.me/webawesome/dist/components/icon/icon.js";
 
   let { basic = false }: { basic?: boolean } = $props();
   const actions = recoveryActions(useQueryClient());
@@ -125,7 +126,9 @@
       </wa-button>
     {/if}
   {:else if !loading}
-    <a href={home}>Your scorecards</a>
+    <a href={home}>
+      <wa-icon name="arrow-left" aria-hidden="true"></wa-icon> Back
+    </a>
   {/if}
 </section>
 

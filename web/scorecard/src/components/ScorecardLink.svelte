@@ -4,7 +4,8 @@
     getCompetitionQuery,
     getCategoriesQuery,
   } from "@climblive/lib/queries";
-  import { Score } from "@climblive/lib/components";
+  import { CompetitorName, Score } from "@climblive/lib/components";
+  import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { ordinalSuperscript } from "@climblive/lib/utils";
   const {
     competitor,
@@ -17,51 +18,63 @@
   );
 </script>
 
-<a href={`${basic ? "/failsafe" : ""}/scorecards/${competitor.id}`}>
-  <h2>{competition.data?.name ?? "Competition"}</h2>
-  <strong>{competitor.name ?? `Competitor #${competitor.id}`}</strong>
-  <span>{category?.name ?? "Category"}</span>
+<article>
+  <h2>
+    <a href={`${basic ? "/failsafe" : ""}/scorecards/${competitor.id}`}>
+      {competition.data?.name ?? "Competition"}
+      <wa-icon name="link" aria-hidden="true"></wa-icon>
+    </a>
+  </h2>
+  <p>
+    <CompetitorName
+      id={competitor.id}
+      name={competitor.name ?? `Competitor #${competitor.id}`}
+      scrubbedAt={competitor.scrubbedAt}
+    /> · {category?.name ?? "Category"}
+  </p>
   <footer>
     <span>
-      <small>Score</small>
       <Score value={competitor.result?.score ?? "–"} />
     </span>
+    <span aria-hidden="true"> / </span>
     <span>
-      <small>Placement</small>
       {#if competitor.result?.placement}{competitor.result.placement}<sup>
           {ordinalSuperscript(competitor.result.placement)}
         </sup>{:else}–{/if}
     </span>
   </footer>
-</a>
+</article>
 
 <style>
-  a {
+  article {
     display: flex;
     flex-direction: column;
-    gap: var(--wa-space-xs);
+    gap: var(--wa-space-2xs);
     border: var(--wa-border-width-s) solid var(--wa-color-neutral-border-quiet);
     border-radius: var(--wa-border-radius-m);
-    padding: var(--wa-space-m);
+    padding: var(--wa-space-s) var(--wa-space-m);
     background: var(--wa-color-surface-raised);
-    text-decoration: none;
-    color: var(--wa-color-text-normal);
-  }
-  a:hover {
-    border-color: var(--wa-color-brand-border-normal);
   }
   h2 {
-    margin: 0 0 var(--wa-space-xs);
+    margin: 0;
     font-size: var(--wa-font-size-m);
   }
   footer {
     display: flex;
-    justify-content: space-between;
-    gap: var(--wa-space-m);
-    margin-block-start: var(--wa-space-s);
+    gap: var(--wa-space-2xs);
   }
-  small {
-    display: block;
+  p {
+    margin: 0;
+    font-size: var(--wa-font-size-s);
     color: var(--wa-color-text-quiet);
+  }
+  h2,
+  p {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  wa-icon {
+    font-size: var(--wa-font-size-xs);
   }
 </style>

@@ -153,7 +153,6 @@
         competitor.scrubbedAt !== undefined || competitionState === "ENDED"}
 
       <div class="profile-page">
-        <a href="/">Your scorecards</a>
         <wa-breadcrumb>
           <wa-breadcrumb-item
             href={`/scorecards/${competitor.id}`}
@@ -168,7 +167,6 @@
           <wa-breadcrumb-item>Settings</wa-breadcrumb-item>
         </wa-breadcrumb>
 
-        <ResetDevice />
         <section aria-labelledby="profile-heading">
           <h2 id="profile-heading">Profile</h2>
           <GenericForm schema={profileSchema} submit={handleSubmit}>
@@ -281,6 +279,10 @@
             {/if}
           </section>
         {/if}
+        <section aria-labelledby="advanced-heading">
+          <h2 id="advanced-heading">Advanced</h2>
+          <ResetDevice inline />
+        </section>
       </div>
     {/snippet}
   </CompetitionStateProvider>

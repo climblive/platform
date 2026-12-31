@@ -2,6 +2,7 @@
   import { serialize } from "@awesome.me/webawesome";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/otp-input/otp-input.js";
+  import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { FullLogo } from "@climblive/lib/components";
 
   const submit = (event: SubmitEvent) => {
@@ -22,6 +23,7 @@
     <wa-otp-input
       required
       label="Registration code"
+      hint="Enter the registration code from your printed ticket."
       name="code"
       autosubmit
       case="upper"
@@ -31,7 +33,7 @@
     ></wa-otp-input>
     <wa-button variant="brand" type="submit">Enter</wa-button>
   </form>
-  <a href="/">Your scorecards</a>
+  <a href="/"><wa-icon name="arrow-left" aria-hidden="true"></wa-icon> Back</a>
 </main>
 
 <style>
