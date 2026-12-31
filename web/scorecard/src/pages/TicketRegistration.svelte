@@ -3,7 +3,7 @@
   import Register from "./Register.svelte";
   import Loading from "./Loading.svelte";
   const { code }: { code: string } = $props();
-  const ticket = $derived(getTicketQuery(code));
+  const ticket = getTicketQuery(() => code);
 </script>
 
 {#if ticket.error}
