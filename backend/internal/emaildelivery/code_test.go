@@ -12,11 +12,11 @@ func TestCodeMessage(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "LocalPart@example.test", message.Recipient)
 	require.Equal(t, "Your ClimbLive sign-in code", message.Subject)
+	require.Equal(t, "012345", message.Code)
 	for _, body := range []string{message.Text, message.HTML} {
 		require.Contains(t, body, "012345")
 		require.Contains(t, body, "10 minutes")
-		require.Contains(t, body, "browser where you requested it")
-		require.Contains(t, body, "Never share this code")
+		require.Contains(t, body, "This code expires in 10 minutes. Never share this code with anyone.")
 		require.Contains(t, body, "If you did not request")
 		require.NotContains(t, body, message.Recipient)
 	}

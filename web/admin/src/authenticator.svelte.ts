@@ -2,7 +2,6 @@ import {
   currentIdentityQueryOptions,
   sessionActions,
   resolveCurrentIdentity,
-  myScorecardsQueryOptions,
 } from "@climblive/lib/queries";
 import type { Identity } from "@climblive/lib/models";
 import type { QueryClient } from "@tanstack/svelte-query";
@@ -36,7 +35,14 @@ export class Authenticator {
     }
   };
 
-  public requestCode = (email: string) => this.actions.requestCode(email);
+  public requestCode = async (email: string) => {
+    const current = await resolveCurrentIdentity(this.queryClient);
+    if (current && !current.email) {
+      this.identity = current;
+      throw new Error("Reset this device before signing in.");
+    }
+    return this.actions.requestCode(email);
+  };
 
   public verifyCode = async (input: {
     email: string;
@@ -45,17 +51,8 @@ export class Authenticator {
   }) => {
     const current = await resolveCurrentIdentity(this.queryClient);
     if (current && !current.email) {
-      const scorecards = await this.queryClient.fetchQuery(
-        myScorecardsQueryOptions(),
-      );
-      if (
-        scorecards.length > 0 &&
-        !window.confirm(
-          "Signing in replaces this device’s anonymous session. Its scorecard access will not transfer to your named account. Your results remain, but organizer-assisted recovery will be needed to restore access. Continue?",
-        )
-      ) {
-        return false;
-      }
+      this.identity = current;
+      return false;
     }
     await this.actions.verifyCode(input);
     this.generation++;

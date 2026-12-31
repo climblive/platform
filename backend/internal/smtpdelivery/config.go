@@ -2,6 +2,7 @@ package smtpdelivery
 
 import (
 	"net"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -18,6 +19,7 @@ type Config struct {
 	Username string
 	Password string
 	From     string
+	Origin   string
 }
 
 func FromEnvironment() (*Provider, error) {
@@ -30,12 +32,17 @@ func FromEnvironment() (*Provider, error) {
 	if err != nil {
 		return nil, errors.Wrap(domain.ErrEmailConfiguration, 0)
 	}
+	origin := os.Getenv("APP_ORIGIN")
+	if origin == "" {
+		origin = "https://climblive.app"
+	}
 	return New(Config{
 		Host:     host,
 		Port:     portNumber,
 		Username: username,
 		Password: password,
 		From:     from,
+		Origin:   origin,
 	})
 }
 
@@ -64,5 +71,21 @@ func (c Config) validate() (Config, error) {
 		return invalid()
 	}
 	c.From = from
+	u, err := url.Parse(c.Origin)
+	if err != nil || len(c.Origin) > 400 || u.Host == "" || u.User != nil || u.Path != "" || u.RawQuery != "" || u.ForceQuery || u.Fragment != "" || strings.ContainsAny(c.Origin, "\"\\") || strings.ContainsFunc(c.Origin, func(r rune) bool { return r < 33 || r > 126 }) {
+		return invalid()
+	}
+	local := strings.EqualFold(u.Hostname(), "localhost")
+	if ip := net.ParseIP(u.Hostname()); ip != nil {
+		local = ip.IsLoopback()
+	}
+	if u.Scheme != "https" && (u.Scheme != "http" || !local) {
+		return invalid()
+	}
+	host := strings.ToLower(u.Host)
+	if u.Scheme == "https" && u.Port() == "443" || u.Scheme == "http" && u.Port() == "80" {
+		host = strings.TrimSuffix(host, ":"+u.Port())
+	}
+	c.Origin = u.Scheme + "://" + host
 	return c, nil
 }

@@ -137,18 +137,13 @@ async function requestCode(page: Page, login = identity.email) {
     .getByRole("textbox", { name: "Email or existing username *", exact: true })
     .fill(login);
   await page.getByRole("button", { name: "Sign-in", exact: true }).click();
-  await expect(page.getByText(/A six-digit code was requested/)).toContainText(
-    login,
-  );
+  await expect(page.getByText(/A sign-in code was sent/)).toContainText(login);
 }
 
 async function verifyCode(page: Page) {
   await page
     .getByRole("textbox", { name: "Sign-in code *", exact: true })
     .fill("000123");
-  await page
-    .getByRole("button", { name: "Verify and sign in", exact: true })
-    .click();
 }
 
 test("email code establishes cookies; logout cannot silently recreate a session", async ({
@@ -180,20 +175,25 @@ test("email code establishes cookies; logout cannot silently recreate a session"
   expect(calls.verifications()).toBe(1);
 });
 
-test("canceling account replacement preserves anonymous competitor access", async ({
+test("anonymous access blocks sign-in until the device is reset", async ({
   page,
 }) => {
   const calls = await mockAuthentication(page, "anonymous");
-  await requestCode(page);
-  await expect(page.getByText(/Scorecard access/)).toBeVisible();
-  page.once("dialog", async (dialog) => {
-    expect(dialog.message()).toContain("scorecard access will not transfer");
-    await dialog.dismiss();
-  });
-  await verifyCode(page);
-  await expect(page.getByRole("alert")).toHaveText(
-    /anonymous scorecard access has been kept/,
-  );
+  await page.goto("/admin/");
+  await expect(
+    page.getByText(/This device has anonymous scorecard access/),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("textbox", {
+      name: "Email or existing username *",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Reset device", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Keep my access", exact: true })
+    .click();
+  expect(calls.codes()).toBe(0);
   expect(calls.verifications()).toBe(0);
   expect(
     (await page.context().cookies()).some(
@@ -202,14 +202,19 @@ test("canceling account replacement preserves anonymous competitor access", asyn
   ).toBe(true);
 });
 
-test("confirmed anonymous replacement requires verification", async ({
+test("resetting an anonymous device enables a fresh sign-in", async ({
   page,
 }) => {
   const calls = await mockAuthentication(page, "anonymous");
+  await page.goto("/admin/");
+  await page.getByRole("button", { name: "Reset device", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Reset and lose access", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Sign-in", exact: true }),
+  ).toBeVisible();
   await requestCode(page);
-  page.once("dialog", async (dialog) => {
-    await dialog.accept();
-  });
   await verifyCode(page);
   await expect(
     page.getByRole("button", { name: "Account profile" }),

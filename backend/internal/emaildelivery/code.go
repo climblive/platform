@@ -22,6 +22,7 @@ type Message struct {
 	Subject   string
 	Text      string
 	HTML      string
+	Code      string
 }
 
 //go:embed templates/code.txt
@@ -62,5 +63,6 @@ func CodeMessage(recipient, code string) (Message, error) {
 		Subject:   "Your ClimbLive sign-in code",
 		Text:      text.String(),
 		HTML:      html.String(),
+		Code:      code,
 	}, nil
 }

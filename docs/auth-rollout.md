@@ -358,7 +358,7 @@ Unused printed eight-digit links and manual entry still work for registration.
 - The secondary **Device options → Reset this device** action warns about anonymous
   access loss, revokes the active session, and clears its cookie without deleting
   competitors or results. Named sessions are also signed out. Admin email sign-in
-  warns before replacing anonymous scorecard access; it does not transfer roles.
+  blocks sign-in until the anonymous device is explicitly reset; it does not transfer roles.
 
 Competition transfer snapshots the competitor associations while holding the same
 competition lock as claims, then restores them transactionally with the tickets and
@@ -766,12 +766,16 @@ to avoid stranding those users or creating conflicting identities. Resolve impor
 conflicts manually; do not merge identities or manufacture verified addresses.
 
 Anonymous identities are never upgraded, merged, or granted the named identity's
-roles. The admin warns about access loss and requires confirmation before verifying
-when the current anonymous identity has scorecards. Cancel keeps that session.
+roles. The admin blocks sign-in while an anonymous session exists and offers an
+explicit, confirmed device reset. Cancel keeps that session. Six-digit code entry
+submits automatically, with `autocomplete="one-time-code"` for supported clients.
 Success always creates a new session ID/secret, revokes the replaced session in the
 same transaction, and invalidates its outstanding completion tokens. Existing
 competitors, results, old associations, and other devices' sessions are untouched.
 Named-account switching shows the current verified email and can be canceled.
+Sign-in emails include one top-level `OTP-Token` header with the six-digit code and
+the canonical, configured `APP_ORIGIN`, following `draft-goto-otp-token-01`.
+This remains an emerging draft; mail-client autofill support is not guaranteed.
 Remote organizer invitation acceptance still requires a verified-email identity and
 assigns only the explicitly invited organizer through the centralized role assigner.
 

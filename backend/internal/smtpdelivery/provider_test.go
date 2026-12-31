@@ -199,6 +199,8 @@ func TestSecureDelivery(t *testing.T) {
 			require.Equal(t, "<user@example.test>", message.Header.Get("To"))
 			require.NotEmpty(t, message.Header.Get("Date"))
 			require.NotEmpty(t, message.Header.Get("Message-ID"))
+			require.Equal(t, `"012345"; origin="https://climblive.app"`, message.Header.Get("OTP-Token"))
+			require.Len(t, message.Header["Otp-Token"], 1)
 			mediaType, params, err := mime.ParseMediaType(message.Header.Get("Content-Type"))
 			require.NoError(t, err)
 			require.Equal(t, "multipart/alternative", mediaType)
