@@ -221,6 +221,9 @@ func (uc *OrganizerUseCase) AcceptOrganizerInvite(ctx context.Context, inviteID 
 	if err != nil {
 		return errors.Wrap(err, 0)
 	}
+	if authentication.Identity.ID == (domain.IdentityID{}) || authentication.Identity.Email == "" {
+		return errors.Wrap(domain.ErrNotAuthorized, 0)
+	}
 
 	profile, err := uc.Repo.GetIdentityProfile(ctx, nil, authentication.Identity.ID)
 	if err != nil {

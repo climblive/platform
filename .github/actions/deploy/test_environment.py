@@ -16,6 +16,7 @@ class EnvironmentTest(unittest.TestCase):
             "APP_ORIGIN": "https://labs.example.test",
             "DB_PASSWORD": "database-fixture",
             "GRANT_SIGNING_KEY": base64.b64encode(bytes(32)).decode(),
+            "OTP_HASH_KEY": base64.b64encode(bytes([8]) * 32).decode(),
             "SMTP_HOST": "smtp.example.test",
             "SMTP_PORT": "587",
             "SMTP_USERNAME": "fixture-user",
@@ -34,12 +35,13 @@ class EnvironmentTest(unittest.TestCase):
         self.assertEqual(len(values), len(rendered.splitlines()))
         self.assertIn('GRANT_SIGNING_KEY="' + values["GRANT_SIGNING_KEY"] + '"\n', rendered)
 
-    def test_smtp_may_be_absent_in_pr07(self):
+    def test_smtp_is_required(self):
         values = self.fixture()
         for name in list(values):
             if name.startswith("SMTP_"):
                 del values[name]
-        self.assertIn('SMTP_PASSWORD=""\n', build_environment(values))
+        with self.assertRaises(ValueError):
+            build_environment(values)
 
     def test_invalid_settings_do_not_expose_values(self):
         for name, value in (
@@ -49,6 +51,8 @@ class EnvironmentTest(unittest.TestCase):
             ("SMTP_PORT", "25"),
             ("SMTP_HOST", ""),
             ("GRANT_SIGNING_KEY", "fixture-secret"),
+            ("OTP_HASH_KEY", "fixture-secret"),
+            ("OTP_HASH_KEY", base64.b64encode(bytes(32)).decode()),
         ):
             with self.subTest(name=name, value=value):
                 values = self.fixture()

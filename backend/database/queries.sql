@@ -26,14 +26,8 @@ SELECT * FROM identity WHERE email = ?;
 -- name: InsertIdentity :exec
 INSERT INTO identity (id, email, created_at) VALUES (?, ?, ?);
 
--- name: GetIdentityByCognitoUsername :one
-SELECT * FROM identity WHERE username = ? FOR UPDATE;
-
 -- name: GetIdentityByUsername :one
 SELECT * FROM identity WHERE username = ?;
--- name: BindCognitoSubject :execrows
-UPDATE identity SET cognito_subject = ? WHERE username = ? AND cognito_subject IS NULL;
-
 -- name: GetOrganizersByIdentity :many
 SELECT organizer.* FROM organizer JOIN identity_organizer ON identity_organizer.organizer_id = organizer.id
 WHERE identity_organizer.identity_id = ?;
@@ -465,3 +459,22 @@ LEFT JOIN competitor
     ON competitor.competition_id = competition.id AND competitor.disqualified = FALSE
 LEFT JOIN tick ON tick.competitor_id = competitor.id AND tick.competition_id = competition.id
 WHERE competition.archived_at IS NULL;
+
+-- name: EnsureEmailAuthLimit :exec
+INSERT INTO email_auth_limit (rate_key, window_start) VALUES (?, '2000-01-01')
+ON DUPLICATE KEY UPDATE rate_key = rate_key;
+
+-- name: LockEmailAuthLimit :one
+SELECT * FROM email_auth_limit WHERE rate_key = ? FOR UPDATE;
+
+-- name: StoreEmailAuthLimit :exec
+UPDATE email_auth_limit SET window_start = ?, issued = ?, verified = ?, last_issued_at = ? WHERE rate_key = ?;
+
+-- name: InsertEmailChallenge :exec
+INSERT INTO email_challenge (id, email, code_hash, context_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?);
+
+-- name: GetEmailChallenge :one
+SELECT * FROM email_challenge WHERE id = ? FOR UPDATE;
+
+-- name: UpdateEmailChallenge :exec
+UPDATE email_challenge SET failed_attempts = ?, consumed_at = ? WHERE id = ?;

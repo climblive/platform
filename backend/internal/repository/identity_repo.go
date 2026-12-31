@@ -98,44 +98,16 @@ func (d *Database) InsertIdentity(ctx context.Context, tx domain.Transaction, id
 	return nil
 }
 
-func (d *Database) GetIdentityByCognitoUsername(ctx context.Context, tx domain.Transaction, username string) (domain.CognitoIdentity, error) {
-	if tx == nil {
-		return domain.CognitoIdentity{}, errors.Wrap(domain.ErrInvalidData, 0)
-	}
-	record, err := d.WithTx(tx).GetIdentityByCognitoUsername(ctx, makeNullString(username))
+func (d *Database) GetIdentityByUsername(ctx context.Context, tx domain.Transaction, username string) (domain.Identity, error) {
+	record, err := d.WithTx(tx).GetIdentityByUsername(ctx, makeNullString(username))
 	if errors.Is(err, sql.ErrNoRows) {
-		return domain.CognitoIdentity{}, errors.Wrap(domain.ErrNotFound, 0)
+		return domain.Identity{}, errors.Wrap(domain.ErrNotFound, 0)
 	}
 	if err != nil {
-		return domain.CognitoIdentity{}, errors.Wrap(err, 0)
+		return domain.Identity{}, errors.Wrap(err, 0)
 	}
-	return domain.CognitoIdentity{
-		Identity: identityToDomain(record),
-		Username: record.Username.String,
-		Subject:  record.CognitoSubject.String,
-	}, nil
+	return identityToDomain(record), nil
 }
-
-func (d *Database) BindCognitoSubject(ctx context.Context, tx domain.Transaction, username, subject string) error {
-	if tx == nil || subject == "" {
-		return errors.Wrap(domain.ErrInvalidData, 0)
-	}
-	count, err := d.WithTx(tx).BindCognitoSubject(
-		ctx,
-		database.BindCognitoSubjectParams{
-			Username:       makeNullString(username),
-			CognitoSubject: makeNullString(subject),
-		},
-	)
-	if err != nil {
-		return errors.Wrap(domain.ErrNotAuthenticated, 0)
-	}
-	if count != 1 {
-		return errors.Wrap(domain.ErrNotAuthenticated, 0)
-	}
-	return nil
-}
-
 func (d *Database) HasIdentityAdmin(ctx context.Context, tx domain.Transaction, id domain.IdentityID) (bool, error) {
 	allowed, err := d.WithTx(tx).HasIdentityAdmin(ctx, id.String())
 	if err != nil {

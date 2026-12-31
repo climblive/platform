@@ -8,23 +8,34 @@ pnpm exec playwright install --with-deps
 
 ## Run tests
 
-No external account or Cognito credentials are needed. Build the local
+No external login account or mail provider credentials are needed. Build the local
 `climblive-api:latest` image first (`make test` does this).
 
-After migrations, `beforeAll` inserts a fictional verified-email identity and an
-opaque session hash into the disposable database. The random session secret stays
-in memory. The ordinary API creates the organizer, memberships and shared samples;
-no Cognito bridge, test login endpoint or production authentication bypass is used.
-Tests remain serial and share this data.
+The shared sample data is created through the API in `beforeAll`, after the API
+runs its database migrations. Tests remain serial and share this data.
 
-The API uses HTTPS at `https://localhost:8090`. The harness generates a one-day
-certificate for localhost and the CI Docker hostname. Axios trusts only that
-certificate; browser and health-check exceptions apply only to this disposable
-fixture. Secure cookies, hostname validation and application origin checks are
-unchanged. OpenSSL is required. `APP_ORIGIN` matches `BASE_URL`, including its port.
-
-This fictional fixture is not a production verified-email import recipe. Follow
-`docs/auth-rollout.md` for the real import and exact-membership review.
+The local API container runs with HTTPS at `https://localhost:8090`. The fixture
+generates an ephemeral one-day certificate/key for localhost and the CI Docker
+hostname. Only the disposable browser/health-check harness accepts that self-signed
+certificate; Axios explicitly trusts the generated certificate and validates its
+hostname. This does not disable SMTP certificate verification, expose a production
+auth bypass, or weaken application Secure cookies. OpenSSL is required locally.
+After migrations, the disposable database explicitly seeds a fictional verified-email
+identity with a retained username and opaque session hash. The fresh random secret is
+kept in memory by the seed client, never in environment variables or traces. It has
+no organizer/admin privileges until the normal API creates the test organizer.
+Synthetic SMTP configuration uses an `.invalid` hostname and is never contacted;
+this suite does not issue email codes. There is no API test-login or OTP bypass.
+Go use-case tests exercise OTP logic with mock repositories and the fake mail
+provider. SMTP tests separately use certificate-verified local TLS fixtures.
+The shared Go schema-parity migration test is retained as the only exception to
+the prohibition on migration/database integration tests. The container-backed
+browser suite remains separate from the offline checks below.
+Production still requires the authoritative verified-email import and exact-role
+review in `docs/auth-rollout.md`; never use this disposable fixture as an import recipe.
+The API container's `APP_ORIGIN` matches the HTTPS `BASE_URL`, including its port.
+Firefox, WebKit and Chromium can exercise unchanged Secure cookies on both local
+and CI hosts; seed requests forward the cookie explicitly.
 
 ```bash
 make test
@@ -40,28 +51,30 @@ These isolated builds retain development-mode telemetry behavior without HMR
 reloads that discard transient registration and recovery confirmations.
 
 These focused Chromium checks start the admin and scorecard preview servers from fresh development-mode builds automatically,
-mock the API/provider completely, and require no Cognito account, backend, or AWS
-access. They cover explicit callback-to-cookie conversion, no ordinary bearer
-injection, missing-import feedback, OAuth state validation, and no silent session
-recreation after logout or from legacy localStorage credentials.
+mock the API/delivery completely, and require no mail account, backend, or AWS
+access. They cover email/legacy-username → code sign-in, leading zeroes, HttpOnly context cookies,
+resend countdowns, errors/rates, sign-out before changing accounts, anonymous-loss confirmation,
+no bearer injection, and no silent session recreation after logout or from obsolete
+callback links/localStorage credentials.
 They also cover standard/basic competitor registration, cookie persistence,
 noncredential scorecard routes, claimed-ticket rejection, named-account display
-after external navigation, and reset without deleting results. No real Cognito,
+after external navigation, and reset without deleting results. No real mail provider,
 camera app, or physical-device checks are performed by this suite.
 
 Recovery coverage includes standard/basic external QR navigation, fragment removal,
 named-account reuse, explicit confirmation, transient cancellation/reload behavior,
 two anonymous browser contexts, errors/conflicts, and organizer-controlled static QR
 generation/expiry/regeneration and association revocation. These API mocks do not
-verify signatures; the Go JWT and real-MariaDB recovery tests cover signature/claim
-validation, session binding, transactional uniqueness, and revocation policies.
+verify signatures; Go JWT and use-case tests cover signature/claim validation,
+session binding, association conflicts, and revocation policies using mock repositories.
 
 The live scorecard suite seeds each existing participant with a separate anonymous
 session, then installs that participant’s cookie when opening an ID-based scorecard.
 Fresh-registration tests use untouched tickets without cookies. It no longer stores
 or restores registration codes from localStorage. Both normal and basic-mode
 scorecards use the same session API and independent ticket claims.
-The disposable API container uses a deterministic test-only `GRANT_SIGNING_KEY`.
+The disposable API container uses separate deterministic test-only `GRANT_SIGNING_KEY`
+and `OTP_HASH_KEY` values.
 The live suite exercises one original recovery grant on independent standard/basic
 devices. Traces and failure screenshots are disabled for the live scorecard suite
 to avoid recording cookie/grant credentials. Never use that fixture key in a deployed environment; see

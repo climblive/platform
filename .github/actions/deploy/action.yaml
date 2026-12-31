@@ -21,21 +21,24 @@ inputs:
   grant-signing-key:
     description: "Environment-specific base64 Ed25519 seed"
     required: true
+  otp-hash-key:
+    description: "Environment-specific base64 OTP HMAC key, separate from grant signing"
+    required: true
   smtp-host:
-    description: "SMTP provider hostname (all SMTP settings may be empty until email authentication is enabled)"
-    required: false
+    description: "SMTP provider hostname"
+    required: true
   smtp-port:
     description: "465 for implicit TLS or 587 for required STARTTLS"
-    required: false
+    required: true
   smtp-username:
     description: "SMTP authentication username"
-    required: false
+    required: true
   smtp-password:
     description: "SMTP authentication password"
-    required: false
+    required: true
   smtp-from:
     description: "Verified sender mailbox, without a display name"
-    required: false
+    required: true
 runs:
   using: "composite"
   steps:
@@ -48,6 +51,7 @@ runs:
         DB_PASSWORD: ${{ inputs.database-password }}
         APP_ORIGIN: ${{ inputs.app-origin }}
         GRANT_SIGNING_KEY: ${{ inputs.grant-signing-key }}
+        OTP_HASH_KEY: ${{ inputs.otp-hash-key }}
         SMTP_HOST: ${{ inputs.smtp-host }}
         SMTP_PORT: ${{ inputs.smtp-port }}
         SMTP_USERNAME: ${{ inputs.smtp-username }}

@@ -105,10 +105,24 @@ export class ApiClient {
     return z.array(competitorSchema).parse(result.data);
   };
 
-  signInCognito = async (token: string) => {
-    await this.axiosInstance.post("/auth/cognito", undefined, {
-      headers: { Authorization: `Bearer ${token}` },
-    });
+  requestEmailCode = async (email: string) => {
+    const result = await this.axiosInstance.post("/auth/email/code", { email });
+    return z
+      .object({
+        id: z.uuid(),
+        email: z.string(),
+        expiresAt: z.coerce.date(),
+        resendAt: z.coerce.date(),
+      })
+      .parse(result.data);
+  };
+
+  verifyEmailCode = async (input: {
+    email: string;
+    id: string;
+    code: string;
+  }) => {
+    await this.axiosInstance.post("/auth/email/verify", input);
   };
 
   logout = async () => {

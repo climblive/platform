@@ -37,8 +37,15 @@ export const currentIdentityQueryOptions = () => ({
 });
 
 export const sessionActions = (client: QueryClient) => {
-  const signIn = new MutationObserver(client, {
-    mutationFn: (token: string) => ApiClient.getInstance().signInCognito(token),
+  const requestCode = new MutationObserver(client, {
+    mutationFn: (email: string) =>
+      ApiClient.getInstance().requestEmailCode(email),
+    retry: false,
+    gcTime: 0,
+  });
+  const verifyCode = new MutationObserver(client, {
+    mutationFn: (input: { email: string; id: string; code: string }) =>
+      ApiClient.getInstance().verifyEmailCode(input),
     retry: false,
     gcTime: 0,
   });
@@ -54,8 +61,10 @@ export const sessionActions = (client: QueryClient) => {
   });
   return {
     anonymous: () => anonymous.mutate().finally(() => anonymous.reset()),
-    signIn: (token: string) =>
-      signIn.mutate(token).finally(() => signIn.reset()),
+    requestCode: (email: string) =>
+      requestCode.mutate(email).finally(() => requestCode.reset()),
+    verifyCode: (input: { email: string; id: string; code: string }) =>
+      verifyCode.mutate(input).finally(() => verifyCode.reset()),
     logout: () => logout.mutate().finally(() => logout.reset()),
   };
 };

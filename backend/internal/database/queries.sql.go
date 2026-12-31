@@ -52,23 +52,6 @@ func (q *Queries) AssignIdentityOrganizer(ctx context.Context, arg AssignIdentit
 	return err
 }
 
-const bindCognitoSubject = `-- name: BindCognitoSubject :execrows
-UPDATE identity SET cognito_subject = ? WHERE username = ? AND cognito_subject IS NULL
-`
-
-type BindCognitoSubjectParams struct {
-	CognitoSubject sql.NullString
-	Username       sql.NullString
-}
-
-func (q *Queries) BindCognitoSubject(ctx context.Context, arg BindCognitoSubjectParams) (int64, error) {
-	result, err := q.db.ExecContext(ctx, bindCognitoSubject, arg.CognitoSubject, arg.Username)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected()
-}
-
 const countCompetitors = `-- name: CountCompetitors :one
 SELECT COUNT(*)
 FROM competitor
@@ -169,6 +152,16 @@ DELETE FROM ticket WHERE competition_id = ?
 
 func (q *Queries) DeleteTicketsByCompetition(ctx context.Context, competitionID string) error {
 	_, err := q.db.ExecContext(ctx, deleteTicketsByCompetition, competitionID)
+	return err
+}
+
+const ensureEmailAuthLimit = `-- name: EnsureEmailAuthLimit :exec
+INSERT INTO email_auth_limit (rate_key, window_start) VALUES (?, '2000-01-01')
+ON DUPLICATE KEY UPDATE rate_key = rate_key
+`
+
+func (q *Queries) EnsureEmailAuthLimit(ctx context.Context, rateKey []byte) error {
+	_, err := q.db.ExecContext(ctx, ensureEmailAuthLimit, rateKey)
 	return err
 }
 
@@ -805,6 +798,26 @@ func (q *Queries) GetCompetitorsByIdentity(ctx context.Context, identityID strin
 	return items, nil
 }
 
+const getEmailChallenge = `-- name: GetEmailChallenge :one
+SELECT id, email, code_hash, context_hash, created_at, expires_at, failed_attempts, consumed_at FROM email_challenge WHERE id = ? FOR UPDATE
+`
+
+func (q *Queries) GetEmailChallenge(ctx context.Context, id string) (EmailChallenge, error) {
+	row := q.db.QueryRowContext(ctx, getEmailChallenge, id)
+	var i EmailChallenge
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.CodeHash,
+		&i.ContextHash,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.FailedAttempts,
+		&i.ConsumedAt,
+	)
+	return i, err
+}
+
 const getGlobalStats = `-- name: GetGlobalStats :one
 SELECT
     COUNT(DISTINCT competition.id) AS competitions,
@@ -831,7 +844,7 @@ func (q *Queries) GetGlobalStats(ctx context.Context) (GetGlobalStatsRow, error)
 }
 
 const getIdentity = `-- name: GetIdentity :one
-SELECT id, username, email, cognito_subject, created_at FROM identity WHERE id = ?
+SELECT id, username, email, created_at FROM identity WHERE id = ?
 `
 
 func (q *Queries) GetIdentity(ctx context.Context, id string) (Identity, error) {
@@ -841,31 +854,13 @@ func (q *Queries) GetIdentity(ctx context.Context, id string) (Identity, error) 
 		&i.ID,
 		&i.Username,
 		&i.Email,
-		&i.CognitoSubject,
-		&i.CreatedAt,
-	)
-	return i, err
-}
-
-const getIdentityByCognitoUsername = `-- name: GetIdentityByCognitoUsername :one
-SELECT id, username, email, cognito_subject, created_at FROM identity WHERE username = ? FOR UPDATE
-`
-
-func (q *Queries) GetIdentityByCognitoUsername(ctx context.Context, username sql.NullString) (Identity, error) {
-	row := q.db.QueryRowContext(ctx, getIdentityByCognitoUsername, username)
-	var i Identity
-	err := row.Scan(
-		&i.ID,
-		&i.Username,
-		&i.Email,
-		&i.CognitoSubject,
 		&i.CreatedAt,
 	)
 	return i, err
 }
 
 const getIdentityByEmail = `-- name: GetIdentityByEmail :one
-SELECT id, username, email, cognito_subject, created_at FROM identity WHERE email = ?
+SELECT id, username, email, created_at FROM identity WHERE email = ?
 `
 
 func (q *Queries) GetIdentityByEmail(ctx context.Context, email sql.NullString) (Identity, error) {
@@ -875,14 +870,13 @@ func (q *Queries) GetIdentityByEmail(ctx context.Context, email sql.NullString) 
 		&i.ID,
 		&i.Username,
 		&i.Email,
-		&i.CognitoSubject,
 		&i.CreatedAt,
 	)
 	return i, err
 }
 
 const getIdentityByUsername = `-- name: GetIdentityByUsername :one
-SELECT id, username, email, cognito_subject, created_at FROM identity WHERE username = ?
+SELECT id, username, email, created_at FROM identity WHERE username = ?
 `
 
 func (q *Queries) GetIdentityByUsername(ctx context.Context, username sql.NullString) (Identity, error) {
@@ -892,7 +886,6 @@ func (q *Queries) GetIdentityByUsername(ctx context.Context, username sql.NullSt
 		&i.ID,
 		&i.Username,
 		&i.Email,
-		&i.CognitoSubject,
 		&i.CreatedAt,
 	)
 	return i, err
@@ -1741,6 +1734,31 @@ func (q *Queries) InsertCompetitor(ctx context.Context, arg InsertCompetitorPara
 	return result.LastInsertId()
 }
 
+const insertEmailChallenge = `-- name: InsertEmailChallenge :exec
+INSERT INTO email_challenge (id, email, code_hash, context_hash, created_at, expires_at) VALUES (?, ?, ?, ?, ?, ?)
+`
+
+type InsertEmailChallengeParams struct {
+	ID          string
+	Email       string
+	CodeHash    []byte
+	ContextHash []byte
+	CreatedAt   time.Time
+	ExpiresAt   time.Time
+}
+
+func (q *Queries) InsertEmailChallenge(ctx context.Context, arg InsertEmailChallengeParams) error {
+	_, err := q.db.ExecContext(ctx, insertEmailChallenge,
+		arg.ID,
+		arg.Email,
+		arg.CodeHash,
+		arg.ContextHash,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
 const insertIdentity = `-- name: InsertIdentity :exec
 INSERT INTO identity (id, email, created_at) VALUES (?, ?, ?)
 `
@@ -1839,6 +1857,23 @@ func (q *Queries) LockCompetition(ctx context.Context, id string) (string, error
 	return id_2, err
 }
 
+const lockEmailAuthLimit = `-- name: LockEmailAuthLimit :one
+SELECT rate_key, window_start, issued, verified, last_issued_at FROM email_auth_limit WHERE rate_key = ? FOR UPDATE
+`
+
+func (q *Queries) LockEmailAuthLimit(ctx context.Context, rateKey []byte) (EmailAuthLimit, error) {
+	row := q.db.QueryRowContext(ctx, lockEmailAuthLimit, rateKey)
+	var i EmailAuthLimit
+	err := row.Scan(
+		&i.RateKey,
+		&i.WindowStart,
+		&i.Issued,
+		&i.Verified,
+		&i.LastIssuedAt,
+	)
+	return i, err
+}
+
 const lockTicketByCode = `-- name: LockTicketByCode :one
 SELECT id, number, competition_id, registration_code, competitor_id, created_at, claimed_at FROM ticket WHERE registration_code = ? FOR UPDATE
 `
@@ -1933,6 +1968,44 @@ type RevokeSessionParams struct {
 
 func (q *Queries) RevokeSession(ctx context.Context, arg RevokeSessionParams) error {
 	_, err := q.db.ExecContext(ctx, revokeSession, arg.RevokedAt, arg.ID)
+	return err
+}
+
+const storeEmailAuthLimit = `-- name: StoreEmailAuthLimit :exec
+UPDATE email_auth_limit SET window_start = ?, issued = ?, verified = ?, last_issued_at = ? WHERE rate_key = ?
+`
+
+type StoreEmailAuthLimitParams struct {
+	WindowStart  time.Time
+	Issued       int32
+	Verified     int32
+	LastIssuedAt sql.NullTime
+	RateKey      []byte
+}
+
+func (q *Queries) StoreEmailAuthLimit(ctx context.Context, arg StoreEmailAuthLimitParams) error {
+	_, err := q.db.ExecContext(ctx, storeEmailAuthLimit,
+		arg.WindowStart,
+		arg.Issued,
+		arg.Verified,
+		arg.LastIssuedAt,
+		arg.RateKey,
+	)
+	return err
+}
+
+const updateEmailChallenge = `-- name: UpdateEmailChallenge :exec
+UPDATE email_challenge SET failed_attempts = ?, consumed_at = ? WHERE id = ?
+`
+
+type UpdateEmailChallengeParams struct {
+	FailedAttempts int32
+	ConsumedAt     sql.NullTime
+	ID             string
+}
+
+func (q *Queries) UpdateEmailChallenge(ctx context.Context, arg UpdateEmailChallengeParams) error {
+	_, err := q.db.ExecContext(ctx, updateEmailChallenge, arg.FailedAttempts, arg.ConsumedAt, arg.ID)
 	return err
 }
 

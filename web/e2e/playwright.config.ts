@@ -2,8 +2,8 @@ import { defineConfig, devices } from "@playwright/test";
 
 export default defineConfig({
   timeout: 5 * 60 * 1_000,
-  testDir: "./tests",
   expect: { timeout: 15_000 },
+  testDir: "./tests",
   /* Run tests in files in parallel */
   fullyParallel: false,
   /* Fail the build on CI if you accidentally left test.only in the source code. */
@@ -18,9 +18,9 @@ export default defineConfig({
   use: {
     /* Base URL to use in actions like `await page.goto('/')`. */
     baseURL: process.env.BASE_URL || "https://localhost:8090",
+    ignoreHTTPSErrors: true,
 
     /* Retain traces for failed tests. See https://playwright.dev/docs/trace-viewer */
-    ignoreHTTPSErrors: true,
     trace: "retain-on-failure",
     screenshot: "only-on-failure",
     locale: "en-US",

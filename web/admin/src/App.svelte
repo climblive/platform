@@ -14,6 +14,7 @@
   import { writable } from "svelte/store";
   import { Authenticator } from "./authenticator.svelte";
   import Main from "./Main.svelte";
+  import EmailSignIn from "./components/EmailSignIn.svelte";
 
   const selectedOrganizer = writable<number | undefined>();
 
@@ -93,13 +94,7 @@
             <div class="logo">
               <FullLogo />
             </div>
-            <p>Sign in to manage your competition on ClimbLive.</p>
-            {#if authenticator.errorMessage}
-              <p role="alert">{authenticator.errorMessage}</p>
-            {/if}
-            <wa-button variant="neutral" onclick={authenticator.redirectLogin}>
-              Sign in
-            </wa-button>
+            <EmailSignIn />
           </section>
         </main>
       {:else}
@@ -132,12 +127,9 @@
   }
 
   section {
+    max-width: 28rem;
     margin-block-start: 25vh;
     margin-inline: auto;
-
-    & p {
-      margin-block-start: 0;
-    }
   }
 
   .logo {
