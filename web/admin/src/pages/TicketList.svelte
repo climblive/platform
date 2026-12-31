@@ -68,6 +68,13 @@
   {/if}
 </p>
 
+<wa-button
+  variant="brand"
+  href={`/admin/competitions/${competitionId}/devices`}
+>
+  <wa-icon slot="start" name="tablet-screen-button"></wa-icon>
+  Manage registration kiosks
+</wa-button>
 <ManualRegistrationQr {competitionId} />
 <RegistrationCapacity {competitionId} />
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Loading from "@/pages/Loading.svelte";
+  import DevicePairing from "@/pages/DevicePairing.svelte";
   import Recovery from "@/pages/Recovery.svelte";
   import DynamicRegistration from "@/pages/DynamicRegistration.svelte";
   import Start from "@/pages/Start.svelte";
@@ -68,6 +69,7 @@
     {:else}
       <EventsProvider>
         <Router>
+          <Route path="/kiosk"><DevicePairing /></Route>
           <Route path="/recover"><Recovery /></Route>
           <Route path="/register"><DynamicRegistration /></Route>
           <Route path="/scorecards/:competitorId/edit">

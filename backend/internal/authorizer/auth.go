@@ -18,6 +18,7 @@ type authenticationResult struct {
 }
 
 type authorizerRepository interface {
+	HasIdentityRegistrationGranter(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID, competitionID domain.CompetitionID) (bool, error)
 	HasIdentityCompetitor(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID, competitorID domain.CompetitorID) (bool, error)
 	HasIdentityAdmin(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID) (bool, error)
 	HasIdentityOrganizer(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID, organizerID domain.OrganizerID) (bool, error)

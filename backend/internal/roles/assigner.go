@@ -2,12 +2,15 @@ package roles
 
 import (
 	"context"
+	"time"
 
 	"github.com/climblive/platform/backend/internal/domain"
 	"github.com/go-errors/errors"
 )
 
 type Repository interface {
+	GetCompetition(ctx context.Context, tx domain.Transaction, id domain.CompetitionID) (domain.Competition, error)
+	AssignIdentityRegistrationGranter(ctx context.Context, tx domain.Transaction, association domain.IdentityRegistrationGranter) error
 	GetIdentity(ctx context.Context, tx domain.Transaction, id domain.IdentityID) (domain.Identity, error)
 	GetCompetitor(ctx context.Context, tx domain.Transaction, id domain.CompetitorID) (domain.Competitor, error)
 	GetOrganizer(ctx context.Context, tx domain.Transaction, id domain.OrganizerID) (domain.Organizer, error)
@@ -38,6 +41,32 @@ func (a *Assigner) Assign(ctx context.Context, tx domain.Transaction, identityID
 		}
 	}
 	switch role {
+	case domain.RegistrationGranterRole:
+		resource, ok := resource.(domain.Competition)
+		if !ok || resource.ID == (domain.CompetitionID{}) {
+			return errors.Wrap(domain.ErrNotAllowed, 0)
+		}
+		competition, err := a.Repo.GetCompetition(ctx, tx, resource.ID)
+		if err != nil {
+			return errors.Wrap(err, 0)
+		}
+		expiry, err := domain.RegistrationDeviceExpiry(competition)
+		if err != nil {
+			return errors.Wrap(err, 0)
+		}
+		if err := a.Repo.AssignIdentityRegistrationGranter(
+			ctx,
+			tx,
+			domain.IdentityRegistrationGranter{
+				IdentityID:    identityID,
+				CompetitionID: competition.ID,
+				CreatedAt:     time.Now().UTC(),
+				ExpiresAt:     expiry,
+				RevokedAt:     time.Time{},
+			},
+		); err != nil {
+			return errors.Wrap(err, 0)
+		}
 	case domain.CompetitorRole:
 		resource, ok := resource.(domain.Competitor)
 		if !ok || resource.ID <= 0 {

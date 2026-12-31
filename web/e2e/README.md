@@ -78,6 +78,14 @@ participants using one real original JWT and reopens their cookie-authenticated
 scorecards, without ticket calls or credential traces. Real-camera and live
 environment validation remain pending.
 
+Device-pairing checks cover separate organizer/kiosk pages, automatic dedicated-session
+setup after session checks, and personal-session rejection without pairing or reset,
+approval polling, persistent-session reload, naming, remote revocation and the shared
+manual registration QR's expiry without rotation. Go use-case tests cover code
+consumption, scoped authorization, rate-limit decisions, session rechecks,
+lifecycle limits and transfer orchestration using mock repositories.
+Physical-device, gym-network and labs/production gates remain pending.
+
 The live scorecard suite seeds each existing participant with a separate anonymous
 session, then installs that participant’s cookie when opening an ID-based scorecard.
 Fresh-registration tests use untouched tickets without cookies. It no longer stores

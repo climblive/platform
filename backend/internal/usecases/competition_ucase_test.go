@@ -1094,6 +1094,15 @@ func TestTransferCompetition(t *testing.T) {
 			nil,
 		).Maybe()
 		mockedRepo.On(
+			"GetRegistrationGranters",
+			mock.Anything,
+			mockedTx,
+			fakedCompetitionID,
+		).Return(
+			[]domain.IdentityRegistrationGranter{},
+			nil,
+		).Maybe()
+		mockedRepo.On(
 			"DeleteTicketsByCompetition",
 			mock.Anything,
 			mockedTx,
