@@ -19,6 +19,7 @@ export { default as SaveIndicator } from "./SaveIndicator.svelte";
 export { default as Score } from "./Score.svelte";
 export { default as ScoreboardProvider } from "./ScoreboardProvider.svelte";
 export { default as SplashScreen } from "./SplashScreen.svelte";
+export { default as ResetDeviceDialog } from "./ResetDeviceDialog.svelte";
 export { importNativeStyles } from "./styles";
 export { default as Table } from "./Table.svelte";
 export type { ColumnDefinition } from "./Table.svelte";

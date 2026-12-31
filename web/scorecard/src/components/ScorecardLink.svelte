@@ -6,6 +6,7 @@
   } from "@climblive/lib/queries";
   import { CompetitorName, Score } from "@climblive/lib/components";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
+  import { format } from "date-fns";
   import { ordinalSuperscript } from "@climblive/lib/utils";
   const {
     competitor,
@@ -33,15 +34,21 @@
     /> · {category?.name ?? "Category"}
   </p>
   <footer>
-    <span>
-      <Score value={competitor.result?.score ?? "–"} />
+    <span class="result">
+      <span>
+        <Score value={competitor.result?.score ?? "–"} />
+      </span>
+      <span aria-hidden="true"> / </span>
+      <span>
+        {#if competitor.result?.placement}{competitor.result.placement}<sup>
+            {ordinalSuperscript(competitor.result.placement)}
+          </sup>{:else}–{/if}
+      </span>
     </span>
-    <span aria-hidden="true"> / </span>
-    <span>
-      {#if competitor.result?.placement}{competitor.result.placement}<sup>
-          {ordinalSuperscript(competitor.result.placement)}
-        </sup>{:else}–{/if}
-    </span>
+    {#if competition.data}
+      {@const date = competition.data.timeBegin ?? competition.data.created}
+      <time datetime={date.toISOString()}>{format(date, "d MMM yyyy")}</time>
+    {/if}
   </footer>
 </article>
 
@@ -60,8 +67,19 @@
     font-size: var(--wa-font-size-m);
   }
   footer {
+    justify-content: space-between;
     display: flex;
     gap: var(--wa-space-2xs);
+  }
+  .result {
+    display: inline-flex;
+    gap: var(--wa-space-2xs);
+  }
+  time {
+    font-size: var(--wa-font-size-xs);
+    color: var(--wa-color-text-quiet);
+    align-self: center;
+    white-space: nowrap;
   }
   p {
     margin: 0;

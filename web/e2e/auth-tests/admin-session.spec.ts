@@ -190,9 +190,7 @@ test("anonymous access blocks sign-in until the device is reset", async ({
     }),
   ).toHaveCount(0);
   await page.getByRole("button", { name: "Reset device", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Keep my access", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(calls.codes()).toBe(0);
   expect(calls.verifications()).toBe(0);
   expect(

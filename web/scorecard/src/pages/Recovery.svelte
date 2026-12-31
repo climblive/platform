@@ -6,6 +6,7 @@
   import { onMount } from "svelte";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
+  import "@awesome.me/webawesome/dist/components/callout/callout.js";
 
   let { basic = false }: { basic?: boolean } = $props();
   const actions = recoveryActions(useQueryClient());
@@ -105,13 +106,10 @@
     {:else}
       <p>Access will be added to this device’s current anonymous identity.</p>
     {/if}
-    <p>
-      Confirm only if the organizer intended to give you access to this
-      scorecard. Existing results and other devices’ access will be kept.
-    </p>
-    <p>
-      Confirm before {confirmation.completion.expiresAt.toLocaleTimeString()}.
-    </p>
+    <wa-callout variant="warning">
+      <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+      Confirm only if the organizer intended to give you access to this scorecard.
+    </wa-callout>
     {#if basic}
       <button onclick={confirm} disabled={pending}>
         Confirm and open scorecard

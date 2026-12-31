@@ -281,6 +281,15 @@ test("cancel discards registration and a same-document rescan strips credentials
 test("organizers manually generate and regenerate registration QR without rotation", async ({
   page,
 }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (value: string) => {
+          Object.assign(window, { copiedGrant: value });
+        },
+      },
+    });
+  });
   let issues = 0;
   await page.clock.install({ time: now });
   await page.route("**/api/**", async (route) => {
@@ -345,6 +354,16 @@ test("organizers manually generate and regenerate registration QR without rotati
     "value",
     `http://localhost:4174/register#grant=${grant}-1`,
   );
+  await page.getByRole("button", { name: "Copy link", exact: true }).click();
+  await page.clock.runFor(1500);
+  expect(
+    await page.evaluate(
+      () => (window as unknown as { copiedGrant: string }).copiedGrant,
+    ),
+  ).toBe(`http://localhost:4174/register#grant=${grant}-1`);
+  await expect(
+    page.getByRole("dialog", { name: "Dynamic registration QR", exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole("progressbar", { name: "Registration QR time remaining" }),
   ).toBeVisible();
@@ -358,6 +377,12 @@ test("organizers manually generate and regenerate registration QR without rotati
     page.getByText("This QR code has expired.", { exact: false }),
   ).toBeVisible();
   await expect(qr).toHaveCount(0);
+  await expect(
+    page.locator('wa-dialog[label="Dynamic registration QR"] wa-progress-bar'),
+  ).toHaveCount(0);
+  await expect(
+    page.getByText("Anyone with this code can register", { exact: false }),
+  ).toHaveCount(0);
   expect(issues).toBe(1);
   await page.getByRole("button", { name: "Regenerate", exact: true }).click();
   await expect(qr).toHaveAttribute(

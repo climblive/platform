@@ -1,6 +1,7 @@
 import { MutationObserver, type QueryClient } from "@tanstack/svelte-query";
 import { ApiClient } from "../Api";
 import { isAxiosError } from "axios";
+import { getCompetitionQueryOptions } from "./competitions";
 
 export const resolveCurrentIdentity = async (client: QueryClient) => {
   try {
@@ -13,9 +14,34 @@ export const resolveCurrentIdentity = async (client: QueryClient) => {
   }
 };
 
-export const myScorecardsQueryOptions = () => ({
+export const myScorecardsQueryOptions = (client: QueryClient) => ({
   queryKey: ["my-scorecards"],
-  queryFn: () => ApiClient.getInstance().getMyScorecards(),
+  queryFn: async () => {
+    const scorecards = await ApiClient.getInstance().getMyScorecards();
+    const competitions = await Promise.allSettled(
+      [...new Set(scorecards.map(({ competitionId }) => competitionId))].map(
+        (id) => client.fetchQuery(getCompetitionQueryOptions(id)),
+      ),
+    );
+    const dates = new Map(
+      competitions.flatMap((result) =>
+        result.status === "fulfilled"
+          ? [
+              [
+                result.value.id,
+                (result.value.timeBegin ?? result.value.created).getTime(),
+              ] as const,
+            ]
+          : [],
+      ),
+    );
+    return [...scorecards].sort(
+      (a, b) =>
+        (dates.get(b.competitionId) ?? b.entered?.getTime() ?? 0) -
+          (dates.get(a.competitionId) ?? a.entered?.getTime() ?? 0) ||
+        b.id - a.id,
+    );
+  },
   staleTime: 0,
   retry: false,
 });

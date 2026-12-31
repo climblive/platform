@@ -195,7 +195,7 @@ func TestSecureDelivery(t *testing.T) {
 			require.NotContains(t, strings.Join(report.plaintext, "\n"), "MAIL")
 			message, err := mail.ReadMessage(strings.NewReader(report.body))
 			require.NoError(t, err)
-			require.Equal(t, "Your ClimbLive sign-in code", message.Header.Get("Subject"))
+			require.Equal(t, "Your ClimbLive verification code", message.Header.Get("Subject"))
 			require.Equal(t, "<user@example.test>", message.Header.Get("To"))
 			require.NotEmpty(t, message.Header.Get("Date"))
 			require.NotEmpty(t, message.Header.Get("Message-ID"))

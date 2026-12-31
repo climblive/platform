@@ -25,6 +25,7 @@
   import RegistrationDeviceRow from "@/components/RegistrationDeviceRow.svelte";
 
   const { competitionId }: { competitionId: string } = $props();
+  const formId = $props.id();
   const competition = $derived(getCompetitionQuery(competitionId));
   const categories = $derived(getCategoriesQuery(competitionId));
   const devices = $derived(registrationDevicesQuery(competitionId));
@@ -116,6 +117,18 @@
   };
 </script>
 
+{#snippet addButton()}
+  <wa-button
+    class="add-kiosk"
+    onclick={() => {
+      error = "";
+      open = true;
+    }}
+  >
+    <wa-icon slot="start" name="plus"></wa-icon>Add kiosk
+  </wa-button>
+{/snippet}
+
 {#snippet deviceName(device: RegistrationDevice)}{device.name}{/snippet}
 {#snippet deviceStatus(device: RegistrationDevice)}<wa-badge
     variant={device.revokedAt
@@ -137,18 +150,14 @@
     {device}
   />{/snippet}
 
+<p class="description">
+  Pair a dedicated kiosk like an iPad so competitors can scan a shared QR code
+  to register for this competition.
+</p>
 {#if warning}<wa-callout variant="warning">
     <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>{warning}
   </wa-callout>{/if}
-<wa-button
-  class="add-kiosk"
-  onclick={() => {
-    error = "";
-    open = true;
-  }}
->
-  <wa-icon slot="start" name="plus"></wa-icon>Add kiosk
-</wa-button>
+{#if devices.data?.length}{@render addButton()}{/if}
 <wa-dialog label="Add kiosk" {open} onwa-after-hide={() => (open = false)}>
   <p>
     On a separate kiosk device, like an iPad, open <a
@@ -159,7 +168,7 @@
       {location.origin}/kiosk
     </a>. Enter its pairing code below.
   </p>
-  <form onsubmit={approve}>
+  <form id={formId} onsubmit={approve}>
     <wa-otp-input
       name="code"
       label="Pairing code"
@@ -177,20 +186,28 @@
       required
       maxlength="64"
     ></wa-input>
-    <wa-button type="submit" variant="brand" loading={pending}>
-      Approve registration kiosk
-    </wa-button>
     {#if error}<wa-callout variant="warning" role="alert">
         <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>{error}
       </wa-callout>{/if}
   </form>
   <wa-button
     slot="footer"
+    size="s"
     appearance="plain"
     disabled={pending}
     onclick={() => (open = false)}
   >
     Cancel
+  </wa-button>
+  <wa-button
+    slot="footer"
+    size="s"
+    type="submit"
+    form={formId}
+    variant="brand"
+    loading={pending}
+  >
+    Approve registration kiosk
   </wa-button>
 </wa-dialog>
 {#if message}<p role="status">{message}</p>{/if}
@@ -200,8 +217,10 @@
 {:else if devices.isPending}<p>Loading devices…</p>
 {:else if !devices.data?.length}<EmptyState
     title="No registration kiosks"
-    description="Pair a dedicated kiosk to let competitors scan and register throughout the competition."
-  />
+    description="Pair a dedicated kiosk like an iPad to let competitors scan and register throughout the competition."
+  >
+    {#snippet actions()}{@render addButton()}{/snippet}
+  </EmptyState>
 {:else}<Table
     {columns}
     data={devices.data}
@@ -225,5 +244,8 @@
   wa-callout,
   .add-kiosk {
     margin-block-end: var(--wa-space-m);
+  }
+  .description {
+    color: var(--wa-color-text-quiet);
   }
 </style>

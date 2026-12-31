@@ -3,12 +3,13 @@
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { FullLogo, SplashScreen } from "@climblive/lib/components";
   import { myScorecardsQueryOptions } from "@climblive/lib/queries";
-  import { createQuery } from "@tanstack/svelte-query";
+  import { createQuery, useQueryClient } from "@tanstack/svelte-query";
   import ResetDevice from "@/components/ResetDevice.svelte";
   import ScorecardLink from "@/components/ScorecardLink.svelte";
 
   let showSplash = $state(true);
-  const scorecards = createQuery(myScorecardsQueryOptions);
+  const client = useQueryClient();
+  const scorecards = createQuery(() => myScorecardsQueryOptions(client));
 </script>
 
 {#if showSplash}<SplashScreen onComplete={() => (showSplash = false)} />
@@ -48,6 +49,7 @@
     margin-block-end: var(--wa-space-m);
   }
   h1 {
+    margin-block-end: 0;
     font-size: var(--wa-font-size-l);
   }
   .scorecards {

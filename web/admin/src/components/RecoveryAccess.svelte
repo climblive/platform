@@ -108,39 +108,44 @@
 <wa-dialog
   label="Restore competitor access"
   {open}
-  onwa-after-hide={() => {
+  onwa-after-hide={(event: Event) => {
+    if (event.target !== event.currentTarget) {
+      return;
+    }
     open = false;
     grant = undefined;
   }}
 >
-  <wa-callout variant="warning">
-    <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
-    Verify the recipient before showing a recovery QR. Anyone with the code can restore
-    access during its two-minute lifetime. Multiple devices may scan it.
-  </wa-callout>
-  {#if error}<wa-callout variant="warning" role="alert">
-      {error}
-    </wa-callout>{/if}
-  {#if grant}
-    {#if expired}
-      <wa-callout variant="warning">
-        This QR code has expired. Generate another code manually if needed.
-      </wa-callout>
-    {:else}
-      {#key grant.token}<GrantQr
-          token={grant.token}
-          path="/recover"
-          label="Competitor recovery QR code"
-        />{/key}
-    {/if}
-    <wa-progress-bar
-      value={Math.max(
-        0,
-        Math.min(100, (grant.expiresAt.getTime() - now) / 1200),
-      )}
-      label="Recovery QR time remaining"
-    ></wa-progress-bar>
-  {:else if pending}<p role="status">Generating recovery QR…</p>{/if}
+  <div class="qr-content">
+    {#if !expired}<wa-callout variant="warning">
+        <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+        Verify the recipient before showing a recovery QR. Anyone with the code can
+        restore access during its two-minute lifetime. Multiple devices may scan it.
+      </wa-callout>{/if}
+    {#if error}<wa-callout variant="warning" role="alert">
+        {error}
+      </wa-callout>{/if}
+    {#if grant}
+      {#if expired}
+        <wa-callout variant="warning">
+          This QR code has expired. Generate another code manually if needed.
+        </wa-callout>
+      {:else}
+        {#key grant.token}<GrantQr
+            token={grant.token}
+            path="/recover"
+            label="Competitor recovery QR code"
+          />{/key}
+        <wa-progress-bar
+          value={Math.max(
+            0,
+            Math.min(100, (grant.expiresAt.getTime() - now) / 1200),
+          )}
+          label="Recovery QR time remaining"
+        ></wa-progress-bar>
+      {/if}
+    {:else if pending}<p role="status">Generating recovery QR…</p>{/if}
+  </div>
   <wa-button slot="footer" onclick={generate} loading={pending}>
     Regenerate
   </wa-button>
@@ -199,8 +204,14 @@
 
 <style>
   wa-progress-bar {
+    --track-height: var(--wa-space-2xs);
     display: block;
     width: 100%;
+  }
+  .qr-content {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wa-space-m);
   }
   wa-dialog {
     --width: calc(384px + 2 * var(--wa-space-l));

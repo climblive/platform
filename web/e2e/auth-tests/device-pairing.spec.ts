@@ -214,10 +214,14 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
     organizer.getByText("Registration kiosk paired.", { exact: true }),
   ).toContainText("Registration kiosk paired");
   await kiosk.clock.runFor(3500);
+  await kiosk.getByRole("button", { name: "Not now", exact: true }).click();
   await expect(
     kiosk.getByRole("heading", { name: competition.name, exact: true }),
   ).toBeVisible();
   await kiosk.reload();
+  await expect(
+    kiosk.getByRole("dialog", { name: "Use fullscreen mode", exact: true }),
+  ).toHaveCount(0);
   await expect(
     kiosk.getByRole("heading", { name: competition.name, exact: true }),
   ).toBeVisible();
@@ -371,6 +375,8 @@ test("kiosk clears disconnected, stale and expired codes, reconnects and cleans 
     }
   });
   await page.goto("http://localhost:4175/kiosk");
+  await page.getByRole("button", { name: "Not now", exact: true }).click();
+  await page.clock.runFor(350);
   await expect(page.locator("[data-qr-value]")).toHaveCount(1);
   expect(
     await page.evaluate(
@@ -378,10 +384,22 @@ test("kiosk clears disconnected, stale and expired codes, reconnects and cleans 
         (window as unknown as { kioskWakeRequests: number }).kioskWakeRequests,
     ),
   ).toBe(1);
-  await page.getByRole("button", { name: "Not now", exact: true }).click();
   await expect(
     page.getByRole("button", { name: "Enter fullscreen", exact: true }),
   ).toBeVisible();
+  await page
+    .getByRole("button", { name: "Enter fullscreen", exact: true })
+    .click();
+  await expect(
+    page.getByRole("button", { name: "Release kiosk", exact: true }),
+  ).toHaveCount(0);
+  await page.evaluate(() => document.exitFullscreen());
+  await expect(
+    page.getByRole("button", { name: "Release kiosk", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("dialog", { name: "Use fullscreen mode", exact: true }),
+  ).not.toBeVisible();
   await expect(page.locator("html")).toHaveClass(/wa-light/);
   for (const [name, width, height] of [
     ["desktop", 1280, 900],

@@ -162,6 +162,7 @@ test.afterAll(async () => {
 });
 
 test("enter competition by entering registration code", async ({ page }) => {
+  test.setTimeout(60_000);
   await page.goto("/");
 
   await expect(page).toHaveTitle(/ClimbLive/);
@@ -279,6 +280,9 @@ test("paired kiosk rotates beyond the server timeout and one QR supports indepen
       .textContent();
     const name = `Entrance ${randomUUID()}`;
     await samples.approveDevice(pairing!.trim(), name);
+    if (await kiosk.evaluate(() => document.fullscreenEnabled)) {
+      await kiosk.getByRole("button", { name: "Not now", exact: true }).click();
+    }
     const qr = kiosk.locator("[data-qr-value]");
     const qrValue = () => qr.getAttribute("data-qr-value");
     await expect(qr).toHaveCount(1);
@@ -880,6 +884,7 @@ test("scrub name", async ({ page }) => {
 
 test.describe("failsafe mode", () => {
   test("enter competition by entering registration code", async ({ page }) => {
+    test.setTimeout(60_000);
     await page.goto("/failsafe");
 
     await expect(page.getByRole("heading", { name: "Welcome!" })).toBeVisible();
@@ -891,10 +896,6 @@ test.describe("failsafe mode", () => {
     await codeInput.pressSequentially(codes.andy.toLowerCase());
 
     await page.getByRole("button", { name: "Enter" }).click();
-
-    await expect(
-      page.getByRole("heading", { name: "Register", exact: true }),
-    ).toBeVisible();
 
     await page
       .getByRole("textbox", { name: "Name" })

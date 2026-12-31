@@ -6,7 +6,13 @@
     value,
     label,
     size = 384,
-  }: { value: string; label: string; size?: number } = $props();
+    printed = false,
+  }: {
+    value: string;
+    label: string;
+    size?: number;
+    printed?: boolean;
+  } = $props();
 </script>
 
 <span class="qr" style:max-width={`${size}px`}>
@@ -19,12 +25,13 @@
     margin={4}
     shape="circle"
     errorCorrectionLevel="Q"
+    logo={printed ? logo : undefined}
     anchorOuterFill="#000000"
     moduleFill="#000000"
     anchorInnerFill="#ea384c"
     style="background: white; width: 100%; height: auto; display: block;"
   />
-  <img src={logo} alt="" />
+  {#if !printed}<img src={logo} alt="" />{/if}
 </span>
 
 <style>
@@ -36,8 +43,8 @@
   }
   img {
     position: absolute;
-    width: 6%;
-    height: 6%;
+    width: 12%;
+    height: 12%;
     padding: 1%;
     background: white;
     left: 50%;

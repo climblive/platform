@@ -8,6 +8,7 @@
 </script>
 
 <BrandedQr
+  printed
   value={`${location.origin}/${registrationCode}`}
   size={width}
   label="Ticket registration QR code"

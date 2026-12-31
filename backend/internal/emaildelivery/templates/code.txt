@@ -1,4 +1,4 @@
-Your ClimbLive sign-in code is:
+Your ClimbLive verification code is:
 
 {{.Code}}
 

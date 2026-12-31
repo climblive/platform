@@ -11,7 +11,7 @@ func TestCodeMessage(t *testing.T) {
 	message, err := CodeMessage("LocalPart@EXAMPLE.TEST", "012345")
 	require.NoError(t, err)
 	require.Equal(t, "LocalPart@example.test", message.Recipient)
-	require.Equal(t, "Your ClimbLive sign-in code", message.Subject)
+	require.Equal(t, "Your ClimbLive verification code", message.Subject)
 	require.Equal(t, "012345", message.Code)
 	for _, body := range []string{message.Text, message.HTML} {
 		require.Contains(t, body, "012345")

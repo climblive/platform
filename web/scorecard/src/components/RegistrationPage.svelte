@@ -1,7 +1,10 @@
 <script lang="ts">
   import RegistrationForm from "@/forms/RegistrationForm.svelte";
   import BasicRegistrationForm from "@/forms/BasicRegistrationForm.svelte";
-  import { CompetitionStateProvider } from "@climblive/lib/components";
+  import {
+    CompetitionStateProvider,
+    SplashScreen,
+  } from "@climblive/lib/components";
   import {
     getCategoriesQuery,
     getCompetitionQuery,
@@ -35,6 +38,7 @@
   const competition = $derived(getCompetitionQuery(competitionId));
   const categories = $derived(getCategoriesQuery(competitionId));
   let now = $state(Date.now());
+  let showSplash = $state(true);
   onMount(() => {
     const timer = setInterval(() => {
       now = Date.now();
@@ -60,61 +64,64 @@
   </wa-callout>
 {/snippet}
 
-<section>
-  {#if competition.isError || categories.isError}
-    <p role="alert">
-      Unable to load registration details. Check your connection and try again.
-    </p>
-    {@render extraActions?.()}
-  {:else if competition.data && categories.data}
-    <h1>{competition.data.name}</h1>
-    {#if email}<p class="message">Registering as {email}</p>{/if}
-    {#if error}<p class="message" role="alert">{error}</p>{/if}
-    {#if tooLate}<wa-callout class="message" variant="warning">
-        <wa-icon slot="icon" name="clock"></wa-icon>
-        <strong>Registration is no longer possible</strong><br />All categories
-        have ended.
-      </wa-callout>{/if}
-    {#if basic}
-      <BasicRegistrationForm
-        {competitionId}
-        {submit}
-        {pending}
-        {now}
-        disabled={disabled || tooLate}
-        callout={retentionCallout}
-        children={extraActions}
-      />
-    {:else}
-      <CompetitionStateProvider {competitionId}>
-        {#snippet children({ competitionState })}
-          <RegistrationForm
-            {competitionId}
-            {submit}
-            {now}
-            data={{}}
-            {competitionState}
-            callout={retentionCallout}
-            disabled={disabled || tooLate || pending}
-          >
-            <wa-button
-              size="s"
-              type="submit"
-              variant="neutral"
-              appearance="accent"
-              loading={pending}
-              disabled={disabled || tooLate || competitionState === "ENDED"}
+{#if showSplash}<SplashScreen onComplete={() => (showSplash = false)} />{:else}
+  <section>
+    {#if competition.isError || categories.isError}
+      <p role="alert">
+        Unable to load registration details. Check your connection and try
+        again.
+      </p>
+      {@render extraActions?.()}
+    {:else if competition.data && categories.data}
+      <h1>{competition.data.name}</h1>
+      {#if email}<p class="message">Registering as {email}</p>{/if}
+      {#if error}<p class="message" role="alert">{error}</p>{/if}
+      {#if tooLate}<wa-callout class="message" variant="warning">
+          <wa-icon slot="icon" name="clock"></wa-icon>
+          <strong>Registration is no longer possible</strong><br />All
+          categories have ended.
+        </wa-callout>{/if}
+      {#if basic}
+        <BasicRegistrationForm
+          {competitionId}
+          {submit}
+          {pending}
+          {now}
+          disabled={disabled || tooLate}
+          callout={retentionCallout}
+          children={extraActions}
+        />
+      {:else}
+        <CompetitionStateProvider {competitionId}>
+          {#snippet children({ competitionState })}
+            <RegistrationForm
+              {competitionId}
+              {submit}
+              {now}
+              data={{}}
+              {competitionState}
+              callout={retentionCallout}
+              disabled={disabled || tooLate || pending}
             >
-              Register
-            </wa-button>
-            {@render extraActions?.()}
-          </RegistrationForm>
-        {/snippet}
-      </CompetitionStateProvider>
-    {/if}
-  {:else}<p class="message" role="status">Loading registration…</p>
-    {@render extraActions?.()}{/if}
-</section>
+              <wa-button
+                size="s"
+                type="submit"
+                variant="neutral"
+                appearance="accent"
+                loading={pending}
+                disabled={disabled || tooLate || competitionState === "ENDED"}
+              >
+                Register
+              </wa-button>
+              {@render extraActions?.()}
+            </RegistrationForm>
+          {/snippet}
+        </CompetitionStateProvider>
+      {/if}
+    {:else}<p class="message" role="status">Loading registration…</p>
+      {@render extraActions?.()}{/if}
+  </section>
+{/if}
 
 <style>
   section {

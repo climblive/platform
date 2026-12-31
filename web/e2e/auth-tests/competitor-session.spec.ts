@@ -90,6 +90,16 @@ async function mockScorecard(
           ? {
               json: claimed
                 ? [
+                    ...(scrubbed
+                      ? [
+                          {
+                            ...scorecardCompetitor,
+                            id: scorecardCompetitor.id + 1000,
+                            competitionId:
+                              "00000000-0000-4000-8000-000000000002",
+                          },
+                        ]
+                      : []),
                     {
                       ...scorecardCompetitor,
                       ...(scrubbed ? { scrubbedAt: now.toISOString() } : {}),
@@ -129,6 +139,22 @@ async function mockScorecard(
       await route.fulfill({ status: 201, json: scorecardCompetitor });
     } else {
       const responses = new Map([
+        [
+          "/api/competitions/00000000-0000-4000-8000-000000000002",
+          {
+            ...competition,
+            id: "00000000-0000-4000-8000-000000000002",
+            name: "Earlier Competition",
+            timeBegin: new Date(now.getTime() - 86_400_000).toISOString(),
+          },
+        ],
+        [
+          "/api/competitions/00000000-0000-4000-8000-000000000002/categories",
+          categories.map((category) => ({
+            ...category,
+            competitionId: "00000000-0000-4000-8000-000000000002",
+          })),
+        ],
         [`/api/competitions/${competition.id}`, competition],
         [`/api/competitions/${competition.id}/categories`, categories],
         [`/api/competitions/${competition.id}/problems`, problems],
@@ -292,8 +318,20 @@ test("reset warns, revokes the cookie and does not delete results", async ({
   ).toBeVisible();
   await expect(page.getByText(/Unknown Crusher/)).toBeVisible();
   await expect(
-    page.getByText(scorecardCompetitor.name, { exact: true }),
+    page
+      .locator(".scorecards article")
+      .first()
+      .getByText(scorecardCompetitor.name, { exact: true }),
   ).toHaveCount(0);
+  await expect(page.locator(".scorecards a").first()).toHaveAttribute(
+    "href",
+    `/scorecards/${scorecardCompetitor.id}`,
+  );
+  await expect(page.locator(".scorecards a").last()).toHaveAttribute(
+    "href",
+    `/scorecards/${scorecardCompetitor.id + 1000}`,
+  );
+  await expect(page.getByText("13 Jun 2026", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({
     path: ".local/scorecards-mobile.png",
@@ -307,6 +345,9 @@ test("reset warns, revokes the cookie and does not delete results", async ({
   await expect(
     page.locator('wa-dialog[label="Reset this device?"]'),
   ).toContainText("Resetting is not recommended");
+  await expect(
+    page.locator('wa-dialog[label="Reset this device?"] wa-callout'),
+  ).toHaveAttribute("variant", "danger");
   await page
     .getByRole("button", { name: "Reset and lose access", exact: true })
     .click();

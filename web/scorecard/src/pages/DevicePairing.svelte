@@ -5,7 +5,11 @@
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/progress-bar/progress-bar.js";
   import KioskFullscreen from "@/components/KioskFullscreen.svelte";
-  import { FullLogo, RotatingRegistrationQr } from "@climblive/lib/components";
+  import {
+    FullLogo,
+    RotatingRegistrationQr,
+    ResetDeviceDialog,
+  } from "@climblive/lib/components";
   import type { PairingCode } from "@climblive/lib/models";
   import {
     deviceActions,
@@ -28,13 +32,17 @@
   let now = $state(Date.now());
   let named = $state(false);
   let releaseOpen = $state(false);
+  let fullscreen = $state(false);
+  const resetDevice = async () => {
+    await sessionActions(client).logout();
+    client.clear();
+    location.replace("/kiosk");
+  };
   const release = async () => {
     pending = true;
     error = "";
     try {
-      await sessionActions(client).logout();
-      client.clear();
-      location.replace("/kiosk");
+      await resetDevice();
     } catch {
       error = "Could not release this device. Please try again.";
     } finally {
@@ -151,14 +159,16 @@
           competitionId={device.competitionId}
           competitionName={device.competitionName}
         />{/key}
-      <KioskFullscreen />
-      <wa-button
-        size="s"
-        appearance="plain"
-        onclick={() => (releaseOpen = true)}
-      >
-        Release kiosk
-      </wa-button>
+      <KioskFullscreen competitionId={device.competitionId} bind:fullscreen />
+      {#if !fullscreen}
+        <wa-button
+          size="s"
+          appearance="plain"
+          onclick={() => (releaseOpen = true)}
+        >
+          Release kiosk
+        </wa-button>
+      {/if}
     {:else}<wa-callout variant="warning">
         This kiosk is no longer active. Ask the organizer for help.
       </wa-callout>
@@ -178,7 +188,7 @@
     </wa-callout>
     {#if !checked}<p>Checking this device…</p>
     {:else if blocked}
-      <wa-button onclick={() => (releaseOpen = true)}>
+      <wa-button size="s" onclick={() => (releaseOpen = true)}>
         {named ? "Sign out" : "Reset device"}
       </wa-button>
     {:else}
@@ -187,13 +197,15 @@
         <output aria-label="Pairing code">
           {code.code.slice(0, 4)}-{code.code.slice(4)}
         </output>
+        <div class="approval">
+          <p>Waiting for organizer approval…</p>
+          <wa-progress-bar indeterminate label="Waiting for organizer approval"
+          ></wa-progress-bar>
+        </div>
         <p>
           On your own phone, open the competition’s Registrations → Kiosks → Add
           kiosk and enter this code.
         </p>
-        <p>Waiting for organizer approval…</p>
-        <wa-progress-bar indeterminate label="Waiting for organizer approval"
-        ></wa-progress-bar>
       {:else if pending}<p role="status">Creating pairing code…</p>
       {:else if code}<p>This pairing code has expired.</p>
         <wa-button onclick={start}>Try again</wa-button>
@@ -203,41 +215,40 @@
   {#if error}<wa-callout variant="warning" role="alert">
       {error}
     </wa-callout>{/if}
-  <wa-dialog
-    label={device
-      ? "Release kiosk?"
-      : named
-        ? "Sign out?"
-        : "Reset this device?"}
-    open={releaseOpen}
-    onwa-after-hide={() => (releaseOpen = false)}
-  >
-    <wa-callout variant="warning">
-      {#if device}This kiosk will stop registering competitors for <strong>
-          {device.competitionName}
-        </strong>. You can then pair it with another competition.
-      {:else if named}Sign out of your account on this browser before setting up
-        a kiosk.
-      {:else}Resetting removes this device’s scorecard access. Your results will
-        be kept, but an organizer may need to restore access.{/if}
-    </wa-callout>
-    <wa-button
-      slot="footer"
-      appearance="plain"
-      disabled={pending}
-      onclick={() => (releaseOpen = false)}
+  {#if !device && !named}
+    <ResetDeviceDialog bind:open={releaseOpen} reset={resetDevice} />
+  {:else}
+    <wa-dialog
+      label={device ? "Release kiosk?" : "Sign out?"}
+      open={releaseOpen}
+      onwa-after-hide={() => (releaseOpen = false)}
     >
-      Cancel
-    </wa-button>
-    <wa-button
-      slot="footer"
-      variant="danger"
-      loading={pending}
-      onclick={release}
-    >
-      {device ? "Release kiosk" : named ? "Sign out" : "Reset and lose access"}
-    </wa-button>
-  </wa-dialog>
+      <wa-callout variant="warning">
+        {#if device}This kiosk will stop registering competitors for <strong>
+            {device.competitionName}
+          </strong>. You can then pair it with another competition.
+        {:else}Sign out of your account on this browser before setting up a
+          kiosk.
+        {/if}
+      </wa-callout>
+      <wa-button
+        slot="footer"
+        appearance="plain"
+        disabled={pending}
+        onclick={() => (releaseOpen = false)}
+      >
+        Cancel
+      </wa-button>
+      <wa-button
+        slot="footer"
+        variant="danger"
+        loading={pending}
+        onclick={release}
+      >
+        {device ? "Release kiosk" : "Sign out"}
+      </wa-button>
+    </wa-dialog>
+  {/if}
 </main>
 
 <style>
@@ -254,8 +265,8 @@
     text-align: center;
   }
   wa-progress-bar {
-    width: min(100%, 24rem);
-    align-self: center;
+    display: block;
+    width: 100%;
   }
   header {
     height: var(--wa-font-size-2xl);
@@ -267,6 +278,18 @@
     font-size: clamp(2rem, 8vw, 4rem);
     font-weight: var(--wa-font-weight-bold);
     letter-spacing: 0.1em;
-    margin-block: var(--wa-space-l);
+    margin-block: 0 var(--wa-space-s);
+  }
+  h2 {
+    margin-block-end: 0;
+  }
+  .approval {
+    display: grid;
+    gap: var(--wa-space-2xs);
+    width: min(100%, 24rem);
+    align-self: center;
+  }
+  .approval p {
+    margin: 0;
   }
 </style>

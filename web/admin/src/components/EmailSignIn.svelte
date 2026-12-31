@@ -4,7 +4,7 @@
   import "@awesome.me/webawesome/dist/components/otp-input/otp-input.js";
   import type WaOtpInput from "@awesome.me/webawesome/dist/components/otp-input/otp-input.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
-  import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
+  import { ResetDeviceDialog } from "@climblive/lib/components";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import type WaInput from "@awesome.me/webawesome/dist/components/input/input.js";
   import { getContext, onMount } from "svelte";
@@ -93,8 +93,12 @@
   <wa-callout variant="warning">
     <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
     This device has anonymous scorecard access. Reset it before signing in. Resetting
-    removes access on this device, but keeps your results.
-    <wa-button onclick={() => (resetOpen = true)}>Reset device</wa-button>
+    removes access on this device.
+    <p class="reset-action">
+      <wa-button size="s" onclick={() => (resetOpen = true)}>
+        Reset device
+      </wa-button>
+    </p>
   </wa-callout>
 {/if}
 {#if error || auth.errorMessage}
@@ -104,42 +108,7 @@
   </wa-callout>
 {/if}
 {#if anonymous}
-  <wa-dialog
-    label="Reset this device?"
-    open={resetOpen}
-    onwa-after-hide={() => (resetOpen = false)}
-  >
-    <wa-callout variant="warning">
-      You will lose access to your scorecards on this device and will need an
-      organizer’s help to restore it. Your results will be kept.
-    </wa-callout>
-    <wa-button
-      slot="footer"
-      appearance="plain"
-      disabled={busy}
-      onclick={() => (resetOpen = false)}
-    >
-      Keep my access
-    </wa-button>
-    <wa-button
-      slot="footer"
-      variant="danger"
-      loading={busy}
-      onclick={async () => {
-        busy = true;
-        try {
-          await auth.logout();
-        } catch {
-          error = "Could not reset this device. Please try again.";
-          resetOpen = false;
-        } finally {
-          busy = false;
-        }
-      }}
-    >
-      Reset and lose access
-    </wa-button>
-  </wa-dialog>
+  <ResetDeviceDialog bind:open={resetOpen} reset={() => auth.logout()} />
 {:else if challenge}
   <wa-callout variant="neutral">
     <wa-icon slot="icon" name="envelope"></wa-icon>
@@ -216,6 +185,12 @@
 {/if}
 
 <style>
+  .reset-action {
+    margin: var(--wa-space-s) 0 0;
+  }
+  wa-callout + form {
+    margin-block-start: var(--wa-space-m);
+  }
   form {
     display: flex;
     flex-direction: column;

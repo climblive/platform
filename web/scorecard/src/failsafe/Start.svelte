@@ -64,7 +64,7 @@
       } else if (code) {
         await tryEnter(code);
       } else if (identity) {
-        scorecards = await client.fetchQuery(myScorecardsQueryOptions());
+        scorecards = await client.fetchQuery(myScorecardsQueryOptions(client));
       }
     };
     load()

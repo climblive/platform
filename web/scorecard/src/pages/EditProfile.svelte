@@ -281,6 +281,10 @@
         {/if}
         <section aria-labelledby="advanced-heading">
           <h2 id="advanced-heading">Advanced</h2>
+          <p>
+            Resetting removes this device’s scorecard access. You do not need to
+            reset it to edit your profile or register for another competition.
+          </p>
           <ResetDevice inline />
         </section>
       </div>

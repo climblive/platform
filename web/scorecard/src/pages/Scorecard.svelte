@@ -4,6 +4,7 @@
   import Header from "@/components/Header.svelte";
   import ProblemView from "@/components/ProblemView.svelte";
   import Summary from "@/components/Summary.svelte";
+  import Loading from "./Loading.svelte";
   import type { ScorecardSession } from "@/types";
   import { getProblemPoints } from "@/utils/problemPoints";
   import type { WaTabShowEvent } from "@awesome.me/webawesome";
@@ -20,7 +21,6 @@
     EmptyState,
     ResultList,
     ScoreboardProvider,
-    SplashScreen,
     useEvents,
   } from "@climblive/lib/components";
   import {
@@ -422,14 +422,12 @@
   onDestroy(() => {
     tearDown();
   });
-
-  let showSplash = $state(true);
 </script>
 
 <svelte:window onvisibilitychange={handleVisibilityChange} />
 
-{#if showSplash || !competitor || !competition || !categories || !problems || !ticks || !selectedCategory}
-  <SplashScreen onComplete={() => (showSplash = false)} />
+{#if !competitor || !competition || !categories || !problems || !ticks || !selectedCategory}
+  <Loading />
 {:else}
   <CompetitionStateProvider
     competitionId={$session.competitionId}
