@@ -149,9 +149,10 @@ async function requestCode(page: Page, login = identity.email) {
     .getByRole("textbox", { name: "Email or existing username *", exact: true })
     .fill(login);
   await page.getByRole("button", { name: "Sign-in", exact: true }).click();
-  await expect(page.getByText(/A verification code was sent/)).toContainText(
-    login,
-  );
+  await expect(
+    page.getByRole("heading", { name: "Enter verification code", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".recipient")).toHaveText(login);
 }
 
 async function verifyCode(page: Page) {
@@ -217,9 +218,7 @@ test("admin sign-in and logout preserve the root scorecard session", async ({
 }) => {
   const calls = await mockAuthentication(page, "anonymous");
   await requestCode(page);
-  await expect(page.locator("wa-callout.verification-notice")).toContainText(
-    "A verification code was sent",
-  );
+  await expect(page.locator("wa-callout")).toHaveCount(0);
   await expect(page.locator("wa-toast-item")).toHaveCount(0);
   await verifyCode(page);
   await expect(
@@ -275,22 +274,18 @@ test("resending observes the countdown and changes the challenge", async ({
   await page.clock.install();
   await requestCode(page);
   await expect(
-    page.getByRole("button", { name: /Resend code/ }),
+    page.getByRole("button", { name: /Send new code/ }),
   ).toBeDisabled();
-  await expect(
-    page
-      .locator("wa-callout.verification-notice")
-      .getByRole("button", { name: /Resend code/ }),
-  ).toBeDisabled();
+  await expect(page.locator("wa-callout")).toHaveCount(0);
   await page.clock.fastForward(61_000);
-  await page.getByRole("button", { name: "Resend code", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Send new code", exact: true })
+    .click();
   await expect.poll(calls.codes).toBe(2);
   await expect(
-    page.getByRole("button", { name: /Resend code/ }),
+    page.getByRole("button", { name: /Send new code/ }),
   ).toBeDisabled();
-  await expect(page.locator("wa-callout.verification-notice")).toContainText(
-    "A verification code was sent",
-  );
+  await expect(page.locator(".recipient")).toHaveText(identity.email);
   await verifyCode(page);
   await expect(
     page.getByRole("button", { name: "Account profile" }),
@@ -312,6 +307,18 @@ test("wrong or expired code gives safe feedback without a session", async ({
       ({ name }) => name === "__Secure-admin-session",
     ),
   ).toHaveLength(0);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(
+    page.getByRole("textbox", {
+      name: "Email or existing username *",
+      exact: true,
+    }),
+  ).toHaveValue(identity.email);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Continue", exact: true }),
+  ).toHaveCount(0);
+  expect(calls.codes()).toBe(1);
 });
 
 for (const failure of ["code", "rate"] as const) {

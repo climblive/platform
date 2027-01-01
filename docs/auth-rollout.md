@@ -22,7 +22,9 @@ scope at the mount, never by cookie ordering or a client-supplied header. Login,
 logout and renewal affect only that scope. Existing root sessions are not copied
 to admin: organizers must sign in once to establish the isolated admin cookie.
 Anonymous scorecards no longer block admin sign-in or require device reset.
-Verification-code delivery uses an inline callout with its resend action, not a toast.
+Verification-code entry uses a heading, recipient, six code boxes and a full-width
+Continue action. Back returns to the retained email or username, and Send new code
+observes the resend countdown. Delivery uses neither a callout nor a toast.
 Cookie paths separate sessions, not same-origin JavaScript security boundaries;
 exact-origin request checks and authorization still apply to both API mounts.
 

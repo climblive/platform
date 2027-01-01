@@ -132,6 +132,7 @@
 
   section {
     width: min(100%, 28rem);
+    min-width: 0;
   }
 
   .logo {

@@ -78,8 +78,18 @@
       busy = false;
     }
   };
+
+  const back = () => {
+    if (busy) {
+      return;
+    }
+    challenge = undefined;
+    code = "";
+    error = undefined;
+  };
 </script>
 
+<h1>{challenge ? "Enter verification code" : "Sign in"}</h1>
 {#if error || auth.errorMessage}
   <wa-callout variant="warning" role="alert">
     <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
@@ -87,24 +97,14 @@
   </wa-callout>
 {/if}
 {#if challenge}
-  <wa-callout class="verification-notice" variant="neutral" size="s">
-    <wa-icon slot="icon" name="envelope"></wa-icon>
+  <p>
     {#if challenge.email.includes("@")}
-      A verification code was sent to <strong>{challenge.email}</strong>.
+      Enter the verification code sent to your email address.
     {:else}
-      A verification code was sent to the email address for <strong>
-        {challenge.email}
-      </strong>.
+      Enter the verification code sent to the email address for:
     {/if}
-    <wa-button
-      size="s"
-      appearance="filled"
-      disabled={busy || resendSeconds > 0}
-      onclick={requestCode}
-    >
-      Resend code{resendSeconds > 0 ? ` (${resendSeconds}s)` : ""}
-    </wa-button>
-  </wa-callout>
+    <strong class="recipient">{challenge.email}</strong>
+  </p>
   <form
     onsubmit={(event) => {
       event.preventDefault();
@@ -114,6 +114,7 @@
     <fieldset disabled={busy || !!auth.errorMessage}>
       <wa-otp-input
         label="Verification code"
+        size="l"
         name="code"
         autocomplete="one-time-code"
         format="######"
@@ -134,12 +135,34 @@
           loading={busy}
           disabled={busy || !/^\d{6}$/.test(code)}
         >
-          Verify
+          Continue
         </wa-button>
       </div>
     </fieldset>
+    <footer>
+      <wa-button
+        appearance="plain"
+        variant="brand"
+        disabled={busy}
+        onclick={back}
+      >
+        Back
+      </wa-button>
+      <wa-button
+        appearance="plain"
+        variant="brand"
+        disabled={busy || resendSeconds > 0}
+        onclick={requestCode}
+      >
+        Send new code{resendSeconds > 0 ? ` (${resendSeconds}s)` : ""}
+      </wa-button>
+    </footer>
   </form>
 {:else}
+  <p>
+    Enter your email address or existing username to receive a verification
+    code.
+  </p>
   <form
     onsubmit={(event) => {
       event.preventDefault();
@@ -174,12 +197,25 @@
 {/if}
 
 <style>
+  h1 {
+    margin: var(--wa-space-l) 0 var(--wa-space-s);
+    font-size: var(--wa-font-size-2xl);
+  }
+  p {
+    margin: 0 0 var(--wa-space-l);
+  }
+  .recipient {
+    display: block;
+    margin-block-start: var(--wa-space-s);
+    overflow-wrap: anywhere;
+  }
   wa-callout {
     margin-block-start: var(--wa-space-m);
     margin-block-end: var(--wa-space-m);
   }
   fieldset {
     margin: 0;
+    min-width: 0;
     display: flex;
     flex-direction: column;
     gap: var(--wa-space-m);
@@ -187,15 +223,26 @@
   wa-input {
     width: 100%;
   }
+  wa-otp-input::part(label) {
+    display: none;
+  }
   wa-otp-input::part(segments) {
-    flex-wrap: wrap;
+    align-self: stretch;
+  }
+  wa-otp-input::part(segment) {
+    flex: 1;
+    min-width: 0;
   }
   .actions {
     display: grid;
   }
-  .verification-notice wa-button {
-    display: block;
-    width: max-content;
-    margin-block-start: var(--wa-space-2xs);
+  footer {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--wa-space-xs);
+    margin-block-start: var(--wa-space-s);
+  }
+  footer wa-button::part(base) {
+    padding-inline: 0;
   }
 </style>
