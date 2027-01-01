@@ -35,12 +35,8 @@
     error?: string;
     children?: Snippet;
   } = $props();
-  const competition = getCompetitionQuery(() => competitionId, {
-    notifyOnChangeProps: "all",
-  });
-  const categories = getCategoriesQuery(() => competitionId, {
-    notifyOnChangeProps: "all",
-  });
+  const competition = getCompetitionQuery(() => competitionId);
+  const categories = getCategoriesQuery(() => competitionId);
   let now = $state(Date.now());
   let showSplash = $state(true);
   onMount(() => {

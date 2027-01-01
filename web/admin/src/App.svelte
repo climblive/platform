@@ -43,6 +43,7 @@
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
+        notifyOnChangeProps: "all",
         refetchOnWindowFocus: true,
       },
     },

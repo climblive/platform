@@ -103,6 +103,8 @@ or restores registration codes from localStorage. Both normal and basic-mode
 scorecards use the same session API and independent ticket claims.
 The initial registration check also delivers categories before the competition
 response to catch missed metadata notifications that can leave the form loading.
+App query clients notify on all result changes so conditional reads cannot leave
+query snapshots stale when responses arrive in a different order.
 The disposable API container uses independently random, per-run test-only
 `GRANT_SIGNING_KEY` and `OTP_HASH_KEY` values.
 The live suite exercises one original recovery grant on independent standard/basic

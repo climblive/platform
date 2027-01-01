@@ -11,6 +11,7 @@
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
+        notifyOnChangeProps: "all",
         staleTime: 5 * MINUTE,
         gcTime: 12 * HOUR,
         refetchOnWindowFocus: true,

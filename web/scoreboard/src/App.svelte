@@ -29,6 +29,7 @@
     }),
     defaultOptions: {
       queries: {
+        notifyOnChangeProps: "all",
         retry: (failureCount, error) =>
           !isInvalidCompetitionError(error) && failureCount < 3,
         staleTime: 5 * MINUTE,
