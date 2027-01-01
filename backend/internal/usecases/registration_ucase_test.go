@@ -194,7 +194,7 @@ func TestRegistrationStreamReloadsTrustedScopeAndCurrentPermission(t *testing.T)
 	})
 }
 
-func TestRegistrationStreamBoundedReconnectAndWriteFailureCleanup(t *testing.T) {
+func TestRegistrationStreamRemainsOpenUntilCallerDeadlineAndWriteFailureCleanup(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		uc, repo, auth, competition, session := streamFixture(t)
 		repo.On("GetCompetition", mock.Anything, nil, competition.ID).Return(competition, nil)
@@ -206,13 +206,15 @@ func TestRegistrationStreamBoundedReconnectAndWriteFailureCleanup(t *testing.T) 
 			competition,
 		).Return(nil)
 		issued := 0
+		ctx, cancel := context.WithTimeout(t.Context(), 10*time.Minute+time.Nanosecond)
+		defer cancel()
 		err := uc.Stream(
-			t.Context(),
+			ctx,
 			competition.ID,
 			func(domain.SignedToken) error { issued++; return nil },
 		)
 		assert.ErrorIs(t, err, context.DeadlineExceeded)
-		assert.Equal(t, 60, issued)
+		assert.Equal(t, 121, issued)
 		err = uc.Stream(
 			t.Context(),
 			competition.ID,

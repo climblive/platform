@@ -8,7 +8,7 @@
   import {
     FullLogo,
     RotatingRegistrationQr,
-    ResetDeviceDialog,
+    SignOutDialog,
   } from "@climblive/lib/components";
   import type { PairingCode } from "@climblive/lib/models";
   import {
@@ -30,7 +30,8 @@
   let checked = $state(false);
   let error = $state("");
   let now = $state(Date.now());
-  let named = $state(false);
+  let email = $state<string>();
+  const named = $derived(!!email);
   let releaseOpen = $state(false);
   let fullscreen = $state(false);
   const resetDevice = async () => {
@@ -44,7 +45,7 @@
     try {
       await resetDevice();
     } catch {
-      error = "Could not release this device. Please try again.";
+      error = "Could not close this kiosk. Please try again.";
     } finally {
       pending = false;
     }
@@ -118,7 +119,7 @@
     }, 1000);
     const initialize = async () => {
       const identity = await resolveCurrentIdentity(client);
-      named = !!identity?.email;
+      email = identity?.email;
       const pairing = await status.refetch();
       if (!active) {
         return;
@@ -159,53 +160,52 @@
           competitionId={device.competitionId}
           competitionName={device.competitionName}
         />{/key}
-      <KioskFullscreen competitionId={device.competitionId} bind:fullscreen />
-      {#if !fullscreen}
-        <wa-button
-          size="s"
-          appearance="plain"
-          onclick={() => (releaseOpen = true)}
-        >
-          Release kiosk
-        </wa-button>
-      {/if}
+      <div class="controls">
+        <KioskFullscreen competitionId={device.competitionId} bind:fullscreen />
+        {#if !fullscreen}
+          <wa-button
+            size="s"
+            appearance="plain"
+            onclick={() => (releaseOpen = true)}
+          >
+            Close kiosk
+          </wa-button>
+        {/if}
+      </div>
     {:else}<wa-callout variant="warning">
         This kiosk is no longer active. Ask the organizer for help.
       </wa-callout>
       <wa-button onclick={release} loading={pending}>Pair again</wa-button>
     {/if}
   {:else}
-    <h1>Set up a registration kiosk</h1>
-    <wa-callout variant="warning">
-      <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
-      {#if blocked}
-        This browser is already signed in and cannot be used as a kiosk. Use a
-        dedicated, unattended device, like an iPad.
-      {:else}
-        Make sure to use a dedicated, unattended device, like an iPad, for
-        kiosks.
-      {/if}
-    </wa-callout>
     {#if !checked}<p>Checking this device…</p>
     {:else if blocked}
-      <wa-button size="s" onclick={() => (releaseOpen = true)}>
+      <p>
+        This browser is already signed in and cannot be used as a kiosk. Use a
+        dedicated, unattended device, like an iPad.
+      </p>
+      <wa-button
+        size="s"
+        onclick={() => {
+          if (named) {
+            releaseOpen = true;
+          } else {
+            location.assign("/reset?from=kiosk");
+          }
+        }}
+      >
         {named ? "Sign out" : "Reset device"}
       </wa-button>
     {:else}
       {#if code && now < code.expiresAt.getTime()}
-        <h2>Pairing code</h2>
-        <output aria-label="Pairing code">
-          {code.code.slice(0, 4)}-{code.code.slice(4)}
-        </output>
-        <div class="approval">
-          <p>Waiting for organizer approval…</p>
+        <div class="pairing-code">
+          <label for="pairing-code">Pairing code</label>
+          <output id="pairing-code" aria-label="Pairing code">
+            {code.code.slice(0, 4)}-{code.code.slice(4)}
+          </output>
           <wa-progress-bar indeterminate label="Waiting for organizer approval"
           ></wa-progress-bar>
         </div>
-        <p>
-          On your own phone, open the competition’s Registrations → Kiosks → Add
-          kiosk and enter this code.
-        </p>
       {:else if pending}<p role="status">Creating pairing code…</p>
       {:else if code}<p>This pairing code has expired.</p>
         <wa-button onclick={start}>Try again</wa-button>
@@ -215,21 +215,18 @@
   {#if error}<wa-callout variant="warning" role="alert">
       {error}
     </wa-callout>{/if}
-  {#if !device && !named}
-    <ResetDeviceDialog bind:open={releaseOpen} reset={resetDevice} />
-  {:else}
+  {#if releaseOpen && !device && named}
+    <SignOutDialog bind:open={releaseOpen} {email} signOut={resetDevice} />
+  {:else if device}
     <wa-dialog
-      label={device ? "Release kiosk?" : "Sign out?"}
+      label="Close kiosk?"
       open={releaseOpen}
       onwa-after-hide={() => (releaseOpen = false)}
     >
       <wa-callout variant="warning">
-        {#if device}This kiosk will stop registering competitors for <strong>
-            {device.competitionName}
-          </strong>. You can then pair it with another competition.
-        {:else}Sign out of your account on this browser before setting up a
-          kiosk.
-        {/if}
+        This kiosk will stop registering competitors for <strong>
+          {device.competitionName}
+        </strong>. You can then pair it with another competition.
       </wa-callout>
       <wa-button
         slot="footer"
@@ -245,7 +242,7 @@
         loading={pending}
         onclick={release}
       >
-        {device ? "Release kiosk" : "Sign out"}
+        Close kiosk
       </wa-button>
     </wa-dialog>
   {/if}
@@ -270,7 +267,6 @@
   }
   header {
     height: var(--wa-font-size-2xl);
-    margin-block-end: var(--wa-space-l);
   }
   output {
     display: block;
@@ -278,18 +274,19 @@
     font-size: clamp(2rem, 8vw, 4rem);
     font-weight: var(--wa-font-weight-bold);
     letter-spacing: 0.1em;
-    margin-block: 0 var(--wa-space-s);
+    margin: 0;
   }
-  h2 {
-    margin-block-end: 0;
-  }
-  .approval {
+  .pairing-code {
     display: grid;
     gap: var(--wa-space-2xs);
-    width: min(100%, 24rem);
+    width: max-content;
+    max-width: 100%;
     align-self: center;
+    text-align: left;
   }
-  .approval p {
-    margin: 0;
+  .controls {
+    display: flex;
+    justify-content: center;
+    gap: var(--wa-space-2xs);
   }
 </style>

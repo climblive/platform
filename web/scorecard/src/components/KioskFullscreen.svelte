@@ -3,6 +3,7 @@
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
+  import "@awesome.me/webawesome/dist/components/icon/icon.js";
   let {
     fullscreen = $bindable(false),
     competitionId,
@@ -64,16 +65,25 @@
         Not now
       </wa-button>
       <wa-button slot="footer" size="s" onclick={enter}>
-        Enter fullscreen
+        <wa-icon slot="start" name="expand"></wa-icon>Fullscreen
       </wa-button>
       {#if error}<wa-callout variant="warning" role="alert">
           {error}
         </wa-callout>{/if}
     </wa-dialog>
-  {:else}
-    <wa-button size="s" appearance="plain" onclick={enter}>
-      Enter fullscreen
-    </wa-button>
   {/if}
+  <wa-button size="s" appearance="plain" onclick={enter}>
+    <wa-icon slot="start" name="expand"></wa-icon>Fullscreen
+  </wa-button>
   {#if error && !suggest}<p role="status">{error}</p>{/if}
 {/if}
+
+<style>
+  wa-dialog {
+    position: absolute;
+  }
+  p {
+    margin: 0;
+    padding: 0;
+  }
+</style>

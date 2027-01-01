@@ -19,7 +19,6 @@ export { default as SaveIndicator } from "./SaveIndicator.svelte";
 export { default as Score } from "./Score.svelte";
 export { default as ScoreboardProvider } from "./ScoreboardProvider.svelte";
 export { default as SplashScreen } from "./SplashScreen.svelte";
-export { default as ResetDeviceDialog } from "./ResetDeviceDialog.svelte";
 export { default as ResetDevicePage } from "./ResetDevicePage.svelte";
 export { default as ScorecardLink } from "./ScorecardLink.svelte";
 export { default as ScorecardList } from "./ScorecardList.svelte";

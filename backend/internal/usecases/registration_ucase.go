@@ -12,7 +12,6 @@ import (
 
 const registeredCompetitorLimit = 500
 const RegistrationRotationInterval = 5 * time.Second
-const RegistrationStreamLifetime = 5 * time.Minute
 
 type competitorCreationRepository interface {
 	GetCategory(context.Context, domain.Transaction, domain.CategoryID) (domain.Category, error)
@@ -139,17 +138,11 @@ func (uc *RegistrationUseCase) Issue(ctx context.Context, competitionID domain.C
 }
 
 func (uc *RegistrationUseCase) Stream(ctx context.Context, competitionID domain.CompetitionID, send func(domain.SignedToken) error) error {
-	ctx, cancel := context.WithTimeout(ctx, RegistrationStreamLifetime)
-	defer cancel()
-	deadline, _ := ctx.Deadline()
 	ticker := time.NewTicker(RegistrationRotationInterval)
 	defer ticker.Stop()
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
-		}
-		if !time.Now().Before(deadline) {
-			return context.DeadlineExceeded
 		}
 		grant, err := uc.Issue(ctx, competitionID)
 		if err != nil {

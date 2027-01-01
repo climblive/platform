@@ -22,6 +22,12 @@ accounts use a simple sign-out confirmation dialog. Device reset is no longer a
 scorecard setting. Verified-account registration shows the current email in a
 neutral callout.
 
+Kiosk setup now shows only the logo, labeled pairing code and matching-width
+progress indicator. Fullscreen and Close kiosk controls sit together below the QR.
+Personal anonymous access uses the shared PIN reset page before pairing; verified
+accounts use the shared sign-out dialog. Closing a paired kiosk still revokes its
+dedicated session, not competitor access.
+
 Implementation follows `ClimbLive-Auth-Plan.md` in eleven dependent PRs, rooted in
 `origin/master` at `56fa1e69a`.
 
@@ -1099,7 +1105,7 @@ no animation. The QR logo covers a much smaller central area so surrounding dots
 remain available. Supported browsers are asked for a screen wake lock, reacquired
 when visible and released on exit; the OS/browser may refuse it. After pairing,
 fullscreen is suggested and remains available below the QR outside fullscreen.
-Release kiosk and Pair again revoke the dedicated session through ordinary logout
+Close kiosk and Pair again revoke the dedicated session through ordinary logout
 before fresh setup, so its previous pairing cannot issue more grants. Previously
 exchanged recipient completions retain their documented lifetime.
 
@@ -1159,11 +1165,12 @@ session checks; approve/name it from the organizer's own phone, then leave the p
 The active page shows the competition, ClimbLive logo, connection state and QR code.
 It resumes via its independent cookie after restart. Never sign in as the organizer
 on that browser. Existing personal sessions are rejected rather than converted;
-the kiosk offers no personal-session reset. Naming/revocation remain
+personal anonymous access requires explicit PIN-confirmed reset, and verified
+accounts require sign-out. Neither happens automatically. Naming/revocation remain
 available under the competition's Tickets → Manage registration kiosks.
 
 The paired page opens SSE automatically and uses the same QR URL/presentation and
-fragment recipient forms as manual registration. It clears the QR immediately on a
+fragment recipient forms as dynamic registration. It clears the QR immediately on a
 reported disconnection, offline/page-hide/visibility change or terminal event. It
 also clears/reconnects if no fresh grant arrives for ten seconds, checks the displayed
 expiry every 250ms, and discards malformed/already-expired events. Resume opens a
@@ -1173,10 +1180,12 @@ seconds. Revoked devices show no QR. Unmount closes the source and removes timer
 and lifecycle listeners. Tokens exist only in transient memory/QR fragments, not
 TanStack query keys/caches, persistent browser storage or telemetry.
 
-Streams are bounded to **five minutes**. Each reconnect is an ordinary authenticated
-request, allowing the middleware to renew the database expiry **and Set-Cookie
-together before headers are flushed**. The shared status query also uses normal
-same-origin requests. Never call renewing session resolution inside a stream: HTTP
+Streams have **no fixed lifetime**; the former five-minute context timeout caused
+the regular disconnections and has been removed. The request context, network
+write failures, and current session/permission checks still stop the stream.
+Reconnects and the three-second shared status query use ordinary authenticated
+same-origin requests, allowing middleware to renew the database expiry **and
+Set-Cookie together before headers are flushed**. Never call renewing session resolution inside a stream: HTTP
 headers cannot deliver a renewed cookie after streaming starts. The seven-day named
 and 365-day anonymous sliding policies and 24-hour renewal interval are unchanged.
 
@@ -1196,7 +1205,7 @@ TLS directly from the API; **any** future reverse proxy/CDN/load balancer must:
 
 - Disable response buffering, caching, transformations/compression buffering and
   request/body capture for this path; preserve streaming flushes and Set-Cookie.
-- Permit at least five-minute upstream responses and an idle timeout comfortably
+- Permit long-lived upstream responses without a periodic total-duration limit, and an idle timeout comfortably
   above the five-second event cadence. Forward client disconnects promptly and
   drain/close connections during deploys rather than orphaning upstream work.
 - Preserve host/origin/Fetch Metadata and same-origin `/api` routing. Do not enable
@@ -1215,7 +1224,7 @@ Do not capture live kiosk QR screenshots for operational tickets.
 ### Final end-to-end rollout gates
 
 Automated coverage includes immediate/five-second rotation, independent old-token
-validity, bounded reconnect, cancellation and write/flush propagation, wrapper
+validity, continued rotation past ten minutes, caller deadlines, cancellation and write/flush propagation, wrapper
 capabilities, session/permission/delegation/lifecycle invalidation with mock repositories,
 unauthenticated/wrong-competition denial and a real HTTP stream beyond 30 seconds.
 Offline fixtures cover stale/expired display removal, network errors, retry, page
@@ -1240,7 +1249,7 @@ Before labs and again before production, an authorized operator must verify:
    external navigation; independent completions after rotation/original expiry,
    completion rejection after recipient logout and cancellation/rescan behavior.
 5. Real gym Wi-Fi/NAT/proxy behavior: immediate and five-second delivery, operation
-   beyond 30 seconds and five-minute reconnect, offline/wake/tab-resume removal of
+   beyond 30 seconds and five minutes without forced reconnects, offline/wake/tab-resume removal of
    stale codes, slow-client timeout, deploy draining and bounded connection cleanup.
 
 These physical-camera/device, gym-network, live-provider, imported-account and

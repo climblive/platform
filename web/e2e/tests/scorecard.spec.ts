@@ -264,6 +264,8 @@ test("paired kiosk rotates beyond the server timeout and one QR supports indepen
   browser,
   baseURL,
 }) => {
+  const streamCheckMs = Number(process.env.E2E_KIOSK_STREAM_CHECK_MS ?? 35000);
+  test.setTimeout(Math.max(300000, streamCheckMs + 90000));
   const kioskContext = await browser.newContext({
     baseURL,
     ignoreHTTPSErrors: true,
@@ -271,6 +273,12 @@ test("paired kiosk rotates beyond the server timeout and one QR supports indepen
   const contexts = [kioskContext];
   try {
     const kiosk = await kioskContext.newPage();
+    let streamRequests = 0;
+    kiosk.on("request", (request) => {
+      if (new URL(request.url()).pathname.endsWith("/registration/stream")) {
+        streamRequests++;
+      }
+    });
     await kiosk.goto("/kiosk");
     await expect(
       kiosk.getByRole("status", { name: "Pairing code" }),
@@ -327,10 +335,11 @@ test("paired kiosk rotates beyond the server timeout and one QR supports indepen
     const later = await qrValue();
     await expect
       .poll(async () => (await qrValue()) !== later, {
-        timeout: 45000,
-        intervals: [35000],
+        timeout: streamCheckMs + 10000,
+        intervals: [streamCheckMs],
       })
       .toBe(true);
+    expect(streamRequests).toBe(1);
     await samples.revokeDevice(name);
     await expect(qr).toHaveCount(0);
     const ids = new Set<number>();

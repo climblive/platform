@@ -187,6 +187,24 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
   await expect(kiosk.getByRole("status", { name: "Pairing code" })).toHaveText(
     "ABCD-EFGH",
   );
+  await expect(
+    kiosk.getByRole("heading", {
+      name: "Set up a registration kiosk",
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await expect(kiosk.locator("wa-callout")).toHaveCount(0);
+  await expect(
+    kiosk.getByText("Waiting for organizer approval…", { exact: true }),
+  ).toHaveCount(0);
+  const codeWidth = await kiosk
+    .locator("output")
+    .evaluate((element) => element.getBoundingClientRect().width);
+  expect(
+    await kiosk
+      .locator("wa-progress-bar")
+      .evaluate((element) => element.getBoundingClientRect().width),
+  ).toBeCloseTo(codeWidth);
   expect(starts).toBe(1);
   await organizer.goto(
     `http://localhost:4174/admin/competitions/${competition.id}/devices`,
@@ -226,6 +244,14 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
     "data-qr-value",
     "http://localhost:4175/register#grant=fictional-grant-1",
   );
+  await kiosk.getByRole("button", { name: "Close kiosk", exact: true }).click();
+  const closeDialog = kiosk.locator('wa-dialog[label="Close kiosk?"]');
+  await expect(closeDialog).toContainText(
+    "This kiosk will stop registering competitors",
+  );
+  await closeDialog
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
   await kiosk.clock.runFor(5000);
   await expect(kiosk.locator("[data-qr-value]")).toHaveAttribute(
     "data-qr-value",
@@ -281,6 +307,13 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
     "ABCD-EFGH",
   );
   expect(starts).toBe(2);
+  paired = true;
+  await kiosk.clock.runFor(3500);
+  await kiosk.getByRole("button", { name: "Close kiosk", exact: true }).click();
+  await closeDialog
+    .getByRole("button", { name: "Close kiosk", exact: true })
+    .click();
+  await expect.poll(() => starts).toBe(3);
   await organizer.clock.setSystemTime(
     new Date(new Date(competition.timeEnd).getTime() - 299_999),
   );
@@ -298,18 +331,22 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
   await organizerContext.close();
 });
 
-test("personal browser rejection preserves its session without pairing or reset", async ({
+test("personal browser preserves its session until verified sign-out or PIN-confirmed anonymous reset", async ({
   page,
 }) => {
   await prepare(page);
   let starts = 0;
   let resets = 0;
+  let named = true;
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     if (path === "/api/auth/identity") {
       await route.fulfill({
-        json: { ...identity, email: "personal@example.invalid" },
+        json: {
+          ...identity,
+          ...(named ? { email: "personal@example.invalid" } : {}),
+        },
       });
     } else if (path === "/api/devices/pairing") {
       if (request.method() === "GET") {
@@ -324,13 +361,15 @@ test("personal browser rejection preserves its session without pairing or reset"
     } else if (path === "/api/auth/logout") {
       resets++;
       await route.fulfill({ status: 204 });
+    } else if (path === "/api/scorecards") {
+      await route.fulfill({ json: [] });
     } else {
       throw new Error(`Unexpected personal browser API: ${path}`);
     }
   });
   await page.goto("http://localhost:4175/kiosk");
   expect(starts).toBe(0);
-  await expect(page.locator("wa-callout").first()).toContainText(
+  await expect(page.locator("main")).toContainText(
     "already signed in and cannot be used as a kiosk",
   );
   expect(starts).toBe(0);
@@ -339,6 +378,27 @@ test("personal browser rejection preserves its session without pairing or reset"
   ).toBeVisible();
   expect(resets).toBe(0);
   await expect(page).toHaveURL("http://localhost:4175/kiosk");
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  const signOut = page.locator('wa-dialog[label="Sign out?"]');
+  await expect(signOut).toContainText("personal@example.invalid");
+  await signOut.getByRole("button", { name: "Cancel", exact: true }).click();
+  expect(resets).toBe(0);
+  named = false;
+  await page.reload();
+  await page.getByRole("button", { name: "Reset device", exact: true }).click();
+  await expect(page).toHaveURL("http://localhost:4175/reset?from=kiosk");
+  await page.getByRole("button", { name: "Reset anyway", exact: true }).click();
+  expect(resets).toBe(0);
+  const pin = (await page
+    .getByLabel("Confirmation PIN", { exact: true })
+    .textContent())!.trim();
+  await page
+    .getByRole("textbox", { name: "Enter confirmation PIN *", exact: true })
+    .fill(pin);
+  await page.getByRole("button", { name: "Accept risk", exact: true }).click();
+  await expect(page).toHaveURL("http://localhost:4175/kiosk");
+  expect(resets).toBe(1);
+  expect(starts).toBe(0);
 });
 
 test("kiosk clears disconnected, stale and expired codes, reconnects and cleans up on resume and unmount", async ({
@@ -381,22 +441,29 @@ test("kiosk clears disconnected, stale and expired codes, reconnects and cleans 
     ),
   ).toBe(1);
   await expect(
-    page.getByRole("button", { name: "Enter fullscreen", exact: true }),
+    page.getByRole("button", { name: "Fullscreen", exact: true }),
   ).toBeVisible();
-  await page
-    .getByRole("button", { name: "Enter fullscreen", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Release kiosk", exact: true }),
+    page.getByRole("button", { name: "Close kiosk", exact: true }),
   ).toHaveCount(0);
   await page.evaluate(() => document.exitFullscreen());
   await expect(
-    page.getByRole("button", { name: "Release kiosk", exact: true }),
+    page.getByRole("button", { name: "Close kiosk", exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole("dialog", { name: "Use fullscreen mode", exact: true }),
   ).not.toBeVisible();
   await expect(page.locator("html")).toHaveClass(/wa-light/);
+  await expect(page.locator(".controls")).toHaveCSS("gap", "4px");
+  const fullscreenBox = await page
+    .getByRole("button", { name: "Fullscreen", exact: true })
+    .boundingBox();
+  const closeBox = await page
+    .getByRole("button", { name: "Close kiosk", exact: true })
+    .boundingBox();
+  expect(fullscreenBox!.y).toBe(closeBox!.y);
+  expect(closeBox!.x - fullscreenBox!.x - fullscreenBox!.width).toBeCloseTo(4);
   for (const [name, width, height] of [
     ["desktop", 1280, 900],
     ["mobile", 390, 844],

@@ -115,6 +115,12 @@ Registrations page embeds kiosk management and warns near the final category end
 Kiosk browser checks cover light theme, wake-lock requests, fullscreen availability,
 offline/reconnecting badges and re-pairing through session revocation. These are
 mocked capability checks, not guarantees that a physical device will stay awake.
+Setup checks cover the minimal labeled code, matching progress width, adjacent
+Fullscreen/Close kiosk controls, and personal-session sign-out/PIN reset before
+pairing. Streams no longer have a fixed five-minute lifetime; backend tests advance
+past ten minutes while retaining caller deadlines and revocation checks. For an
+extended real HTTP check, run the existing paired-kiosk test with
+`E2E_KIOSK_STREAM_CHECK_MS=310000` and verify it uses only one stream request.
 Printed and QR registration share their form layout, retention callout and ended
 category handling. Compact scorecard cards use the shared anonymized-name renderer.
 
