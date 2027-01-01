@@ -156,6 +156,10 @@ for (const basic of [false, true]) {
       page.getByText(scorecardCompetitor.name, { exact: true }),
     ).toBeVisible();
     await expect(page.locator("article")).toHaveCount(1);
+    await expect(
+      page.getByRole("heading", { name: "Restore access", exact: true }),
+    ).toBeVisible();
+    await expect(page.locator("wa-callout[variant='warning']")).toHaveCount(0);
     await expect(page.locator("wa-callout[variant='neutral']")).toContainText(
       "Linking registration to recipient@example.invalid",
     );

@@ -34,18 +34,19 @@ codes reserve only a 14% center square around a 12% logo.
 
 Only the scorecard home page exposes the device action: anonymous identities open
 the reset page with the shared `ScorecardPreview` list, while verified accounts
-use a simple sign-out confirmation dialog. Reset confirmation uses a displayed
-four-digit code in a dialog; cancel/close aborts the whole flow without logging out.
-This code checks deliberate action, not authentication. Device reset is not a
+use a simple sign-out confirmation dialog. Reset requires checking the explicit
+scorecard-loss acceptance box and then pressing Reset; cancelling leaves access
+unchanged. There is no PIN or confirmation dialog. Device reset is not a
 scorecard setting. Registration and recovery identify verified accounts with a
 neutral "Linking registration to" callout. Recipient recovery shows the shared
-scorecard preview without navigating to it before explicit confirmation.
+scorecard preview without navigating to it before explicit confirmation, without
+an additional confirmation callout.
 
 Kiosk setup now shows only the logo, labeled pairing code and matching-width
 progress indicator. Fullscreen and Close kiosk controls sit together below the QR.
 The page fits the viewport without vertical scrolling, shrinking the QR to the
 available height on short/landscape screens. Close-kiosk copy is plain dialog text.
-Personal anonymous access uses the shared PIN reset page before pairing; verified
+Personal anonymous access uses the shared reset page before pairing; verified
 accounts use the shared sign-out dialog. Closing a paired kiosk still revokes its
 dedicated session, not competitor access.
 

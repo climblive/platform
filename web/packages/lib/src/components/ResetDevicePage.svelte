@@ -2,9 +2,8 @@
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
-  import "@awesome.me/webawesome/dist/components/otp-input/otp-input.js";
-  import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
-  import type WaOtpInput from "@awesome.me/webawesome/dist/components/otp-input/otp-input.js";
+  import "@awesome.me/webawesome/dist/components/checkbox/checkbox.js";
+  import type WaCheckbox from "@awesome.me/webawesome/dist/components/checkbox/checkbox.js";
   import { createQuery, useQueryClient } from "@tanstack/svelte-query";
   import {
     currentIdentityQueryOptions,
@@ -23,32 +22,15 @@
     basic?: boolean;
   } = $props();
   const client = useQueryClient();
-  const formId = $props.id();
   const cancel = () => location.assign(cancelHref);
   const identity = createQuery(currentIdentityQueryOptions);
   const scorecards = createQuery(() => myScorecardsQueryOptions(client));
-  let confirming = $state(false);
-  let pin = $state("");
-  let enteredPin = $state("");
+  let accepted = $state(false);
   let pending = $state(false);
   let error = $state("");
   const anonymous = $derived(!!identity.data && !identity.data.email);
-  const begin = () => {
-    pin = (crypto.getRandomValues(new Uint16Array(1))[0] % 10000)
-      .toString()
-      .padStart(4, "0");
-    enteredPin = "";
-    confirming = true;
-  };
-  const confirm = async (event: SubmitEvent) => {
-    event.preventDefault();
-    if (
-      !anonymous ||
-      !scorecards.isSuccess ||
-      !confirming ||
-      enteredPin !== pin ||
-      pending
-    ) {
+  const confirm = async () => {
+    if (!anonymous || !scorecards.isSuccess || !accepted || pending) {
       return;
     }
     pending = true;
@@ -70,7 +52,7 @@
     <wa-callout variant="danger">
       <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
       You will lose access to every scorecard on this device permanently and there
-      is no automatic way to recover it. Only reset if you accept losing this access.
+      is no automatic way to recover it.
     </wa-callout>
     <h2>Scorecards that will be lost</h2>
     <section class="lost-scorecards" aria-label="Scorecards that will be lost">
@@ -88,83 +70,37 @@
       {:else}<p>No scorecards are linked to this device.</p>{/if}
     </section>
     <footer>
-      {#if confirming}
-        <wa-dialog
-          label="Confirm device reset"
-          open
-          onwa-hide={(event: Event) => {
-            if (pending) {
-              event.preventDefault();
-            }
-          }}
-          onwa-after-hide={(event: Event) => {
-            if (event.target === event.currentTarget) {
-              cancel();
-            }
-          }}
+      {#if error}<wa-callout variant="warning" role="alert">
+          {error}
+        </wa-callout>{/if}
+      <wa-checkbox
+        checked={accepted}
+        disabled={pending || !scorecards.isSuccess}
+        onchange={(event: Event) => {
+          accepted = (event.currentTarget as WaCheckbox).checked;
+        }}
+      >
+        I'm ok with loosing access to these scorecards
+      </wa-checkbox>
+      <div class="actions">
+        <wa-button
+          size="s"
+          onclick={cancel}
+          appearance="plain"
+          disabled={pending}
         >
-          To confirm, enter the code <output aria-label="Confirmation PIN">
-            {pin}
-          </output>
-          below
-          <form id={formId} onsubmit={confirm}>
-            <wa-otp-input
-              label="Enter confirmation PIN"
-              format="####"
-              type="numeric"
-              autocomplete="off"
-              size="s"
-              required
-              disabled={pending}
-              value={enteredPin}
-              oninput={(event: Event) => {
-                enteredPin = (event.currentTarget as WaOtpInput).value ?? "";
-              }}
-            ></wa-otp-input>
-          </form>
-          {#if error}<wa-callout variant="warning" role="alert">
-              {error}
-            </wa-callout>{/if}
-          <wa-button
-            slot="footer"
-            size="s"
-            onclick={cancel}
-            appearance="plain"
-            disabled={pending}
-          >
-            Cancel
-          </wa-button>
-          <wa-button
-            slot="footer"
-            size="s"
-            type="submit"
-            form={formId}
-            variant="danger"
-            loading={pending}
-            disabled={pending || enteredPin !== pin || !scorecards.isSuccess}
-          >
-            Accept risk
-          </wa-button>
-        </wa-dialog>
-      {:else}
-        <div class="actions">
-          <wa-button
-            size="s"
-            onclick={() => location.assign(cancelHref)}
-            appearance="plain"
-          >
-            Cancel
-          </wa-button>
-          <wa-button
-            size="s"
-            variant="danger"
-            disabled={!scorecards.isSuccess}
-            onclick={begin}
-          >
-            Reset anyway
-          </wa-button>
-        </div>
-      {/if}
+          Cancel
+        </wa-button>
+        <wa-button
+          size="s"
+          variant="danger"
+          disabled={pending || !accepted || !scorecards.isSuccess}
+          loading={pending}
+          onclick={confirm}
+        >
+          Reset
+        </wa-button>
+      </div>
     </footer>
   {:else}
     <p role="status">
@@ -215,21 +151,14 @@
     overflow: auto;
     overscroll-behavior: contain;
   }
-  form {
-    margin-block-start: var(--wa-space-m);
-  }
   footer {
+    display: grid;
+    gap: var(--wa-space-s);
     flex-shrink: 0;
   }
   .actions {
     display: flex;
     justify-content: flex-end;
     gap: var(--wa-space-2xs);
-  }
-  output {
-    font-family: monospace;
-    font-weight: var(--wa-font-weight-bold);
-    letter-spacing: 0.15em;
-    white-space: nowrap;
   }
 </style>

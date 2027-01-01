@@ -54,7 +54,7 @@ These focused Chromium checks start the admin and scorecard preview servers from
 mock the API/delivery completely, and require no mail account, backend, or AWS
 access. They cover email/legacy-username → code sign-in, leading zeroes, HttpOnly context cookies,
 resend countdowns, errors/rates, sign-out before changing accounts, independent admin-cookie login/logout preserving anonymous scorecards,
-PIN-confirmed reset on a separate page with shared scorecard cards and verified-account sign-out dialogs,
+checkbox-confirmed reset on a separate page with shared scorecard cards and verified-account sign-out dialogs,
 no bearer injection, and no silent session recreation after logout or from obsolete
 callback links/localStorage credentials.
 They also cover standard/basic competitor registration, cookie persistence,
@@ -120,7 +120,7 @@ Kiosk browser checks cover light theme, wake-lock requests, fullscreen availabil
 offline/reconnecting badges and re-pairing through session revocation. These are
 mocked capability checks, not guarantees that a physical device will stay awake.
 Setup checks cover the minimal labeled code, matching progress width, adjacent
-Fullscreen/Close kiosk controls, and personal-session sign-out/PIN reset before
+Fullscreen/Close kiosk controls, and personal-session sign-out/checkbox reset before
 pairing. Streams no longer have a fixed five-minute lifetime; backend tests advance
 past ten minutes while retaining caller deadlines and revocation checks. For an
 extended real HTTP check, run the existing paired-kiosk test with

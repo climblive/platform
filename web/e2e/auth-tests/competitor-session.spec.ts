@@ -296,7 +296,7 @@ for (const basic of [false, true]) {
     const dialog = page.locator('wa-dialog[label="Sign out?"]');
     await expect(dialog).toContainText("competitor@example.invalid");
     await expect(
-      page.getByRole("button", { name: "Reset anyway", exact: true }),
+      page.getByRole("button", { name: "Reset", exact: true }),
     ).toHaveCount(0);
     await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
     expect(calls.logouts()).toBe(0);
@@ -347,7 +347,7 @@ for (const basic of [false, true]) {
   });
 }
 
-test("anonymous reset lists lost scorecards and requires the displayed PIN before revoking the cookie", async ({
+test("anonymous reset lists lost scorecards and requires explicit loss acceptance before revoking the cookie", async ({
   page,
 }) => {
   const calls = await mockScorecard(page, false, true, false, true);
@@ -387,28 +387,31 @@ test("anonymous reset lists lost scorecards and requires the displayed PIN befor
     "You will lose access to every scorecard on this device permanently",
   );
   await expect(page.locator(".lost-scorecards article")).toHaveCount(2);
-  await page.getByRole("button", { name: "Reset anyway", exact: true }).click();
-  const pinDialog = page.locator('wa-dialog[label="Confirm device reset"]');
-  await expect(pinDialog).toContainText("To confirm, enter the code");
-  await pinDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page.locator("wa-dialog")).toHaveCount(0);
+  await expect(page.locator("wa-callout[variant='danger']")).not.toContainText(
+    "Only reset if",
+  );
+  const reset = page.getByRole("button", { name: "Reset", exact: true });
+  const accepted = page.getByRole("checkbox", {
+    name: "I'm ok with loosing access to these scorecards",
+    exact: true,
+  });
+  await expect(reset).toBeDisabled();
+  await page.locator("wa-checkbox").click();
+  await expect(accepted).toBeChecked();
+  await expect(reset).toBeEnabled();
+  expect(calls.logouts()).toBe(0);
+  await page.locator("wa-checkbox").click();
+  await expect(reset).toBeDisabled();
+  await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page).toHaveURL("http://localhost:4175/");
   expect(calls.logouts()).toBe(0);
   await page.getByRole("button", { name: "Reset device", exact: true }).click();
-  await page.getByRole("button", { name: "Reset anyway", exact: true }).click();
-  const pin = (await page
-    .getByLabel("Confirmation PIN", { exact: true })
-    .textContent())!.trim();
-  const input = page.getByRole("textbox", {
-    name: "Enter confirmation PIN *",
-    exact: true,
-  });
-  const accept = page.getByRole("button", { name: "Accept risk", exact: true });
-  await expect(accept).toBeDisabled();
-  await input.fill(pin === "0000" ? "0001" : "0000");
-  await expect(accept).toBeDisabled();
-  await input.fill(pin);
+  await expect(accepted).not.toBeChecked();
+  await expect(reset).toBeDisabled();
+  await page.locator("wa-checkbox").click();
   expect(calls.logouts()).toBe(0);
-  await accept.click();
+  await reset.click();
   await expect(
     page.getByRole("link", {
       name: "Register for a competition",

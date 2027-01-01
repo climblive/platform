@@ -86,7 +86,7 @@
 </script>
 
 <section>
-  <h1>Restore scorecard access</h1>
+  <h1>Restore access</h1>
   {#if loading}
     <p>Checking recovery code…</p>
   {/if}
@@ -113,10 +113,6 @@
         </strong>
       </wa-callout>
     {/if}
-    <wa-callout variant="warning">
-      <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
-      Confirm only if the organizer intended to give you access to this scorecard.
-    </wa-callout>
     <footer>
       {#if basic}
         <button onclick={cancel} disabled={pending}>Cancel</button>

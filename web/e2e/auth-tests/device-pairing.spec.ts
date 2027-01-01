@@ -340,7 +340,7 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
   await organizerContext.close();
 });
 
-test("personal browser preserves its session until verified sign-out or PIN-confirmed anonymous reset", async ({
+test("personal browser preserves its session until verified sign-out or loss-confirmed anonymous reset", async ({
   page,
 }) => {
   await prepare(page);
@@ -396,15 +396,12 @@ test("personal browser preserves its session until verified sign-out or PIN-conf
   await page.reload();
   await page.getByRole("button", { name: "Reset device", exact: true }).click();
   await expect(page).toHaveURL("http://localhost:4175/reset?from=kiosk");
-  await page.getByRole("button", { name: "Reset anyway", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Reset", exact: true }),
+  ).toBeDisabled();
+  await page.locator("wa-checkbox").click();
   expect(resets).toBe(0);
-  const pin = (await page
-    .getByLabel("Confirmation PIN", { exact: true })
-    .textContent())!.trim();
-  await page
-    .getByRole("textbox", { name: "Enter confirmation PIN *", exact: true })
-    .fill(pin);
-  await page.getByRole("button", { name: "Accept risk", exact: true }).click();
+  await page.getByRole("button", { name: "Reset", exact: true }).click();
   await expect(page).toHaveURL("http://localhost:4175/kiosk");
   expect(resets).toBe(1);
   expect(starts).toBe(0);

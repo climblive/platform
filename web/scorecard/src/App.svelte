@@ -117,7 +117,7 @@
         </Router>
       </EventsProvider>
     {/if}
-    {#if import.meta.env.DEV}<SvelteQueryDevtools
+    {#if import.meta.env.DEV && location.pathname !== "/reset"}<SvelteQueryDevtools
         buttonPosition="bottom-right"
       />{/if}
   </QueryClientProvider>
