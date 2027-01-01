@@ -4,11 +4,6 @@ import type { CompetitorRegistrationRequest } from "../models";
 import { resolveCurrentIdentity } from "./sessions";
 
 export const registrationActions = (client: QueryClient) => {
-  const issue = new MutationObserver(client, {
-    mutationFn: (id: string) => ApiClient.getInstance().issueRegistration(id),
-    retry: false,
-    gcTime: 0,
-  });
   const exchange = new MutationObserver(client, {
     mutationFn: async (token: string) => {
       await resolveCurrentIdentity(client);
@@ -33,7 +28,6 @@ export const registrationActions = (client: QueryClient) => {
     gcTime: 0,
   });
   return {
-    issue: (id: string) => issue.mutate(id).finally(() => issue.reset()),
     exchange: (token: string) =>
       exchange.mutate(token).finally(() => exchange.reset()),
     complete: (token: string, registration: CompetitorRegistrationRequest) =>

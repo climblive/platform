@@ -278,18 +278,9 @@ test("cancel discards registration and a same-document rescan strips credentials
   expect(storage).not.toContain(`completion-${identity.id}`);
 });
 
-test("organizers manually generate and regenerate registration QR without rotation", async ({
+test("registrations omit manual QR issuance and preview the printed ticket in a dialog", async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    Object.defineProperty(navigator, "clipboard", {
-      value: {
-        writeText: async (value: string) => {
-          Object.assign(window, { copiedGrant: value });
-        },
-      },
-    });
-  });
   let issues = 0;
   await page.clock.install({ time: now });
   await page.route("**/api/**", async (route) => {
@@ -322,7 +313,18 @@ test("organizers manually generate and regenerate registration QR without rotati
           },
         ],
         [`/api/competitions/${competition.id}`, competition],
-        [`/api/competitions/${competition.id}/tickets`, []],
+        [
+          `/api/competitions/${competition.id}/tickets`,
+          [
+            {
+              id: "00000000-0000-4000-8000-000000000003",
+              competitionId: competition.id,
+              number: 1,
+              registrationCode: "12345678",
+              createdAt: now.toISOString(),
+            },
+          ],
+        ],
         [`/api/competitions/${competition.id}/competitors`, []],
         [`/api/competitions/${competition.id}/categories`, categories],
         [`/api/competitions/${competition.id}/devices`, []],
@@ -342,52 +344,32 @@ test("organizers manually generate and regenerate registration QR without rotati
     }),
   ).toBeVisible();
   expect(issues).toBe(0);
-  await page
-    .getByRole("button", { name: "Generate registration QR", exact: true })
-    .click();
-  const qr = page.locator("[data-qr-value]");
-  await expect(qr).toHaveAttribute(
+  await expect(
+    page.getByRole("button", { name: "Generate registration QR", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Dynamic registration", exact: true }),
+  ).toHaveCount(0);
+  await page.locator("button.ticket-code").click();
+  const preview = page.locator('wa-dialog[label="Printed ticket preview"]');
+  await expect(
+    preview.getByRole("heading", { name: competition.name, exact: true }),
+  ).toBeVisible();
+  await expect(preview.locator(".ticket-number")).toHaveText("#000001");
+  await expect(preview.locator("[data-qr-value]")).toHaveAttribute(
     "data-qr-value",
-    `http://localhost:4174/register#grant=${grant}-1`,
+    "http://localhost:4174/12345678",
   );
-  await expect(page.locator("wa-copy-button")).toHaveJSProperty(
-    "value",
-    `http://localhost:4174/register#grant=${grant}-1`,
-  );
-  await page.getByRole("button", { name: "Copy link", exact: true }).click();
-  await page.clock.runFor(1500);
-  expect(
-    await page.evaluate(
-      () => (window as unknown as { copiedGrant: string }).copiedGrant,
-    ),
-  ).toBe(`http://localhost:4174/register#grant=${grant}-1`);
-  await expect(
-    page.getByRole("dialog", { name: "Dynamic registration QR", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("progressbar", { name: "Registration QR time remaining" }),
-  ).toBeVisible();
+  await expect(preview.locator("svg image.logo")).toHaveCount(1);
   await page.screenshot({
-    path: ".local/registration-dialog.png",
+    path: ".local/printed-ticket-preview.png",
     fullPage: true,
     animations: "disabled",
   });
-  await page.clock.runFor(31_000);
-  await expect(
-    page.getByText("This QR code has expired.", { exact: false }),
-  ).toBeVisible();
-  await expect(qr).toHaveCount(0);
-  await expect(
-    page.locator('wa-dialog[label="Dynamic registration QR"] wa-progress-bar'),
-  ).toHaveCount(0);
-  await expect(
-    page.getByText("Anyone with this code can register", { exact: false }),
-  ).toHaveCount(0);
-  expect(issues).toBe(1);
-  await page.getByRole("button", { name: "Regenerate", exact: true }).click();
-  await expect(qr).toHaveAttribute(
-    "data-qr-value",
-    `http://localhost:4174/register#grant=${grant}-2`,
-  );
-  expect(issues).toBe(2);
+  await preview
+    .getByRole("button", { name: "Close preview", exact: true })
+    .click();
+  await page.clock.runFor(350);
+  await expect(preview).toHaveJSProperty("open", false);
+  expect(issues).toBe(0);
 });

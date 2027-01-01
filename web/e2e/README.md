@@ -64,15 +64,16 @@ camera app, or physical-device checks are performed by this suite.
 Recovery coverage includes standard/basic external QR navigation, fragment removal,
 named-account reuse, explicit confirmation, transient cancellation/reload behavior,
 two anonymous browser contexts, errors/conflicts, and organizer-controlled static QR
-generation/expiry/regeneration and association revocation. These API mocks do not
+generation after identity verification, filtered expired previews, regeneration and association revocation. These API mocks do not
 verify signatures; Go JWT and use-case tests cover signature/claim validation,
 session binding, association conflicts, and revocation policies using mock repositories.
 
 Dynamic registration checks cover standard/basic forms without any ticket API,
 named Strict-cookie resolution, multiple recipients, independent 15-minute form
-expiry, explicit submission, full-capacity errors and manual 30-second admin QR
-expiry/regeneration without rotation. JWT validation and shared printed/dynamic
-capacity checks are exercised by Go unit tests, not browser mocks.
+expiry, explicit submission and full-capacity errors. JWT validation and shared printed/dynamic
+capacity checks are exercised by Go unit tests, not browser mocks. Manual admin QR
+issuance and its POST endpoint have been removed; the Registrations page instead
+previews a complete printed ticket in a dialog.
 The container-backed suite also registers independent standard/basic
 participants using one real original JWT and reopens their cookie-authenticated
 scorecards, without ticket calls or credential traces. Real-camera and live
@@ -108,7 +109,7 @@ to avoid recording cookie/grant credentials. Never reuse fixture keys in a deplo
 
 ## QR scanability
 
-Registration and recovery dialogs use copy links and countdown progress. The
+Recovery uses a separate two-step page with copy links and filtered expired codes. The
 Registrations page embeds kiosk management and warns near the final category end.
 Kiosk browser checks cover light theme, wake-lock requests, fullscreen availability,
 offline/reconnecting badges and re-pairing through session revocation. These are
@@ -117,7 +118,7 @@ Printed and QR registration share their form layout, retention callout and ended
 category handling. Compact scorecard cards use the shared anonymized-name renderer.
 
 Recovery and registration QR codes use the shared branded renderer with a white
-background and a four-module quiet zone. Links contain the ordinary signed JWT;
+background, a four-module quiet zone and the renderer's native logo cutout. Links contain the ordinary signed JWT;
 there is no custom packing, compression or decompression. Previously compressed
 `z.` links are no longer supported; obtain a fresh QR code after deployment.
 Grants stay in URL fragments until captured and removed. Camera and gym-network checks remain manual

@@ -5,6 +5,17 @@ steps. PR 08 below supersedes the Cognito bridge/callback and optional SMTP setu
 neither is part of the current application. Keep the manual verified-email import
 and exact-membership review as mandatory operational gates.
 
+Current admin UI refinements supersede the manual QR controls described in the
+historical sections below. The admin no longer offers manual dynamic registration,
+and `POST /api/competitions/{id}/registration` has been removed. The kiosk SSE
+endpoint and recipient exchange/completion endpoints remain available. Recovery
+now has a separate two-step page: verify the competitor's identity, then generate
+the QR. Expired recovery codes remain visible with a grayscale/blur filter and
+without a copy link. Anonymous-device reset from admin sign-in uses a separate
+page listing affected scorecards and requires an explicit displayed four-digit
+confirmation PIN; this PIN is a deliberate-action check, not an authentication
+credential.
+
 Implementation follows `ClimbLive-Auth-Plan.md` in eleven dependent PRs, rooted in
 `origin/master` at `56fa1e69a`.
 

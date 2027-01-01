@@ -114,13 +114,6 @@ export class ApiClient {
     return signedTokenSchema.parse(result.data);
   };
 
-  issueRegistration = async (id: string) => {
-    const result = await this.axiosInstance.post(
-      `/competitions/${id}/registration`,
-    );
-    return signedTokenSchema.parse(result.data);
-  };
-
   exchangeRegistration = async (token: string) => {
     const result = await this.axiosInstance.post("/registration/exchange", {
       token,

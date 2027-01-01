@@ -83,6 +83,11 @@ try {
     await page.clock.setFixedTime(now);
     await page.goto(url);
     await ready(page);
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll("wa-icon")]
+        .filter((icon) => icon.name || icon.src)
+        .every((icon) => icon.shadowRoot?.querySelector("svg")),
+    );
     await page.evaluate(async () => {
       await document.fonts.ready;
       await Promise.all(

@@ -275,6 +275,13 @@ test("paired kiosk rotates beyond the server timeout and one QR supports indepen
     await expect(
       kiosk.getByRole("status", { name: "Pairing code" }),
     ).toBeVisible();
+    const manualRegistration = await kiosk.request.post(
+      `/api/competitions/${samples.competitionId}/registration`,
+      {
+        headers: { Origin: new URL(kiosk.url()).origin },
+      },
+    );
+    expect([404, 405]).toContain(manualRegistration.status());
     const pairing = await kiosk
       .getByRole("status", { name: "Pairing code" })
       .textContent();

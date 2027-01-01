@@ -1,10 +1,6 @@
 <script lang="ts">
-  import type {
-    SignedToken,
-    CompetitorAssociation,
-  } from "@climblive/lib/models";
+  import type { CompetitorAssociation } from "@climblive/lib/models";
   import {
-    GrantQr,
     Table,
     EmptyState,
     type ColumnDefinition,
@@ -14,53 +10,26 @@
     recoveryActions,
   } from "@climblive/lib/queries";
   import { useQueryClient } from "@tanstack/svelte-query";
-  import { onMount } from "svelte";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
-  import "@awesome.me/webawesome/dist/components/progress-bar/progress-bar.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
+  import { navigate } from "svelte-routing";
 
-  const { competitorId }: { competitorId: number } = $props();
+  const {
+    competitorId,
+    competitionId,
+  }: { competitorId: number; competitionId: string } = $props();
   const actions = recoveryActions(useQueryClient());
   const associations = $derived(competitorAssociationsQuery(competitorId));
-  let grant = $state<SignedToken>();
-  let now = $state(Date.now());
   let pending = $state(false);
-  let open = $state(false);
   let error = $state("");
   let revokeIdentity = $state<string>();
-  const expired = $derived(!!grant && now >= grant.expiresAt.getTime());
   const columns: ColumnDefinition<CompetitorAssociation>[] = [
     { label: "Identity", mobile: true, render: identityName, width: "1fr" },
     { label: "Identity ID", mobile: false, render: identityId, width: "1fr" },
     { label: "", mobile: true, render: identityActions, width: "max-content" },
   ];
-  onMount(() => {
-    const timer = setInterval(() => {
-      now = Date.now();
-    }, 1000);
-    return () => {
-      clearInterval(timer);
-      grant = undefined;
-    };
-  });
-  const generate = async () => {
-    if (pending) {
-      return;
-    }
-    pending = true;
-    error = "";
-    try {
-      grant = await actions.issue(competitorId);
-      now = Date.now();
-    } catch {
-      error =
-        "Unable to generate a recovery code. Check your connection and competition access.";
-    } finally {
-      pending = false;
-    }
-  };
   const revoke = async () => {
     if (!revokeIdentity || pending) {
       return;
@@ -95,64 +64,16 @@
   </wa-button>
 {/snippet}
 
-{#if error && !open}<p role="alert">{error}</p>{/if}
+{#if error}<p role="alert">{error}</p>{/if}
 <wa-button
-  loading={pending}
-  onclick={() => {
-    open = true;
-    void generate();
-  }}
+  size="s"
+  onclick={() =>
+    navigate(
+      `/admin/competitions/${competitionId}/competitors/${competitorId}/recovery`,
+    )}
 >
-  Generate recovery QR
+  Restore access
 </wa-button>
-<wa-dialog
-  label="Restore competitor access"
-  {open}
-  onwa-after-hide={(event: Event) => {
-    if (event.target !== event.currentTarget) {
-      return;
-    }
-    open = false;
-    grant = undefined;
-  }}
->
-  <div class="qr-content">
-    {#if !expired}<wa-callout variant="warning">
-        <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
-        Verify the recipient before showing a recovery QR. Anyone with the code can
-        restore access during its two-minute lifetime. Multiple devices may scan it.
-      </wa-callout>{/if}
-    {#if error}<wa-callout variant="warning" role="alert">
-        {error}
-      </wa-callout>{/if}
-    {#if grant}
-      {#if expired}
-        <wa-callout variant="warning">
-          This QR code has expired. Generate another code manually if needed.
-        </wa-callout>
-      {:else}
-        {#key grant.token}<GrantQr
-            token={grant.token}
-            path="/recover"
-            label="Competitor recovery QR code"
-          />{/key}
-        <wa-progress-bar
-          value={Math.max(
-            0,
-            Math.min(100, (grant.expiresAt.getTime() - now) / 1200),
-          )}
-          label="Recovery QR time remaining"
-        ></wa-progress-bar>
-      {/if}
-    {:else if pending}<p role="status">Generating recovery QR…</p>{/if}
-  </div>
-  <wa-button slot="footer" onclick={generate} loading={pending}>
-    Regenerate
-  </wa-button>
-  <wa-button slot="footer" appearance="plain" onclick={() => (open = false)}>
-    Close
-  </wa-button>
-</wa-dialog>
 
 <h3 class="associations-heading">
   Identity associations
@@ -203,20 +124,6 @@
 </wa-dialog>
 
 <style>
-  wa-progress-bar {
-    --track-height: var(--wa-space-2xs);
-    display: block;
-    width: 100%;
-  }
-  .qr-content {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wa-space-m);
-  }
-  wa-dialog {
-    --width: calc(384px + 2 * var(--wa-space-l));
-    --spacing: var(--wa-space-l);
-  }
   .associations-heading {
     display: flex;
     align-items: center;

@@ -6,6 +6,7 @@
     ErrorBoundary,
     EventsProvider,
     FullLogo,
+    ResetDevicePage,
   } from "@climblive/lib/components";
   import { QueryClient, QueryClientProvider } from "@tanstack/svelte-query";
   import { SvelteQueryDevtools } from "@tanstack/svelte-query-devtools";
@@ -88,7 +89,12 @@
     </div>
   {:then}
     <QueryClientProvider client={queryClient}>
-      {#if !authenticator.isAuthenticated()}
+      {#if location.pathname === "/admin/reset"}
+        <ResetDevicePage
+          reset={() => authenticator.logout()}
+          cancelHref="/admin/"
+        />
+      {:else if !authenticator.isAuthenticated()}
         <main>
           <section>
             <div class="logo">
@@ -121,15 +127,16 @@
   }
 
   main {
-    display: flex;
-    min-height: 100vh;
-    padding-inline: var(--wa-space-l);
+    display: grid;
+    place-items: center;
+    height: 100dvh;
+    box-sizing: border-box;
+    padding: var(--wa-space-l);
+    overflow: clip;
   }
 
   section {
-    max-width: 28rem;
-    margin-block-start: 25vh;
-    margin-inline: auto;
+    width: min(100%, 28rem);
   }
 
   .logo {

@@ -1,10 +1,10 @@
 <script lang="ts">
   import CreateTicketsDialog from "@/components/CreateTicketsDialog.svelte";
   import Loader from "@/components/Loader.svelte";
-  import QrCode from "@/components/QrCode.svelte";
+  import PrintedTicket from "@/components/Ticket.svelte";
   import RegistrationCapacity from "@/components/RegistrationCapacity.svelte";
   import RegistrationDevices from "./RegistrationDevices.svelte";
-  import "@awesome.me/webawesome/dist/components/popover/popover.js";
+  import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/badge/badge.js";
   import "@awesome.me/webawesome/dist/components/breadcrumb-item/breadcrumb-item.js";
   import "@awesome.me/webawesome/dist/components/breadcrumb/breadcrumb.js";
@@ -16,7 +16,6 @@
   import type WaSwitch from "@awesome.me/webawesome/dist/components/switch/switch.js";
   import {
     EmptyState,
-    ManualRegistrationQr,
     RegistrationCode,
     Table,
     type ColumnDefinition,
@@ -35,7 +34,6 @@
   }
 
   const { competitionId }: Props = $props();
-  const previewId = $props.id();
 
   const competitionQuery = $derived(getCompetitionQuery(competitionId));
   const competitorsQuery = $derived(
@@ -222,28 +220,16 @@
       <span class="regcode"><RegistrationCode code={registrationCode} /></span>
     </Link>
   {:else}
-    <button class="ticket-code" id={`${previewId}-${id}`} type="button">
+    <button
+      class="ticket-code"
+      type="button"
+      onclick={() => {
+        previewTicket = competitors?.find((ticket) => ticket.id === id);
+      }}
+    >
       <wa-icon name="qrcode"></wa-icon>
       <span class="regcode"><RegistrationCode code={registrationCode} /></span>
     </button>
-    <wa-popover
-      for={`${previewId}-${id}`}
-      placement="bottom-start"
-      onwa-show={() =>
-        (previewTicket = competitors?.find(
-          (ticket) => ticket.registrationCode === registrationCode,
-        ))}
-      onwa-after-hide={() => {
-        if (previewTicket?.id === id) {
-          previewTicket = undefined;
-        }
-      }}
-    >
-      {#if previewTicket?.id === id}<QrCode
-          {registrationCode}
-          width={384}
-        />{/if}
-    </wa-popover>
   {/if}
 {/snippet}
 
@@ -292,7 +278,7 @@
 
   <h1>Registrations</h1>
   <RegistrationCapacity {competitionId} />
-  <h2>Kiosks</h2>
+  <h2>Registration kiosks</h2>
   <RegistrationDevices {competitionId} />
 
   <h2>Printed tickets</h2>
@@ -356,10 +342,40 @@
       description="All tickets have been used. Turn off the filter to see all tickets."
     />
   {/if}
-  <ManualRegistrationQr {competitionId} />
+  <wa-dialog
+    class="ticket-preview"
+    label="Printed ticket preview"
+    open={!!previewTicket}
+    onwa-after-hide={(event: Event) => {
+      if (event.target === event.currentTarget) {
+        previewTicket = undefined;
+      }
+    }}
+  >
+    {#if previewTicket}<PrintedTicket
+        competitionName={competition.name}
+        registrationCode={previewTicket.registrationCode}
+        ticketNumber={previewTicket.number}
+      />{/if}
+    <wa-button
+      slot="footer"
+      size="s"
+      onclick={() => {
+        previewTicket = undefined;
+      }}
+    >
+      Close preview
+    </wa-button>
+  </wa-dialog>
 {/if}
 
 <style>
+  .ticket-preview {
+    --width: calc(
+      18cm + 2 * var(--wa-space-l) + 2 * var(--wa-space-s) + 2 *
+        var(--wa-border-width-s)
+    );
+  }
   wa-breadcrumb {
     margin-block-end: var(--wa-space-m);
     display: block;
@@ -394,10 +410,6 @@
     color: var(--wa-color-text-link);
     cursor: pointer;
   }
-  wa-popover {
-    --max-width: min(416px, calc(100vw - 2rem));
-  }
-
   .copy {
     color: var(--wa-color-text-quiet);
     margin-bottom: var(--wa-space-m);

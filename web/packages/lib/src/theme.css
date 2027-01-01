@@ -44,6 +44,12 @@ fieldset {
   padding: 0;
 }
 
+wa-callout,
+wa-callout::part(message) {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
 a {
   color: var(--wa-color-text-link);
   text-decoration: none;

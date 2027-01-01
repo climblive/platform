@@ -120,6 +120,7 @@
 {#snippet addButton()}
   <wa-button
     class="add-kiosk"
+    size="s"
     onclick={() => {
       error = "";
       open = true;
@@ -151,8 +152,8 @@
   />{/snippet}
 
 <p class="description">
-  Pair a dedicated kiosk like an iPad so competitors can scan a shared QR code
-  to register for this competition.
+  Pair a dedicated kiosk like an iPad so competitors can scan a QR code to
+  register for this competition.
 </p>
 {#if warning}<wa-callout variant="warning">
     <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>{warning}
@@ -207,7 +208,7 @@
     variant="brand"
     loading={pending}
   >
-    Approve registration kiosk
+    Pair
   </wa-button>
 </wa-dialog>
 {#if message}<p role="status">{message}</p>{/if}

@@ -203,13 +203,9 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
   await organizer
     .getByRole("textbox", { name: "Device name" })
     .fill("Entrance iPad");
-  await organizer
-    .getByRole("button", { name: "Approve registration kiosk" })
-    .click();
+  await organizer.getByRole("button", { name: "Pair", exact: true }).click();
   await expect(organizer.getByRole("alert")).toContainText("Pairing failed.");
-  await organizer
-    .getByRole("button", { name: "Approve registration kiosk" })
-    .click();
+  await organizer.getByRole("button", { name: "Pair", exact: true }).click();
   await expect(
     organizer.getByText("Registration kiosk paired.", { exact: true }),
   ).toContainText("Registration kiosk paired");

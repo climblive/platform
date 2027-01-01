@@ -194,11 +194,6 @@ export async function createSamples(
         `/competitions/${competition.id}/devices/${device.identityId}`,
       );
     },
-    issueRegistration: () =>
-      post<SignedToken>(
-        `/competitions/${competition.id}/registration`,
-        undefined,
-      ),
     issueRecovery: (id: number) =>
       post<SignedToken>(`/competitors/${id}/recovery`, undefined),
     codes: {

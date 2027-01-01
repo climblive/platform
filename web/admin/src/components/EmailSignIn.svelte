@@ -4,7 +4,8 @@
   import "@awesome.me/webawesome/dist/components/otp-input/otp-input.js";
   import type WaOtpInput from "@awesome.me/webawesome/dist/components/otp-input/otp-input.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
-  import { ResetDeviceDialog } from "@climblive/lib/components";
+  import "@awesome.me/webawesome/dist/components/toast/toast.js";
+  import "@awesome.me/webawesome/dist/components/toast-item/toast-item.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import type WaInput from "@awesome.me/webawesome/dist/components/input/input.js";
   import { getContext, onMount } from "svelte";
@@ -19,7 +20,7 @@
   let busy = $state(false);
   let error = $state<string>();
   let now = $state(Date.now());
-  let resetOpen = $state(false);
+  let noticeOpen = $state(false);
   const anonymous = $derived(!!auth.identity && !auth.identity.email);
   const resendSeconds = $derived(
     challenge
@@ -47,15 +48,17 @@
   };
 
   const requestCode = async () => {
-    if (busy || anonymous) {
+    if (busy || anonymous || auth.errorMessage) {
       return;
     }
     busy = true;
+    noticeOpen = false;
     error = undefined;
     try {
       challenge = await auth.requestCode(challenge?.email ?? email);
       code = "";
       now = Date.now();
+      noticeOpen = true;
     } catch (reason) {
       showError(reason);
     } finally {
@@ -64,7 +67,13 @@
   };
 
   const verifyCode = async () => {
-    if (busy || anonymous || !challenge || !/^\d{6}$/.test(code)) {
+    if (
+      busy ||
+      anonymous ||
+      auth.errorMessage ||
+      !challenge ||
+      !/^\d{6}$/.test(code)
+    ) {
       return;
     }
     busy = true;
@@ -88,14 +97,13 @@
   };
 </script>
 
-<p>Sign in to manage your competition on ClimbLive.</p>
 {#if auth.identity && !auth.identity.email}
   <wa-callout variant="warning">
     <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
-    This device has anonymous scorecard access. Reset it before signing in. Resetting
-    removes access on this device.
+    This device has anonymous scorecard access and must be reset before you can proceed
+    to sign in as an organizer.
     <p class="reset-action">
-      <wa-button size="s" onclick={() => (resetOpen = true)}>
+      <wa-button size="s" onclick={() => location.assign("/admin/reset")}>
         Reset device
       </wa-button>
     </p>
@@ -107,57 +115,73 @@
     {error ?? auth.errorMessage}
   </wa-callout>
 {/if}
-{#if anonymous}
-  <ResetDeviceDialog bind:open={resetOpen} reset={() => auth.logout()} />
-{:else if challenge}
-  <wa-callout variant="neutral">
-    <wa-icon slot="icon" name="envelope"></wa-icon>
-    {#if challenge.email.includes("@")}
-      A sign-in code was sent to <strong>{challenge.email}</strong>.
-    {:else}
-      A sign-in code was sent to the email address for <strong>
-        {challenge.email}
-      </strong>.
+{#if challenge}
+  <wa-toast placement="top-center">
+    {#if noticeOpen}
+      {#key challenge.id}
+        <wa-toast-item
+          duration={0}
+          variant="neutral"
+          size="s"
+          onwa-after-hide={(event: Event) => {
+            if (event.target === event.currentTarget) {
+              noticeOpen = false;
+            }
+          }}
+        >
+          <wa-icon slot="icon" name="envelope"></wa-icon>
+          {#if challenge.email.includes("@")}
+            A sign-in code was sent to <strong>{challenge.email}</strong>.
+          {:else}
+            A sign-in code was sent to the email address for <strong>
+              {challenge.email}
+            </strong>.
+          {/if}
+          <wa-button
+            size="s"
+            appearance="plain"
+            disabled={busy || anonymous || resendSeconds > 0}
+            onclick={requestCode}
+          >
+            Resend code{resendSeconds > 0 ? ` (${resendSeconds}s)` : ""}
+          </wa-button>
+        </wa-toast-item>
+      {/key}
     {/if}
-  </wa-callout>
+  </wa-toast>
   <form
     onsubmit={(event) => {
       event.preventDefault();
       void verifyCode();
     }}
   >
-    <wa-otp-input
-      label="Sign-in code"
-      name="code"
-      autocomplete="one-time-code"
-      format="######"
-      type="numeric"
-      required
-      value={code}
-      oninput={(event: Event) => {
-        code = (event.currentTarget as WaOtpInput).value ?? "";
-        if (/^\d{6}$/.test(code)) {
-          void verifyCode();
-        }
-      }}
-    ></wa-otp-input>
-    <div class="actions">
-      <wa-button
-        type="submit"
-        variant="brand"
-        loading={busy}
-        disabled={busy || !/^\d{6}$/.test(code)}
-      >
-        Verify and sign in
-      </wa-button>
-      <wa-button
-        appearance="plain"
-        disabled={busy || resendSeconds > 0}
-        onclick={requestCode}
-      >
-        Resend code{resendSeconds > 0 ? ` (${resendSeconds}s)` : ""}
-      </wa-button>
-    </div>
+    <fieldset disabled={busy || anonymous || !!auth.errorMessage}>
+      <wa-otp-input
+        label="Sign-in code"
+        name="code"
+        autocomplete="one-time-code"
+        format="######"
+        type="numeric"
+        required
+        value={code}
+        oninput={(event: Event) => {
+          code = (event.currentTarget as WaOtpInput).value ?? "";
+          if (/^\d{6}$/.test(code)) {
+            void verifyCode();
+          }
+        }}
+      ></wa-otp-input>
+      <div class="actions">
+        <wa-button
+          type="submit"
+          variant="brand"
+          loading={busy}
+          disabled={busy || !/^\d{6}$/.test(code)}
+        >
+          Verify
+        </wa-button>
+      </div>
+    </fieldset>
   </form>
 {:else}
   <form
@@ -166,21 +190,30 @@
       void requestCode();
     }}
   >
-    <wa-input
-      label="Email or existing username"
-      name="email"
-      type="text"
-      autocomplete="username"
-      required
-      maxlength="320"
-      value={email}
-      oninput={(event: Event) => {
-        email = (event.currentTarget as WaInput).value ?? "";
-      }}
-    ></wa-input>
-    <wa-button type="submit" variant="brand" loading={busy} disabled={busy}>
-      Sign-in
-    </wa-button>
+    <fieldset disabled={busy || anonymous || !!auth.errorMessage}>
+      <wa-input
+        label="Email or existing username"
+        name="email"
+        type="text"
+        autocomplete="username"
+        required
+        maxlength="320"
+        value={email}
+        oninput={(event: Event) => {
+          email = (event.currentTarget as WaInput).value ?? "";
+        }}
+      ></wa-input>
+      <div class="actions">
+        <wa-button
+          type="submit"
+          variant="brand"
+          loading={busy}
+          disabled={busy || anonymous || !!auth.errorMessage}
+        >
+          Sign-in
+        </wa-button>
+      </div>
+    </fieldset>
   </form>
 {/if}
 
@@ -188,13 +221,14 @@
   .reset-action {
     margin: var(--wa-space-s) 0 0;
   }
-  wa-callout + form {
+  wa-callout {
     margin-block-start: var(--wa-space-m);
+    margin-block-end: var(--wa-space-m);
   }
-  form {
+  fieldset {
+    margin: 0;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
     gap: var(--wa-space-m);
   }
   wa-input {
@@ -207,5 +241,16 @@
     display: flex;
     flex-wrap: wrap;
     gap: var(--wa-space-2xs);
+    justify-content: flex-end;
+  }
+  wa-toast-item wa-button {
+    display: block;
+    width: max-content;
+    margin-inline-start: auto;
+    margin-block-start: var(--wa-space-2xs);
+  }
+  wa-toast-item::part(content) {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 </style>

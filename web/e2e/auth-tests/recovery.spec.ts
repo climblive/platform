@@ -246,7 +246,7 @@ test("a conflicting association or changed session offers retry without silently
   expect(calls.completions()).toBe(1);
 });
 
-test("organizers manually generate and regenerate static QR codes and explicitly revoke associations", async ({
+test("organizers verify identity before generating recovery QR codes and explicitly revoke associations", async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -329,6 +329,27 @@ test("organizers manually generate and regenerate static QR codes and explicitly
   ).toBeVisible();
   expect(issues).toBe(0);
   await page
+    .getByRole("button", { name: "Restore access", exact: true })
+    .click();
+  await expect(page.locator("wa-stepper")).toHaveAttribute(
+    "orientation",
+    "horizontal",
+  );
+  await expect(page.locator("wa-stepper")).toHaveAttribute("size", "s");
+  await expect(
+    page.getByRole("button", { name: "Continue", exact: true }),
+  ).toBeDisabled();
+  expect(issues).toBe(0);
+  await page.locator("wa-checkbox").click();
+  await expect(
+    page.getByRole("checkbox", {
+      name: "I have verified this competitor’s identity",
+      exact: true,
+    }),
+  ).toBeChecked();
+  await page.getByRole("button", { name: "Continue", exact: true }).click();
+  expect(issues).toBe(0);
+  await page
     .getByRole("button", { name: "Generate recovery QR", exact: true })
     .click();
   const qr = page.locator("[data-qr-value]");
@@ -348,39 +369,30 @@ test("organizers manually generate and regenerate static QR codes and explicitly
     ),
   ).toBe(`http://localhost:4174/recover#grant=${grant}-1`);
   await expect(
-    page.getByRole("dialog", {
+    page.getByRole("heading", {
       name: "Restore competitor access",
       exact: true,
     }),
   ).toBeVisible();
-  await expect(
-    page.getByRole("progressbar", { name: "Recovery QR time remaining" }),
-  ).toBeVisible();
+  await expect(page.getByRole("progressbar")).toHaveCount(0);
   await page.screenshot({
-    path: ".local/recovery-dialog.png",
+    path: ".local/recovery-page.png",
     fullPage: true,
     animations: "disabled",
   });
-  await page.clock.runFor(60_000);
-  const remaining = await page
-    .locator('wa-dialog[label="Restore competitor access"] wa-progress-bar')
-    .evaluate((element) => (element as unknown as { value: number }).value);
-  expect(remaining).toBeGreaterThan(45);
-  expect(remaining).toBeLessThan(55);
-  await page.clock.runFor(61_000);
+  await page.clock.runFor(121_000);
   await expect(
     page.getByText("This QR code has expired.", { exact: false }),
   ).toBeVisible();
-  await expect(qr).toHaveCount(0);
   await expect(
-    page.locator(
-      'wa-dialog[label="Restore competitor access"] wa-progress-bar',
-    ),
-  ).toHaveCount(0);
+    page.getByRole("img", { name: "Expired recovery QR code", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator(".qr-content.expired")).toHaveCSS(
+    "filter",
+    "grayscale(1) blur(1.25px)",
+  );
   await expect(
-    page.getByText("Verify the recipient before showing a recovery QR.", {
-      exact: false,
-    }),
+    page.getByRole("button", { name: "Copy link", exact: true }),
   ).toHaveCount(0);
   expect(issues).toBe(1);
   await page.getByRole("button", { name: "Regenerate", exact: true }).click();
@@ -389,12 +401,10 @@ test("organizers manually generate and regenerate static QR codes and explicitly
     `http://localhost:4174/recover#grant=${grant}-2`,
   );
   expect(issues).toBe(2);
-  await page
-    .locator(
-      'wa-dialog[label="Restore competitor access"] wa-button[slot="footer"]',
-    )
-    .filter({ hasText: "Close" })
-    .click();
+  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(page).toHaveURL(
+    `http://localhost:4174/admin/competitions/${competition.id}/competitors/${scorecardCompetitor.id}`,
+  );
   await page
     .getByRole("button", { name: "Revoke access", exact: true })
     .click();

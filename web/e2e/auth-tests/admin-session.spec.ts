@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { scorecardCompetitor } from "../scripts/www-sample-data.mjs";
+import {
+  scorecardCompetitor,
+  competition,
+  categories,
+} from "../scripts/www-sample-data.mjs";
 
 const identity = {
   id: "00000000-0000-4000-8000-000000000001",
@@ -103,6 +107,10 @@ async function mockAuthentication(
       }
     } else if (path === "/api/scorecards") {
       await route.fulfill({ json: [scorecardCompetitor] });
+    } else if (path === `/api/competitions/${competition.id}`) {
+      await route.fulfill({ json: competition });
+    } else if (path === `/api/competitions/${competition.id}/categories`) {
+      await route.fulfill({ json: categories });
     } else if (path === "/api/auth/logout") {
       expect(request.method()).toBe("POST");
       expect(headers.cookie).toContain(`__Host-session=${secret}`);
@@ -188,8 +196,14 @@ test("anonymous access blocks sign-in until the device is reset", async ({
       name: "Email or existing username *",
       exact: true,
     }),
-  ).toHaveCount(0);
+  ).toBeDisabled();
   await page.getByRole("button", { name: "Reset device", exact: true }).click();
+  await expect(
+    page.getByRole("heading", { name: "Reset this device?", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole("heading", { name: competition.name, exact: true }),
+  ).toBeVisible();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   expect(calls.codes()).toBe(0);
   expect(calls.verifications()).toBe(0);
@@ -206,13 +220,28 @@ test("resetting an anonymous device enables a fresh sign-in", async ({
   const calls = await mockAuthentication(page, "anonymous");
   await page.goto("/admin/");
   await page.getByRole("button", { name: "Reset device", exact: true }).click();
-  await page
-    .getByRole("button", { name: "Reset and lose access", exact: true })
-    .click();
+  await page.getByRole("button", { name: "Reset anyway", exact: true }).click();
+  const accept = page.getByRole("button", { name: "Accept risk", exact: true });
+  await expect(accept).toBeDisabled();
+  const pin = (await page
+    .getByLabel("Confirmation PIN", { exact: true })
+    .textContent())!.trim();
+  const input = page.getByRole("textbox", {
+    name: "Enter confirmation PIN *",
+    exact: true,
+  });
+  await input.fill(pin === "0000" ? "0001" : "0000");
+  await expect(accept).toBeDisabled();
+  await input.fill(pin);
+  await expect(
+    page.getByRole("heading", { name: "Reset this device?", exact: true }),
+  ).toBeVisible();
+  await accept.click();
   await expect(
     page.getByRole("button", { name: "Sign-in", exact: true }),
   ).toBeVisible();
   await requestCode(page);
+  await expect(page.locator("wa-toast-item")).toHaveJSProperty("duration", 0);
   await verifyCode(page);
   await expect(
     page.getByRole("button", { name: "Account profile" }),
@@ -243,12 +272,19 @@ test("resending observes the countdown and changes the challenge", async ({
   await expect(
     page.getByRole("button", { name: /Resend code/ }),
   ).toBeDisabled();
+  await expect(page.locator("wa-toast-item")).toHaveJSProperty("duration", 0);
   await page.clock.fastForward(61_000);
   await page.getByRole("button", { name: "Resend code", exact: true }).click();
   await expect.poll(calls.codes).toBe(2);
   await expect(
     page.getByRole("button", { name: /Resend code/ }),
   ).toBeDisabled();
+  await page
+    .locator("wa-toast-item")
+    .getByRole("button", { name: "Close", exact: true })
+    .click();
+  await page.clock.runFor(350);
+  await expect(page.locator("wa-toast-item")).toHaveCount(0);
   await verifyCode(page);
   await expect(
     page.getByRole("button", { name: "Account profile" }),
