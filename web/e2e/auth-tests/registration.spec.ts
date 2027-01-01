@@ -171,6 +171,11 @@ for (const basic of [false, true]) {
       }),
     ).toBeVisible();
     await expect(
+      page
+        .locator("wa-callout")
+        .filter({ hasText: "Registering as recipient@example.invalid" }),
+    ).toHaveAttribute("variant", "neutral");
+    await expect(
       page.getByRole("heading", { name: competition.name }),
     ).toBeVisible();
     await expect(page).toHaveURL(`http://localhost:4175${prefix}/register`);

@@ -16,6 +16,12 @@ page listing affected scorecards and requires an explicit displayed four-digit
 confirmation PIN; this PIN is a deliberate-action check, not an authentication
 credential.
 
+The scorecard logo row exposes the same device action: anonymous identities open
+the PIN-confirmed reset page with the shared scorecard list, while verified
+accounts use a simple sign-out confirmation dialog. Device reset is no longer a
+scorecard setting. Verified-account registration shows the current email in a
+neutral callout.
+
 Implementation follows `ClimbLive-Auth-Plan.md` in eleven dependent PRs, rooted in
 `origin/master` at `56fa1e69a`.
 

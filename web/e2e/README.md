@@ -54,6 +54,7 @@ These focused Chromium checks start the admin and scorecard preview servers from
 mock the API/delivery completely, and require no mail account, backend, or AWS
 access. They cover email/legacy-username → code sign-in, leading zeroes, HttpOnly context cookies,
 resend countdowns, errors/rates, sign-out before changing accounts, anonymous-device reset before sign-in,
+PIN-confirmed reset on a separate page with shared scorecard cards and verified-account sign-out dialogs,
 no bearer injection, and no silent session recreation after logout or from obsolete
 callback links/localStorage credentials.
 They also cover standard/basic competitor registration, cookie persistence,

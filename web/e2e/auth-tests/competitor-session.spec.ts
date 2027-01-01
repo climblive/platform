@@ -23,15 +23,16 @@ async function mockScorecard(
   full = false,
   scrubbed = false,
 ) {
-  let active = named;
+  let active = named || existingScorecard;
   let claimed = existingScorecard;
   let anonymousPosts = 0;
   let identityReads = 0;
   let claimPosts = 0;
+  let logoutPosts = 0;
   const identity = named
     ? { ...anonymous, email: "competitor@example.invalid" }
     : anonymous;
-  if (named) {
+  if (active) {
     await page.context().addCookies([
       {
         name: "__Host-session",
@@ -76,6 +77,7 @@ async function mockScorecard(
       });
     } else if (path === "/api/auth/logout") {
       expect(request.method()).toBe("POST");
+      logoutPosts++;
       active = false;
       await route.fulfill({
         status: 204,
@@ -175,7 +177,11 @@ async function mockScorecard(
       await route.fulfill({ json: responses.get(path) });
     }
   });
-  return { anonymousPosts: () => anonymousPosts, claims: () => claimPosts };
+  return {
+    anonymousPosts: () => anonymousPosts,
+    claims: () => claimPosts,
+    logouts: () => logoutPosts,
+  };
 }
 
 for (const basic of [false, true]) {
@@ -219,8 +225,14 @@ for (const basic of [false, true]) {
     } else {
       await page.getByRole("button", { name: "Edit profile" }).click();
       await expect(
-        page.getByRole("heading", { name: "Advanced", exact: true }),
+        page.getByRole("heading", { name: "Profile", exact: true }),
       ).toBeVisible();
+      await expect(
+        page.getByRole("heading", { name: "Advanced", exact: true }),
+      ).toHaveCount(0);
+      await expect(
+        page.getByRole("button", { name: "Reset device", exact: true }),
+      ).toHaveCount(0);
       await expect(
         page.getByRole("link", { name: "Your scorecards", exact: true }),
       ).toHaveCount(0);
@@ -254,6 +266,11 @@ for (const basic of [false, true]) {
     await expect(
       page.getByText("Registering as competitor@example.invalid"),
     ).toBeVisible();
+    await expect(
+      page
+        .locator("wa-callout")
+        .filter({ hasText: "Registering as competitor@example.invalid" }),
+    ).toHaveAttribute("variant", "neutral");
     expect(calls.anonymousPosts()).toBe(0);
     expect(calls.claims()).toBe(0);
     await page
@@ -273,6 +290,28 @@ for (const basic of [false, true]) {
     await page.waitForURL(`${prefix}/scorecards/${scorecardCompetitor.id}`);
     expect(calls.anonymousPosts()).toBe(0);
     expect(calls.claims()).toBe(1);
+    await page.goto(prefix || "/");
+    const signOutButton = page.locator("header > wa-button");
+    await signOutButton.click();
+    const dialog = page.locator('wa-dialog[label="Sign out?"]');
+    await expect(dialog).toContainText("competitor@example.invalid");
+    await expect(
+      page.getByRole("button", { name: "Reset anyway", exact: true }),
+    ).toHaveCount(0);
+    await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
+    expect(calls.logouts()).toBe(0);
+    await signOutButton.click();
+    await dialog.getByRole("button", { name: "Sign out", exact: true }).click();
+    await expect.poll(calls.logouts).toBe(1);
+    await expect(
+      page.getByRole("link", {
+        name: "Register for a competition",
+        exact: true,
+      }),
+    ).toBeVisible();
+    expect(calls.logouts()).toBe(1);
+    await expect(page.locator("header > wa-button")).toHaveCount(0);
+    expect(calls.anonymousPosts()).toBe(0);
   });
 
   test(`${basic ? "basic" : "standard"} printed tickets explain full capacity without being consumed`, async ({
@@ -308,10 +347,10 @@ for (const basic of [false, true]) {
   });
 }
 
-test("reset warns, revokes the cookie and does not delete results", async ({
+test("anonymous reset lists lost scorecards and requires the displayed PIN before revoking the cookie", async ({
   page,
 }) => {
-  const calls = await mockScorecard(page, true, true, false, true);
+  const calls = await mockScorecard(page, false, true, false, true);
   await page.goto("/");
   await expect(
     page.getByRole("link", { name: competition.name, exact: true }),
@@ -338,19 +377,31 @@ test("reset warns, revokes the cookie and does not delete results", async ({
     fullPage: true,
     animations: "disabled",
   });
-  await page.getByText("Device options", { exact: true }).click();
-  await page
-    .getByRole("button", { name: "Reset this device", exact: true })
-    .click();
+  await expect(page.locator(".admin")).toHaveCSS("text-align", "center");
+  await page.getByRole("button", { name: "Reset device", exact: true }).click();
+  await expect(page).toHaveURL("http://localhost:4175/reset");
   await expect(
-    page.locator('wa-dialog[label="Reset this device?"]'),
-  ).toContainText("Resetting is not recommended");
-  await expect(
-    page.locator('wa-dialog[label="Reset this device?"] wa-callout'),
-  ).toHaveAttribute("variant", "danger");
-  await page
-    .getByRole("button", { name: "Reset and lose access", exact: true })
-    .click();
+    page.getByRole("heading", { name: "Reset this device?", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("wa-callout[variant='danger']")).toContainText(
+    "You will lose access to every scorecard on this device permanently",
+  );
+  await expect(page.locator(".lost-scorecards article")).toHaveCount(2);
+  await page.getByRole("button", { name: "Reset anyway", exact: true }).click();
+  const pin = (await page
+    .getByLabel("Confirmation PIN", { exact: true })
+    .textContent())!.trim();
+  const input = page.getByRole("textbox", {
+    name: "Enter confirmation PIN *",
+    exact: true,
+  });
+  const accept = page.getByRole("button", { name: "Accept risk", exact: true });
+  await expect(accept).toBeDisabled();
+  await input.fill(pin === "0000" ? "0001" : "0000");
+  await expect(accept).toBeDisabled();
+  await input.fill(pin);
+  expect(calls.logouts()).toBe(0);
+  await accept.click();
   await expect(
     page.getByRole("link", {
       name: "Register for a competition",
@@ -362,6 +413,7 @@ test("reset warns, revokes the cookie and does not delete results", async ({
   ).toHaveCount(0);
   expect(calls.anonymousPosts()).toBe(0);
   expect(calls.claims()).toBe(0);
+  expect(calls.logouts()).toBe(1);
 });
 
 test("public load and noncredential scorecard links never create access", async ({

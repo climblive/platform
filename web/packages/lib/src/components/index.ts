@@ -23,6 +23,7 @@ export { default as ResetDeviceDialog } from "./ResetDeviceDialog.svelte";
 export { default as ResetDevicePage } from "./ResetDevicePage.svelte";
 export { default as ScorecardLink } from "./ScorecardLink.svelte";
 export { default as ScorecardList } from "./ScorecardList.svelte";
+export { default as SignOutDialog } from "./SignOutDialog.svelte";
 export { importNativeStyles } from "./styles";
 export { default as Table } from "./Table.svelte";
 export type { ColumnDefinition } from "./Table.svelte";

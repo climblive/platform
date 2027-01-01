@@ -74,7 +74,10 @@
       {@render extraActions?.()}
     {:else if competition.data && categories.data}
       <h1>{competition.data.name}</h1>
-      {#if email}<p class="message">Registering as {email}</p>{/if}
+      {#if email}<wa-callout class="message" variant="neutral" size="s">
+          <wa-icon slot="icon" name="user"></wa-icon>Registering as
+          <strong>{email}</strong>
+        </wa-callout>{/if}
       {#if error}<p class="message" role="alert">{error}</p>{/if}
       {#if tooLate}<wa-callout class="message" variant="warning">
           <wa-icon slot="icon" name="clock"></wa-icon>

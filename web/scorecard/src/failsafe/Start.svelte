@@ -7,8 +7,7 @@
   } from "@climblive/lib/queries";
   import { useQueryClient } from "@tanstack/svelte-query";
   import { onMount } from "svelte";
-  import ResetDevice from "@/components/ResetDevice.svelte";
-  import ScorecardLink from "@/components/ScorecardLink.svelte";
+  import { ScorecardList } from "@climblive/lib/components";
   import Scorecard from "./Scorecard.svelte";
   import Register from "./Register.svelte";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
@@ -103,11 +102,7 @@
       </p>{/if}
     {#if scorecards.length && location.pathname !== "/failsafe/enter"}
       <h3>Your scorecards</h3>
-      <ul>
-        {#each scorecards as scorecard (scorecard.id)}
-          <li><ScorecardLink competitor={scorecard} basic /></li>
-        {/each}
-      </ul>
+      <ScorecardList {scorecards} basic />
     {/if}
     {#if location.pathname === "/failsafe/enter"}<form onsubmit={submit}>
         <label>
@@ -130,5 +125,4 @@
         <wa-icon name="arrow-left" aria-hidden="true"></wa-icon> Back
       </a>
     </p>{/if}
-  <ResetDevice />
 {/if}

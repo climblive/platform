@@ -1,5 +1,4 @@
 <script lang="ts">
-  import ResetDevice from "@/components/ResetDevice.svelte";
   import type { ScorecardSession } from "@/types";
   import "@awesome.me/webawesome/dist/components/breadcrumb/breadcrumb.js";
   import "@awesome.me/webawesome/dist/components/breadcrumb-item/breadcrumb-item.js";
@@ -279,14 +278,6 @@
             {/if}
           </section>
         {/if}
-        <section aria-labelledby="advanced-heading">
-          <h2 id="advanced-heading">Advanced</h2>
-          <p>
-            Resetting removes this device’s scorecard access. You do not need to
-            reset it to edit your profile or register for another competition.
-          </p>
-          <ResetDevice inline />
-        </section>
       </div>
     {/snippet}
   </CompetitionStateProvider>

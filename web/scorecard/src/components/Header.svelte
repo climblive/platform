@@ -3,6 +3,7 @@
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { CompetitorName, FullLogo } from "@climblive/lib/components";
   import { navigate } from "svelte-routing";
+  import DeviceAccessButton from "./DeviceAccessButton.svelte";
 
   interface Props {
     competitionId: string;
@@ -51,6 +52,7 @@
     >
       <wa-icon name="gear" label="Edit profile"></wa-icon>
     </wa-button>
+    <DeviceAccessButton />
   </div>
   <div>
     <h1>

@@ -7,6 +7,7 @@
   import EnterRegistrationCode from "@/pages/EnterRegistrationCode.svelte";
   import OpenScorecard from "@/pages/OpenScorecard.svelte";
   import TicketRegistration from "@/pages/TicketRegistration.svelte";
+  import ResetDevice from "@/pages/ResetDevice.svelte";
   import type { ScorecardSession } from "@/types";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
@@ -51,7 +52,7 @@
 <ErrorBoundary>
   <wa-toast placement="bottom-end"></wa-toast>
   <QueryClientProvider client={queryClient}>
-    {#if compatibilityIgnored}
+    {#if compatibilityIgnored && location.pathname !== "/reset"}
       <wa-callout variant="neutral" appearance="outlined filled">
         <wa-icon slot="icon" name="life-ring"></wa-icon>
         If you experience issues with the app you can
@@ -73,6 +74,7 @@
           <Route path="/enter"><EnterRegistrationCode /></Route>
           <Route path="/recover"><Recovery /></Route>
           <Route path="/register"><DynamicRegistration /></Route>
+          <Route path="/reset"><ResetDevice /></Route>
           <Route path="/scorecards/:competitorId/edit">
             {#snippet children({
               params,
