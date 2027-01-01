@@ -130,7 +130,7 @@ func (a *Authorizer) Middleware(next http.Handler) http.Handler {
 				if err == nil {
 					result.identity, result.sessionID = identity, session.ID
 					if renewed {
-						sessions.SetCookie(w, secret, session.ExpiresAt)
+						sessions.SetCookie(r.Context(), w, secret, session.ExpiresAt)
 					}
 				}
 			}

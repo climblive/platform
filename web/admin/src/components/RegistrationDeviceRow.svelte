@@ -108,10 +108,8 @@
   open={dialog === "revoke"}
   onwa-after-hide={() => (dialog = undefined)}
 >
-  <p>
-    Revoke <strong>{device.name}</strong>? This kiosk will no longer be able to
-    register competitors.
-  </p>
+  Revoke <strong>{device.name}</strong>? This kiosk will no longer be able to
+  register competitors.
   {#if error}<p role="alert">{error}</p>{/if}
   <wa-button
     slot="footer"

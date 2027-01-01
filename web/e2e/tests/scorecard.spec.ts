@@ -196,6 +196,47 @@ test("authenticated scorecards can be reopened without ticket codes", async ({
 }) => {
   test.setTimeout(30_000);
   await openScorecard(page, "albert");
+  const origin = new URL(page.url()).origin;
+  const rootIdentity = await (
+    await page.request.get("/api/auth/identity", {
+      headers: { Origin: origin },
+    })
+  ).json();
+  const isolated = await page.request.post("/admin/api/auth/anonymous", {
+    headers: { Origin: origin },
+  });
+  expect(isolated.status()).toBe(200);
+  const adminIdentity = await isolated.json();
+  expect(adminIdentity.id).not.toBe(rootIdentity.id);
+  expect(
+    (
+      await (
+        await page.request.get("/admin/api/auth/identity", {
+          headers: { Origin: origin },
+        })
+      ).json()
+    ).id,
+  ).toBe(adminIdentity.id);
+  const adminLogout = await page.request.post("/admin/api/auth/logout", {
+    headers: { Origin: origin },
+  });
+  expect(adminLogout.status()).toBe(204);
+  expect(
+    (
+      await page.request.get("/admin/api/auth/identity", {
+        headers: { Origin: origin },
+      })
+    ).status(),
+  ).toBe(401);
+  expect(
+    (
+      await (
+        await page.request.get("/api/auth/identity", {
+          headers: { Origin: origin },
+        })
+      ).json()
+    ).id,
+  ).toBe(rootIdentity.id);
   await page.goto("/");
   await page
     .locator(`a[href="/scorecards/${samples.scorecards.albert}"]`)

@@ -29,7 +29,7 @@
       : "Copy registration link"}
   >
     <wa-button type="button" size="s" appearance="plain">
-      <wa-icon slot="start" name="copy"></wa-icon>Copy link
+      <wa-icon slot="start" name="copy"></wa-icon>Copy as link
     </wa-button>
   </wa-copy-button>
 {/if}

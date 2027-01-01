@@ -68,7 +68,10 @@ try {
   ]);
 
   await context.route("**/api/**", async (route) => {
-    const path = new URL(route.request().url()).pathname;
+    const path = new URL(route.request().url()).pathname.replace(
+      /^\/admin(?=\/api\/)/,
+      "",
+    );
     if (!responses.has(path)) {
       throw new Error(`Unexpected screenshot API request: ${path}`);
     }

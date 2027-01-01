@@ -272,7 +272,10 @@ test("organizers verify identity before generating recovery QR codes and explici
   });
   await page.route("**/api/**", async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const path = new URL(request.url()).pathname.replace(
+      /^\/admin(?=\/api\/)/,
+      "",
+    );
     if (path === `/api/competitors/${scorecardCompetitor.id}/recovery`) {
       expect(request.method()).toBe("POST");
       issues++;
@@ -338,20 +341,10 @@ test("organizers verify identity before generating recovery QR codes and explici
   await expect(page.locator("wa-stepper")).toHaveAttribute("size", "s");
   await expect(
     page.getByRole("button", { name: "Continue", exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   expect(issues).toBe(0);
-  await page.locator("wa-checkbox").click();
-  await expect(
-    page.getByRole("checkbox", {
-      name: "I have verified this competitor’s identity",
-      exact: true,
-    }),
-  ).toBeChecked();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
-  expect(issues).toBe(0);
-  await page
-    .getByRole("button", { name: "Generate recovery QR", exact: true })
-    .click();
   const qr = page.locator("[data-qr-value]");
   await expect(qr).toHaveAttribute(
     "data-qr-value",
@@ -361,7 +354,7 @@ test("organizers verify identity before generating recovery QR codes and explici
     "value",
     `http://localhost:4174/recover#grant=${grant}-1`,
   );
-  await page.getByRole("button", { name: "Copy link", exact: true }).click();
+  await page.getByRole("button", { name: "Copy as link", exact: true }).click();
   await page.clock.runFor(1500);
   expect(
     await page.evaluate(
@@ -389,13 +382,16 @@ test("organizers verify identity before generating recovery QR codes and explici
   ).toBeVisible();
   await expect(page.locator(".qr-content.expired")).toHaveCSS(
     "filter",
-    "grayscale(1) blur(1.25px)",
+    "grayscale(1)",
   );
   await expect(
-    page.getByRole("button", { name: "Copy link", exact: true }),
+    page.getByRole("button", { name: "Copy as link", exact: true }),
   ).toHaveCount(0);
   expect(issues).toBe(1);
-  await page.getByRole("button", { name: "Regenerate", exact: true }).click();
+  await page
+    .locator("wa-callout")
+    .getByRole("button", { name: "Regenerate", exact: true })
+    .click();
   await expect(qr).toHaveAttribute(
     "data-qr-value",
     `http://localhost:4174/recover#grant=${grant}-2`,

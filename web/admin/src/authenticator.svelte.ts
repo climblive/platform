@@ -1,7 +1,6 @@
 import {
   currentIdentityQueryOptions,
   sessionActions,
-  resolveCurrentIdentity,
 } from "@climblive/lib/queries";
 import type { Identity } from "@climblive/lib/models";
 import type { QueryClient } from "@tanstack/svelte-query";
@@ -36,11 +35,6 @@ export class Authenticator {
   };
 
   public requestCode = async (email: string) => {
-    const current = await resolveCurrentIdentity(this.queryClient);
-    if (current && !current.email) {
-      this.identity = current;
-      throw new Error("Reset this device before signing in.");
-    }
     return this.actions.requestCode(email);
   };
 
@@ -49,11 +43,6 @@ export class Authenticator {
     id: string;
     code: string;
   }) => {
-    const current = await resolveCurrentIdentity(this.queryClient);
-    if (current && !current.email) {
-      this.identity = current;
-      return false;
-    }
     await this.actions.verifyCode(input);
     this.generation++;
     this.queryClient.clear();

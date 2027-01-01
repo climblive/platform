@@ -160,15 +160,13 @@
   </wa-callout>{/if}
 {#if devices.data?.length}{@render addButton()}{/if}
 <wa-dialog label="Add kiosk" {open} onwa-after-hide={() => (open = false)}>
-  <p>
-    On a separate kiosk device, like an iPad, open <a
-      href="/kiosk"
-      target="_blank"
-      rel="noreferrer"
-    >
-      {location.origin}/kiosk
-    </a>. Enter its pairing code below.
-  </p>
+  On a separate kiosk device, like an iPad, open <a
+    href="/kiosk"
+    target="_blank"
+    rel="noreferrer"
+  >
+    {location.origin}/kiosk
+  </a>. Enter its pairing code below.
   <form id={formId} onsubmit={approve}>
     <wa-otp-input
       name="code"
@@ -234,7 +232,7 @@
     flex-direction: column;
     align-items: flex-start;
     gap: var(--wa-space-m);
-    margin-block: var(--wa-space-l);
+    margin-block: var(--wa-space-m) 0;
   }
   wa-input {
     width: min(100%, 28rem);

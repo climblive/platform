@@ -53,7 +53,7 @@ reloads that discard transient registration and recovery confirmations.
 These focused Chromium checks start the admin and scorecard preview servers from fresh development-mode builds automatically,
 mock the API/delivery completely, and require no mail account, backend, or AWS
 access. They cover email/legacy-username → code sign-in, leading zeroes, HttpOnly context cookies,
-resend countdowns, errors/rates, sign-out before changing accounts, anonymous-device reset before sign-in,
+resend countdowns, errors/rates, sign-out before changing accounts, independent admin-cookie login/logout preserving anonymous scorecards,
 PIN-confirmed reset on a separate page with shared scorecard cards and verified-account sign-out dialogs,
 no bearer injection, and no silent session recreation after logout or from obsolete
 callback links/localStorage credentials.
@@ -125,7 +125,7 @@ Printed and QR registration share their form layout, retention callout and ended
 category handling. Compact scorecard cards use the shared anonymized-name renderer.
 
 Recovery and registration QR codes use the shared branded renderer with a white
-background, a four-module quiet zone and the renderer's native logo cutout. Links contain the ordinary signed JWT;
+background, a four-module quiet zone and a small masked logo cutout. Links contain the ordinary signed JWT;
 there is no custom packing, compression or decompression. Previously compressed
 `z.` links are no longer supported; obtain a fresh QR code after deployment.
 Grants stay in URL fragments until captured and removed. Camera and gym-network checks remain manual

@@ -53,7 +53,10 @@ async function mockRegistration(
   });
   await page.route("**/api/**", async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const path = new URL(request.url()).pathname.replace(
+      /^\/admin(?=\/api\/)/,
+      "",
+    );
     const headers = await request.allHeaders();
     expect(request.url()).not.toContain(grant);
     expect(headers.referer ?? "").not.toContain(grant);
@@ -290,7 +293,10 @@ test("registrations omit manual QR issuance and preview the printed ticket in a 
   await page.clock.install({ time: now });
   await page.route("**/api/**", async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const path = new URL(request.url()).pathname.replace(
+      /^\/admin(?=\/api\/)/,
+      "",
+    );
     if (path === `/api/competitions/${competition.id}/registration`) {
       expect(request.method()).toBe("POST");
       issues++;
@@ -327,6 +333,8 @@ test("registrations omit manual QR issuance and preview the printed ticket in a 
               number: 1,
               registrationCode: "12345678",
               createdAt: now.toISOString(),
+              competitorId: scorecardCompetitor.id,
+              claimedAt: now.toISOString(),
             },
           ],
         ],
@@ -366,6 +374,29 @@ test("registrations omit manual QR issuance and preview the printed ticket in a 
     "http://localhost:4174/12345678",
   );
   await expect(preview.locator("svg image.logo")).toHaveCount(1);
+  await expect(preview).toHaveJSProperty("lightDismiss", true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    document.documentElement.classList.remove("wa-light");
+    document.documentElement.classList.add("wa-dark");
+  });
+  await expect
+    .poll(async () =>
+      preview
+        .locator(".paper")
+        .evaluate(
+          (element) =>
+            element.getBoundingClientRect().width <=
+            element.parentElement!.clientWidth + 1,
+        ),
+    )
+    .toBe(true);
+  await expect(preview.locator(".paper")).toHaveCSS("color-scheme", "light");
+  await expect(preview.locator(".paper")).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+  await expect(preview.locator(".viewport")).not.toHaveCSS("height", "0px");
   await page.screenshot({
     path: ".local/printed-ticket-preview.png",
     fullPage: true,
@@ -374,6 +405,10 @@ test("registrations omit manual QR issuance and preview the printed ticket in a 
   await preview
     .getByRole("button", { name: "Close preview", exact: true })
     .click();
+  await page.clock.runFor(350);
+  await expect(preview).toHaveJSProperty("open", false);
+  await page.locator("button.ticket-code").click();
+  await page.mouse.click(1, 1);
   await page.clock.runFor(350);
   await expect(preview).toHaveJSProperty("open", false);
   expect(issues).toBe(0);

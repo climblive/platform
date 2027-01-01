@@ -6,7 +6,6 @@
     ErrorBoundary,
     EventsProvider,
     FullLogo,
-    ResetDevicePage,
   } from "@climblive/lib/components";
   import { QueryClient, QueryClientProvider } from "@tanstack/svelte-query";
   import { SvelteQueryDevtools } from "@tanstack/svelte-query-devtools";
@@ -89,12 +88,7 @@
     </div>
   {:then}
     <QueryClientProvider client={queryClient}>
-      {#if location.pathname === "/admin/reset"}
-        <ResetDevicePage
-          reset={() => authenticator.logout()}
-          cancelHref="/admin/"
-        />
-      {:else if !authenticator.isAuthenticated()}
+      {#if !authenticator.isAuthenticated()}
         <main>
           <section>
             <div class="logo">

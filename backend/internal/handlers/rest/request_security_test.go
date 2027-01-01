@@ -96,5 +96,11 @@ func TestCrossOriginCookieReadsCannotRenewSessions(t *testing.T) {
 			r,
 		)
 		assert.Equal(t, test.status, w.Code)
+		r.Header.Set("Cookie", sessions.AdminCookieName+"=admin-secret")
+		w = httptest.NewRecorder()
+		sessions.AdminScope(security(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			w.WriteHeader(http.StatusNoContent)
+		}))).ServeHTTP(w, r)
+		assert.Equal(t, test.status, w.Code)
 	}
 }

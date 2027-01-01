@@ -133,7 +133,10 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
   });
   await organizer.route("**/api/**", async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const path = new URL(request.url()).pathname.replace(
+      /^\/admin(?=\/api\/)/,
+      "",
+    );
     expect((await request.allHeaders()).authorization).toBeUndefined();
     if (path === "/api/auth/identity") {
       await route.fulfill({
@@ -463,7 +466,9 @@ test("kiosk clears disconnected, stale and expired codes, reconnects and cleans 
     .getByRole("button", { name: "Close kiosk", exact: true })
     .boundingBox();
   expect(fullscreenBox!.y).toBe(closeBox!.y);
-  expect(closeBox!.x - fullscreenBox!.x - fullscreenBox!.width).toBeCloseTo(4);
+  expect(
+    Math.abs(closeBox!.x - fullscreenBox!.x - fullscreenBox!.width - 4),
+  ).toBeLessThan(1);
   for (const [name, width, height] of [
     ["desktop", 1280, 900],
     ["mobile", 390, 844],

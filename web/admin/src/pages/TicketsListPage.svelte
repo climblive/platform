@@ -1,7 +1,7 @@
 <script lang="ts">
   import CreateTicketsDialog from "@/components/CreateTicketsDialog.svelte";
   import Loader from "@/components/Loader.svelte";
-  import PrintedTicket from "@/components/Ticket.svelte";
+  import TicketPreview from "@/components/TicketPreview.svelte";
   import RegistrationCapacity from "@/components/RegistrationCapacity.svelte";
   import RegistrationDevices from "./RegistrationDevices.svelte";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
@@ -25,7 +25,7 @@
     getTicketsByCompetitionQuery,
     getCompetitionQuery,
   } from "@climblive/lib/queries";
-  import { Link, navigate } from "svelte-routing";
+  import { navigate } from "svelte-routing";
 
   const maxTickets = 500;
 
@@ -207,30 +207,17 @@
   #{number.toString().padStart(6, "0")}
 {/snippet}
 
-{#snippet renderRegistrationCode({
-  id,
-  competitorId,
-  registrationCode,
-}: Ticket)}
-  {#if competitorId}
-    <Link
-      to={`/admin/competitions/${competitionId}/competitors/${competitorId}`}
-    >
-      <wa-icon name="qrcode"></wa-icon>
-      <span class="regcode"><RegistrationCode code={registrationCode} /></span>
-    </Link>
-  {:else}
-    <button
-      class="ticket-code"
-      type="button"
-      onclick={() => {
-        previewTicket = competitors?.find((ticket) => ticket.id === id);
-      }}
-    >
-      <wa-icon name="qrcode"></wa-icon>
-      <span class="regcode"><RegistrationCode code={registrationCode} /></span>
-    </button>
-  {/if}
+{#snippet renderRegistrationCode({ id, registrationCode }: Ticket)}
+  <button
+    class="ticket-code"
+    type="button"
+    onclick={() => {
+      previewTicket = competitors?.find((ticket) => ticket.id === id);
+    }}
+  >
+    <wa-icon name="qrcode"></wa-icon>
+    <span class="regcode"><RegistrationCode code={registrationCode} /></span>
+  </button>
 {/snippet}
 
 {#snippet renderUsed({ claimedAt }: Ticket)}
@@ -345,6 +332,7 @@
   <wa-dialog
     class="ticket-preview"
     label="Printed ticket preview"
+    light-dismiss
     open={!!previewTicket}
     onwa-after-hide={(event: Event) => {
       if (event.target === event.currentTarget) {
@@ -352,10 +340,9 @@
       }
     }}
   >
-    {#if previewTicket}<PrintedTicket
+    {#if previewTicket}<TicketPreview
         competitionName={competition.name}
-        registrationCode={previewTicket.registrationCode}
-        ticketNumber={previewTicket.number}
+        ticket={previewTicket}
       />{/if}
     <wa-button
       slot="footer"

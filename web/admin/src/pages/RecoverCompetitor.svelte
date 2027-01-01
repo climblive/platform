@@ -1,8 +1,7 @@
 <script lang="ts">
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
-  import "@awesome.me/webawesome/dist/components/checkbox/checkbox.js";
-  import type WaCheckbox from "@awesome.me/webawesome/dist/components/checkbox/checkbox.js";
+  import "@awesome.me/webawesome/dist/components/copy-button/copy-button.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/stepper/stepper.js";
   import "@awesome.me/webawesome/dist/components/step/step.js";
@@ -40,7 +39,6 @@
     `/admin/competitions/${competitor.data?.competitionId}/competitors/${competitorId}`,
   );
   let step = $state("verify");
-  let verified = $state(false);
   let grant = $state<SignedToken>();
   let pending = $state(false);
   let error = $state("");
@@ -56,7 +54,7 @@
     };
   });
   const generate = async () => {
-    if (!verified || step !== "qr" || pending) {
+    if (step !== "qr" || pending) {
       return;
     }
     pending = true;
@@ -100,25 +98,17 @@
       Verify the competitor’s identity before restoring access. Ask them to confirm
       their name and competition details.
     </wa-callout>
-    <h2>
+    <LabeledText label="Name">
       <CompetitorName
         id={competitor.data.id}
         name={competitor.data.name}
         scrubbedAt={competitor.data.scrubbedAt}
       />
-    </h2>
+    </LabeledText>
     <LabeledText label="Competition">{competition.data.name}</LabeledText>
     <LabeledText label="Category">
       {category?.name ?? "No category"}
     </LabeledText>
-    <wa-checkbox
-      checked={verified}
-      onchange={(event: Event) => {
-        verified = (event.currentTarget as WaCheckbox).checked;
-      }}
-    >
-      I have verified this competitor’s identity
-    </wa-checkbox>
     <footer>
       <wa-button size="s" appearance="plain" onclick={() => navigate(backPath)}>
         Cancel
@@ -126,9 +116,9 @@
       <wa-button
         size="s"
         variant="brand"
-        disabled={!verified}
         onclick={() => {
           step = "qr";
+          void generate();
         }}
       >
         Continue
@@ -139,16 +129,21 @@
       <wa-callout variant="warning">
         <wa-icon slot="icon" name="clock"></wa-icon>This QR code has expired.
         Generate another code if needed.
+        <wa-button size="s" loading={pending} onclick={generate}>
+          Regenerate
+        </wa-button>
       </wa-callout>
     {:else}
-      <wa-callout variant="warning">
-        <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>Only show
-        this QR code to the verified competitor. Anyone with the code can
-        restore access during its two-minute lifetime. Multiple devices may scan
-        it.
+      <wa-callout variant="neutral">
+        Ask the competitor to scan the QR code below to restore access
       </wa-callout>
     {/if}
-    {#if error}<p role="alert">{error}</p>{/if}
+    {#if error}<wa-callout variant="warning" role="alert">
+        {error}<wa-button size="s" onclick={generate}>Try again</wa-button>
+      </wa-callout>{/if}
+    {#if pending && !grant}<span role="status">
+        Generating recovery QR…
+      </span>{/if}
     {#if grant}
       <div class="qr-content" class:expired>
         {#key grant.token}<GrantQr
@@ -157,29 +152,22 @@
             label={expired
               ? "Expired recovery QR code"
               : "Competitor recovery QR code"}
-            showLink={!expired}
+            showLink={false}
           />{/key}
       </div>
     {/if}
-    <footer>
-      <wa-button
-        size="s"
-        appearance="plain"
-        disabled={pending}
-        onclick={() => {
-          step = "verify";
-          grant = undefined;
-        }}
-      >
-        Back
-      </wa-button>
-      <wa-button size="s" loading={pending} onclick={generate}>
-        {grant ? "Regenerate" : "Generate recovery QR"}
-      </wa-button>
+    <footer class="qr-actions">
+      {#if grant && !expired}<wa-copy-button
+          value={`${location.origin}/recover#grant=${encodeURIComponent(grant.token)}`}
+          copy-label="Copy recovery link"
+        >
+          <wa-button size="s" appearance="plain">
+            <wa-icon slot="start" name="copy"></wa-icon>Copy as link
+          </wa-button>
+        </wa-copy-button>{/if}
       <wa-button
         size="s"
         variant="brand"
-        disabled={!grant || pending}
         onclick={() => {
           grant = undefined;
           navigate(backPath);
@@ -199,8 +187,7 @@
     max-width: 40rem;
     margin-inline: auto;
   }
-  h1,
-  h2 {
+  h1 {
     margin: 0;
   }
   wa-stepper {
@@ -212,7 +199,7 @@
     gap: var(--wa-space-s);
   }
   .expired {
-    filter: grayscale(1) blur(1.25px);
+    filter: grayscale(1);
     opacity: 0.55;
   }
   footer {
@@ -220,5 +207,16 @@
     justify-content: flex-end;
     gap: var(--wa-space-2xs);
     flex-wrap: wrap;
+  }
+  .qr-actions {
+    justify-content: space-between;
+  }
+  .qr-actions > wa-button {
+    margin-inline-start: auto;
+  }
+  wa-callout wa-button {
+    display: block;
+    width: max-content;
+    margin-block-start: var(--wa-space-s);
   }
 </style>

@@ -17,7 +17,7 @@ export default defineConfig(({ command }) => ({
   },
   server: {
     proxy: {
-      "/api": "http://127.0.0.1:8090",
+      "/admin/api": "http://127.0.0.1:8090",
     },
   },
   plugins: [

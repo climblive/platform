@@ -47,12 +47,17 @@ import {
 } from "./models/recovery";
 
 export class ApiClient {
+  public static readonly baseURL =
+    typeof location !== "undefined" &&
+    (location.pathname === "/admin" || location.pathname.startsWith("/admin/"))
+      ? "/admin/api"
+      : "/api";
   private static instance: ApiClient;
   private axiosInstance: AxiosInstance;
 
   private constructor() {
     this.axiosInstance = axios.create({
-      baseURL: "/api",
+      baseURL: ApiClient.baseURL,
       timeout: 10_000,
     });
   }

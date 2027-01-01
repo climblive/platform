@@ -22,17 +22,18 @@ async function mockAuthentication(
   await page.route("http://localhost:4174/admin", (route) =>
     route.fulfill({ status: 308, headers: { Location: "/admin/" } }),
   );
-  let active = initial !== "none";
+  let active = initial === "named";
   let named = initial === "named";
   let codes = 0;
   let verifications = 0;
   let challenge = "";
-  if (active) {
+  if (initial !== "none") {
     await page.context().addCookies([
       {
-        name: "__Host-session",
+        name: active ? "__Secure-admin-session" : "__Host-session",
         value: secret,
-        url: "https://localhost:4174/",
+        domain: "localhost",
+        path: active ? "/admin" : "/",
         secure: true,
         httpOnly: true,
         sameSite: "Strict",
@@ -50,7 +51,8 @@ async function mockAuthentication(
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const headers = await request.allHeaders();
-    const path = new URL(request.url()).pathname;
+    expect(new URL(request.url()).pathname).toMatch(/^\/admin\/api\//);
+    const path = new URL(request.url()).pathname.replace(/^\/admin/, "");
     expect(headers.authorization).toBeUndefined();
     if (path === "/api/auth/email/code") {
       codes++;
@@ -70,7 +72,7 @@ async function mockAuthentication(
           resendAt: new Date(now + 60_000).toISOString(),
         },
         headers: {
-          "Set-Cookie": `__Host-email-context=${browserSecret}; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=600`,
+          "Set-Cookie": `__Secure-admin-email-context=${browserSecret}; Secure; HttpOnly; SameSite=Strict; Path=/admin; Max-Age=600`,
         },
       });
     } else if (path === "/api/auth/email/verify") {
@@ -81,7 +83,9 @@ async function mockAuthentication(
         id: challenge,
         code: "000123",
       });
-      expect(headers.cookie).toContain(`__Host-email-context=${browserSecret}`);
+      expect(headers.cookie).toContain(
+        `__Secure-admin-email-context=${browserSecret}`,
+      );
       if (failure === "verify") {
         await route.fulfill({ status: 401, json: { code: "invalid_code" } });
         return;
@@ -91,12 +95,12 @@ async function mockAuthentication(
       await route.fulfill({
         status: 204,
         headers: {
-          "Set-Cookie": `__Host-session=${secret}; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800`,
+          "Set-Cookie": `__Secure-admin-session=${secret}; Secure; HttpOnly; SameSite=Strict; Path=/admin; Max-Age=604800`,
         },
       });
     } else if (path === "/api/auth/identity") {
       if (active) {
-        expect(headers.cookie).toContain(`__Host-session=${secret}`);
+        expect(headers.cookie).toContain(`__Secure-admin-session=${secret}`);
         await route.fulfill({
           json: named
             ? identity
@@ -113,13 +117,13 @@ async function mockAuthentication(
       await route.fulfill({ json: categories });
     } else if (path === "/api/auth/logout") {
       expect(request.method()).toBe("POST");
-      expect(headers.cookie).toContain(`__Host-session=${secret}`);
+      expect(headers.cookie).toContain(`__Secure-admin-session=${secret}`);
       active = false;
       await route.fulfill({
         status: 204,
         headers: {
           "Set-Cookie":
-            "__Host-session=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0",
+            "__Secure-admin-session=; Secure; HttpOnly; SameSite=Strict; Path=/admin; Max-Age=0",
         },
       });
     } else if (path === "/api/identities/self") {
@@ -183,28 +187,20 @@ test("email code establishes cookies; logout cannot silently recreate a session"
   expect(calls.verifications()).toBe(1);
 });
 
-test("anonymous access blocks sign-in until the device is reset", async ({
+test("anonymous scorecard access does not block the separate admin sign-in", async ({
   page,
 }) => {
   const calls = await mockAuthentication(page, "anonymous");
   await page.goto("/admin/");
   await expect(
-    page.getByText(/This device has anonymous scorecard access/),
-  ).toBeVisible();
-  await expect(
     page.getByRole("textbox", {
       name: "Email or existing username *",
       exact: true,
     }),
-  ).toBeDisabled();
-  await page.getByRole("button", { name: "Reset device", exact: true }).click();
+  ).toBeEnabled();
   await expect(
-    page.getByRole("heading", { name: "Reset this device?", exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole("heading", { name: competition.name, exact: true }),
-  ).toBeVisible();
-  await page.getByRole("button", { name: "Cancel", exact: true }).click();
+    page.getByRole("button", { name: "Reset device", exact: true }),
+  ).toHaveCount(0);
   expect(calls.codes()).toBe(0);
   expect(calls.verifications()).toBe(0);
   expect(
@@ -214,32 +210,10 @@ test("anonymous access blocks sign-in until the device is reset", async ({
   ).toBe(true);
 });
 
-test("resetting an anonymous device enables a fresh sign-in", async ({
+test("admin sign-in and logout preserve the root scorecard session", async ({
   page,
 }) => {
   const calls = await mockAuthentication(page, "anonymous");
-  await page.goto("/admin/");
-  await page.getByRole("button", { name: "Reset device", exact: true }).click();
-  await page.getByRole("button", { name: "Reset anyway", exact: true }).click();
-  const accept = page.getByRole("button", { name: "Accept risk", exact: true });
-  await expect(accept).toBeDisabled();
-  const pin = (await page
-    .getByLabel("Confirmation PIN", { exact: true })
-    .textContent())!.trim();
-  const input = page.getByRole("textbox", {
-    name: "Enter confirmation PIN *",
-    exact: true,
-  });
-  await input.fill(pin === "0000" ? "0001" : "0000");
-  await expect(accept).toBeDisabled();
-  await input.fill(pin);
-  await expect(
-    page.getByRole("heading", { name: "Reset this device?", exact: true }),
-  ).toBeVisible();
-  await accept.click();
-  await expect(
-    page.getByRole("button", { name: "Sign-in", exact: true }),
-  ).toBeVisible();
   await requestCode(page);
   await expect(page.locator("wa-toast-item")).toHaveJSProperty("duration", 0);
   await verifyCode(page);
@@ -247,6 +221,32 @@ test("resetting an anonymous device enables a fresh sign-in", async ({
     page.getByRole("button", { name: "Account profile" }),
   ).toBeVisible();
   expect(calls.verifications()).toBe(1);
+  const rootCookies = await page
+    .context()
+    .cookies("http://localhost:4174/api/auth/identity");
+  expect(
+    rootCookies.some(
+      (cookie) => cookie.name === "__Host-session" && cookie.value === secret,
+    ),
+  ).toBe(true);
+  expect(
+    rootCookies.some((cookie) => cookie.name === "__Secure-admin-session"),
+  ).toBe(false);
+  await page.getByRole("button", { name: "Account profile" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Sign-in", exact: true }),
+  ).toBeVisible();
+  expect(
+    (await page.context().cookies()).some(
+      (cookie) => cookie.name === "__Host-session" && cookie.value === secret,
+    ),
+  ).toBe(true);
+  expect(
+    (await page.context().cookies()).some(
+      (cookie) => cookie.name === "__Secure-admin-session",
+    ),
+  ).toBe(false);
 });
 
 test("another named account requires signing out first", async ({ page }) => {
@@ -303,7 +303,7 @@ test("wrong or expired code gives safe feedback without a session", async ({
   expect(calls.verifications()).toBe(1);
   expect(
     (await page.context().cookies()).filter(
-      ({ name }) => name === "__Host-session",
+      ({ name }) => name === "__Secure-admin-session",
     ),
   ).toHaveLength(0);
 });

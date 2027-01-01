@@ -33,7 +33,7 @@ func InstallRegistrationHandler(mux *Mux, uc registrationUseCase) {
 			handleError(w, err)
 			return
 		}
-		sessions.SetCookie(w, secret, session.ExpiresAt)
+		sessions.SetCookie(r.Context(), w, secret, session.ExpiresAt)
 		writeResponse(w, http.StatusOK, confirmation)
 	})
 	mux.HandleFunc(http.MethodPost, "/registration/complete", func(w http.ResponseWriter, r *http.Request) {

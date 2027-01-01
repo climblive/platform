@@ -109,7 +109,7 @@
   open={!!revokeIdentity}
   onwa-after-hide={() => (revokeIdentity = undefined)}
 >
-  <p>Remove access? Results and other identity associations will not change.</p>
+  Remove access? Results and other identity associations will not change.
   <wa-button
     slot="footer"
     appearance="plain"

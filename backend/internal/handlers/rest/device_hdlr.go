@@ -42,7 +42,7 @@ func InstallDeviceHandler(mux *Mux, uc deviceUseCase) {
 			pairingError(w, err)
 			return
 		}
-		sessions.SetCookie(w, secret, session.ExpiresAt)
+		sessions.SetCookie(r.Context(), w, secret, session.ExpiresAt)
 		writeResponse(w, http.StatusOK, code)
 	})
 	mux.HandleFunc(http.MethodGet, "/devices/pairing", func(w http.ResponseWriter, r *http.Request) {

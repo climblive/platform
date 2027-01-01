@@ -6,21 +6,40 @@
     competitionName: string;
     registrationCode: string;
     ticketNumber: number;
+    preview?: boolean;
   };
 
-  let { competitionName, registrationCode, ticketNumber }: Props = $props();
+  let {
+    competitionName,
+    registrationCode,
+    ticketNumber,
+    preview = false,
+  }: Props = $props();
 </script>
 
-<section>
+<section class:preview>
   <div class="left">
     <h1>{competitionName}</h1>
     <span class="link">
-      Scan the QR code or register at {location.protocol}//{location.host}
-      using your registration code:
+      Register at {location.protocol}//{location.host}
+      using your secret registration code:
     </span>
     <span class="code"><RegistrationCode code={registrationCode} /></span>
   </div>
   <QrCode {registrationCode} width={80}></QrCode>
+  <span class="scan-hint">
+    <span>...or scan me!</span>
+    <svg viewBox="0 0 28 32" aria-hidden="true">
+      <path
+        d="M22 2v12q0 12-17 12m6-6-6 6 6 5"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </span>
   <span class="ticket-number">#{ticketNumber.toString().padStart(6, "0")}</span>
 </section>
 
@@ -75,5 +94,23 @@
 
   section:nth-of-type(7n) {
     break-after: page;
+  }
+  section.preview {
+    margin: 0;
+  }
+  .scan-hint {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--wa-space-2xs);
+    font-size: var(--wa-font-size-xs);
+    flex-shrink: 0;
+  }
+  .scan-hint span {
+    writing-mode: vertical-rl;
+  }
+  .scan-hint svg {
+    width: 1.5rem;
+    height: 2rem;
   }
 </style>

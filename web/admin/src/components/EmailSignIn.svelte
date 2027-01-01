@@ -21,7 +21,6 @@
   let error = $state<string>();
   let now = $state(Date.now());
   let noticeOpen = $state(false);
-  const anonymous = $derived(!!auth.identity && !auth.identity.email);
   const resendSeconds = $derived(
     challenge
       ? Math.max(0, Math.ceil((challenge.resendAt.getTime() - now) / 1000))
@@ -48,7 +47,7 @@
   };
 
   const requestCode = async () => {
-    if (busy || anonymous || auth.errorMessage) {
+    if (busy || auth.errorMessage) {
       return;
     }
     busy = true;
@@ -67,28 +66,17 @@
   };
 
   const verifyCode = async () => {
-    if (
-      busy ||
-      anonymous ||
-      auth.errorMessage ||
-      !challenge ||
-      !/^\d{6}$/.test(code)
-    ) {
+    if (busy || auth.errorMessage || !challenge || !/^\d{6}$/.test(code)) {
       return;
     }
     busy = true;
     error = undefined;
     try {
-      if (
-        !(await auth.verifyCode({
-          email: challenge.email,
-          id: challenge.id,
-          code,
-        }))
-      ) {
-        error =
-          "Reset this device before signing in. Your anonymous scorecard access has been kept.";
-      }
+      await auth.verifyCode({
+        email: challenge.email,
+        id: challenge.id,
+        code,
+      });
     } catch (reason) {
       showError(reason);
     } finally {
@@ -97,18 +85,6 @@
   };
 </script>
 
-{#if auth.identity && !auth.identity.email}
-  <wa-callout variant="warning">
-    <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
-    This device has anonymous scorecard access and must be reset before you can proceed
-    to sign in as an organizer.
-    <p class="reset-action">
-      <wa-button size="s" onclick={() => location.assign("/admin/reset")}>
-        Reset device
-      </wa-button>
-    </p>
-  </wa-callout>
-{/if}
 {#if error || auth.errorMessage}
   <wa-callout variant="warning" role="alert">
     <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
@@ -139,8 +115,8 @@
           {/if}
           <wa-button
             size="s"
-            appearance="plain"
-            disabled={busy || anonymous || resendSeconds > 0}
+            appearance="filled"
+            disabled={busy || resendSeconds > 0}
             onclick={requestCode}
           >
             Resend code{resendSeconds > 0 ? ` (${resendSeconds}s)` : ""}
@@ -155,7 +131,7 @@
       void verifyCode();
     }}
   >
-    <fieldset disabled={busy || anonymous || !!auth.errorMessage}>
+    <fieldset disabled={busy || !!auth.errorMessage}>
       <wa-otp-input
         label="Sign-in code"
         name="code"
@@ -190,7 +166,7 @@
       void requestCode();
     }}
   >
-    <fieldset disabled={busy || anonymous || !!auth.errorMessage}>
+    <fieldset disabled={busy || !!auth.errorMessage}>
       <wa-input
         label="Email or existing username"
         name="email"
@@ -208,7 +184,7 @@
           type="submit"
           variant="brand"
           loading={busy}
-          disabled={busy || anonymous || !!auth.errorMessage}
+          disabled={busy || !!auth.errorMessage}
         >
           Sign-in
         </wa-button>
@@ -218,9 +194,6 @@
 {/if}
 
 <style>
-  .reset-action {
-    margin: var(--wa-space-s) 0 0;
-  }
   wa-callout {
     margin-block-start: var(--wa-space-m);
     margin-block-end: var(--wa-space-m);
@@ -238,15 +211,11 @@
     flex-wrap: wrap;
   }
   .actions {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--wa-space-2xs);
-    justify-content: flex-end;
+    display: grid;
   }
   wa-toast-item wa-button {
     display: block;
     width: max-content;
-    margin-inline-start: auto;
     margin-block-start: var(--wa-space-2xs);
   }
   wa-toast-item::part(content) {

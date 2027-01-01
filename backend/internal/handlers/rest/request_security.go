@@ -32,7 +32,8 @@ func RequestSecurity(origin string) (Middleware, error) {
 			case http.MethodGet, http.MethodHead, http.MethodOptions:
 				unsafe = false
 			}
-			if unsafe || len(r.CookiesNamed(sessions.CookieName)) > 0 {
+			cookieName, _ := sessions.CookieScope(r.Context())
+			if unsafe || len(r.CookiesNamed(cookieName)) > 0 {
 				fetchSite := r.Header.Get("Sec-Fetch-Site")
 				origins := r.Header.Values("Origin")
 				validOrigin := len(origins) == 1 && origins[0] == origin

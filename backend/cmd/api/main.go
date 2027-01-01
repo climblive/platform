@@ -228,6 +228,7 @@ func main() {
 
 	appMux := http.NewServeMux()
 	appMux.Handle("/api/", http.StripPrefix("/api", noCacheHandler(apiMux)))
+	appMux.Handle("/admin/api/", sessions.AdminScope(http.StripPrefix("/admin/api", noCacheHandler(apiMux))))
 	installAppStaticHandlers(appMux)
 
 	wwwMux := http.NewServeMux()

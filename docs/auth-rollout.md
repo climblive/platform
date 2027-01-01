@@ -9,12 +9,26 @@ Current admin UI refinements supersede the manual QR controls described in the
 historical sections below. The admin no longer offers manual dynamic registration,
 and `POST /api/competitions/{id}/registration` has been removed. The kiosk SSE
 endpoint and recipient exchange/completion endpoints remain available. Recovery
-now has a separate two-step page: verify the competitor's identity, then generate
-the QR. Expired recovery codes remain visible with a grayscale/blur filter and
-without a copy link. Anonymous-device reset from admin sign-in uses a separate
-page listing affected scorecards and requires an explicit displayed four-digit
-confirmation PIN; this PIN is a deliberate-action check, not an authentication
-credential.
+now has a separate two-step page: review the competitor's identity, then automatically
+generate the QR. Expired recovery codes remain visible in grayscale, without
+distortion or a copy link; regenerate from the expiry callout.
+
+Admin requests use `/admin/api` and a host-only `__Secure-admin-session` cookie
+with `Path=/admin`, `Secure`, `HttpOnly` and `SameSite=Strict`. Its email challenge
+context has the same path and a separate cookie name. Scorecard/kiosk requests
+remain under `/api` with `__Host-session` at `/`. The backend selects the cookie
+scope at the mount, never by cookie ordering or a client-supplied header. Login,
+logout and renewal affect only that scope. Existing root sessions are not copied
+to admin: organizers must sign in once to establish the isolated admin cookie.
+Anonymous scorecards no longer block admin sign-in or require device reset.
+Cookie paths separate sessions, not same-origin JavaScript security boundaries;
+exact-origin request checks and authorization still apply to both API mounts.
+
+All printed tickets, including used tickets, open the same light-mode preview in
+a light-dismissible dialog. The paper scales to fit narrow dialog bodies while
+the surrounding dialog retains the chosen theme. Printed instructions use the
+secret registration code and a vertical scan hint beside the QR. Branded QR
+codes reserve only a 14% center square around a 12% logo.
 
 The scorecard logo row exposes the same device action: anonymous identities open
 the PIN-confirmed reset page with the shared scorecard list, while verified
