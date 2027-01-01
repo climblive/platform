@@ -51,8 +51,13 @@
 <style>
   section {
     text-align: center;
+    display: flex;
+    flex-direction: column;
+    gap: var(--wa-space-s);
+    min-height: 0;
   }
   header {
+    flex-shrink: 0;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -64,10 +69,18 @@
     font-size: var(--wa-font-size-xl);
   }
   h2 {
+    margin: 0;
+    flex-shrink: 0;
     font-size: var(--wa-font-size-m);
     font-weight: var(--wa-font-weight-normal);
   }
   .code {
-    min-height: min(384px, calc(100vw - 3rem));
+    container-type: size;
+    height: 384px;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    --qr-width: min(100cqw, 100cqh);
   }
 </style>

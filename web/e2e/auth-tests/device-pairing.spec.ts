@@ -208,6 +208,11 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
       .locator("wa-progress-bar")
       .evaluate((element) => element.getBoundingClientRect().width),
   ).toBeCloseTo(codeWidth);
+  expect(
+    await kiosk
+      .locator("wa-progress-bar")
+      .evaluate((element) => element.getBoundingClientRect().height),
+  ).toBe(4);
   expect(starts).toBe(1);
   await organizer.goto(
     `http://localhost:4174/admin/competitions/${competition.id}/devices`,
@@ -252,6 +257,7 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
   await expect(closeDialog).toContainText(
     "This kiosk will stop registering competitors",
   );
+  await expect(closeDialog.locator("wa-callout")).toHaveCount(0);
   await closeDialog
     .getByRole("button", { name: "Cancel", exact: true })
     .click();
@@ -472,6 +478,7 @@ test("kiosk clears disconnected, stale and expired codes, reconnects and cleans 
   for (const [name, width, height] of [
     ["desktop", 1280, 900],
     ["mobile", 390, 844],
+    ["landscape", 844, 390],
   ] as const) {
     await page.setViewportSize({ width, height });
     expect(
@@ -479,6 +486,15 @@ test("kiosk clears disconnected, stale and expired codes, reconnects and cleans 
         () => document.documentElement.scrollWidth <= window.innerWidth,
       ),
     ).toBe(true);
+    expect(
+      await page.evaluate(
+        () => document.documentElement.scrollHeight <= innerHeight,
+      ),
+    ).toBe(true);
+    const qrBox = await page.locator("[data-qr-value]").boundingBox();
+    expect(qrBox!.y).toBeGreaterThanOrEqual(0);
+    expect(qrBox!.y + qrBox!.height).toBeLessThanOrEqual(height);
+    expect(qrBox!.width).toBeCloseTo(qrBox!.height, 0);
     await page.screenshot({ path: `.local/kiosk-${name}.png`, fullPage: true });
   }
   await page.evaluate(() => {

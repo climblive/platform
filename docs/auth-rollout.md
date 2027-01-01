@@ -41,6 +41,8 @@ scorecard preview without navigating to it before explicit confirmation.
 
 Kiosk setup now shows only the logo, labeled pairing code and matching-width
 progress indicator. Fullscreen and Close kiosk controls sit together below the QR.
+The page fits the viewport without vertical scrolling, shrinking the QR to the
+available height on short/landscape screens. Close-kiosk copy is plain dialog text.
 Personal anonymous access uses the shared PIN reset page before pairing; verified
 accounts use the shared sign-out dialog. Closing a paired kiosk still revokes its
 dedicated session, not competitor access.

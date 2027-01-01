@@ -68,7 +68,7 @@
 <style>
   .qr {
     display: block;
-    width: 100%;
+    width: var(--qr-width, 100%);
     margin-inline: auto;
   }
 </style>

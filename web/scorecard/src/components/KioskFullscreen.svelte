@@ -58,9 +58,7 @@
         }
       }}
     >
-      <p>
-        Use fullscreen mode to give competitors a clear view of the QR code.
-      </p>
+      Use fullscreen mode to give competitors a clear view of the QR code.
       <wa-button slot="footer" size="s" appearance="plain" onclick={dismiss}>
         Not now
       </wa-button>

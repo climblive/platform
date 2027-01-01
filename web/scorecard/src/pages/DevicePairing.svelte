@@ -223,11 +223,9 @@
       open={releaseOpen}
       onwa-after-hide={() => (releaseOpen = false)}
     >
-      <wa-callout variant="warning">
-        This kiosk will stop registering competitors for <strong>
-          {device.competitionName}
-        </strong>. You can then pair it with another competition.
-      </wa-callout>
+      This kiosk will stop registering competitors for <strong>
+        {device.competitionName}
+      </strong>. You can then pair it with another competition.
       <wa-button
         slot="footer"
         appearance="plain"
@@ -251,7 +249,8 @@
 <style>
   main {
     box-sizing: border-box;
-    min-height: 100dvh;
+    height: 100dvh;
+    overflow: clip;
     display: flex;
     flex-direction: column;
     justify-content: center;
@@ -262,11 +261,13 @@
     text-align: center;
   }
   wa-progress-bar {
+    --track-height: var(--wa-space-2xs);
     display: block;
     width: 100%;
   }
   header {
     height: var(--wa-font-size-2xl);
+    flex-shrink: 0;
   }
   output {
     display: block;
@@ -288,5 +289,9 @@
     display: flex;
     justify-content: center;
     gap: var(--wa-space-2xs);
+    flex-shrink: 0;
+  }
+  wa-dialog {
+    position: absolute;
   }
 </style>
