@@ -30,11 +30,14 @@ the surrounding dialog retains the chosen theme. Printed instructions use the
 secret registration code and a vertical scan hint beside the QR. Branded QR
 codes reserve only a 14% center square around a 12% logo.
 
-The scorecard logo row exposes the same device action: anonymous identities open
-the PIN-confirmed reset page with the shared scorecard list, while verified
-accounts use a simple sign-out confirmation dialog. Device reset is no longer a
-scorecard setting. Verified-account registration shows the current email in a
-neutral callout.
+Only the scorecard home page exposes the device action: anonymous identities open
+the reset page with the shared `ScorecardPreview` list, while verified accounts
+use a simple sign-out confirmation dialog. Reset confirmation uses a displayed
+four-digit code in a dialog; cancel/close aborts the whole flow without logging out.
+This code checks deliberate action, not authentication. Device reset is not a
+scorecard setting. Registration and recovery identify verified accounts with a
+neutral "Linking registration to" callout. Recipient recovery shows the shared
+scorecard preview without navigating to it before explicit confirmation.
 
 Kiosk setup now shows only the logo, labeled pairing code and matching-width
 progress indicator. Fullscreen and Close kiosk controls sit together below the QR.

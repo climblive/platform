@@ -169,14 +169,14 @@ for (const basic of [false, true]) {
     await page.goto("https://camera.example.invalid/");
     await page.getByRole("link", { name: "Scanned registration" }).click();
     await expect(
-      page.getByText("Registering as recipient@example.invalid", {
+      page.getByText("Linking registration to recipient@example.invalid", {
         exact: true,
       }),
     ).toBeVisible();
     await expect(
-      page
-        .locator("wa-callout")
-        .filter({ hasText: "Registering as recipient@example.invalid" }),
+      page.locator("wa-callout").filter({
+        hasText: "Linking registration to recipient@example.invalid",
+      }),
     ).toHaveAttribute("variant", "neutral");
     await expect(
       page.getByRole("heading", { name: competition.name }),

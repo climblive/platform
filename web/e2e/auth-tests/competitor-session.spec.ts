@@ -264,12 +264,12 @@ for (const basic of [false, true]) {
     await page.goto("https://camera.example.invalid/");
     await page.getByRole("link", { name: "Scanned ticket" }).click();
     await expect(
-      page.getByText("Registering as competitor@example.invalid"),
+      page.getByText("Linking registration to competitor@example.invalid"),
     ).toBeVisible();
     await expect(
-      page
-        .locator("wa-callout")
-        .filter({ hasText: "Registering as competitor@example.invalid" }),
+      page.locator("wa-callout").filter({
+        hasText: "Linking registration to competitor@example.invalid",
+      }),
     ).toHaveAttribute("variant", "neutral");
     expect(calls.anonymousPosts()).toBe(0);
     expect(calls.claims()).toBe(0);
@@ -387,6 +387,13 @@ test("anonymous reset lists lost scorecards and requires the displayed PIN befor
     "You will lose access to every scorecard on this device permanently",
   );
   await expect(page.locator(".lost-scorecards article")).toHaveCount(2);
+  await page.getByRole("button", { name: "Reset anyway", exact: true }).click();
+  const pinDialog = page.locator('wa-dialog[label="Confirm device reset"]');
+  await expect(pinDialog).toContainText("To confirm, enter the code");
+  await pinDialog.getByRole("button", { name: "Cancel", exact: true }).click();
+  await expect(page).toHaveURL("http://localhost:4175/");
+  expect(calls.logouts()).toBe(0);
+  await page.getByRole("button", { name: "Reset device", exact: true }).click();
   await page.getByRole("button", { name: "Reset anyway", exact: true }).click();
   const pin = (await page
     .getByLabel("Confirmation PIN", { exact: true })

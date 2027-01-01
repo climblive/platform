@@ -155,6 +155,17 @@ for (const basic of [false, true]) {
     await expect(
       page.getByText(scorecardCompetitor.name, { exact: true }),
     ).toBeVisible();
+    await expect(page.locator("article")).toHaveCount(1);
+    await expect(page.locator("wa-callout[variant='neutral']")).toContainText(
+      "Linking registration to recipient@example.invalid",
+    );
+    const cancelBox = await page
+      .getByRole("button", { name: "Cancel", exact: true })
+      .boundingBox();
+    const confirmBox = await page
+      .getByRole("button", { name: "Confirm and open scorecard", exact: true })
+      .boundingBox();
+    expect(cancelBox!.x).toBeLessThan(confirmBox!.x);
     expect(calls.exchanges()).toBe(1);
     expect(calls.completions()).toBe(0);
     await expect(page).toHaveURL(`http://localhost:4175${prefix}/recover`);
@@ -197,7 +208,10 @@ test("the same original grant works independently in two anonymous browsers", as
       await page.goto(`http://localhost:4175/recover#grant=${grant}`);
       await expect(
         page.getByText("this device’s current anonymous identity"),
-      ).toBeVisible();
+      ).toHaveCount(0);
+      await expect(page.locator("article")).toContainText(
+        scorecardCompetitor.name,
+      );
       expect(calls.completions()).toBe(0);
       await page
         .getByRole("button", { name: "Confirm and open scorecard" })
@@ -219,7 +233,7 @@ test("invalid or expired exchange does not show confirmation", async ({
 }) => {
   const calls = await mockRecovery(page, false, "exchange");
   await page.goto(`/recover#grant=${grant}`);
-  await expect(page.getByRole("alert")).toContainText(
+  await expect(page.locator("wa-callout[role='alert']")).toContainText(
     "invalid, expired or unavailable",
   );
   await expect(

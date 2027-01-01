@@ -26,7 +26,9 @@
         <header>
           <a class="logo" href="/failsafe" aria-label="ClimbLive home">
             <FullLogo />
-          </a><DeviceAccessButton basic />
+          </a>{#if location.pathname === "/failsafe" || location.pathname === "/failsafe/"}<DeviceAccessButton
+              basic
+            />{/if}
         </header>
         {#if location.pathname === "/failsafe/recover"}<Recovery
             basic

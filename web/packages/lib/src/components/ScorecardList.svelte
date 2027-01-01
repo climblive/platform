@@ -1,6 +1,6 @@
 <script lang="ts">
   import type { Competitor } from "../models";
-  import ScorecardLink from "./ScorecardLink.svelte";
+  import ScorecardPreview from "./ScorecardPreview.svelte";
 
   const {
     scorecards,
@@ -10,7 +10,7 @@
 
 <div class="scorecards">
   {#each scorecards as competitor (competitor.id)}
-    <ScorecardLink {competitor} {basic} />
+    <ScorecardPreview {competitor} {basic} />
   {/each}
 </div>
 

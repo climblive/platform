@@ -12,9 +12,18 @@
   const {
     competitor,
     basic = false,
-  }: { competitor: Competitor; basic?: boolean } = $props();
+    linked = true,
+    competitionName,
+  }: {
+    competitor: Pick<Competitor, "id" | "competitionId"> & Partial<Competitor>;
+    basic?: boolean;
+    linked?: boolean;
+    competitionName?: string;
+  } = $props();
   const competition = getCompetitionQuery(() => competitor.competitionId);
-  const categories = getCategoriesQuery(() => competitor.competitionId);
+  const categories = getCategoriesQuery(() => competitor.competitionId, {
+    enabled: () => competitor.categoryId !== undefined,
+  });
   const category = $derived(
     categories.data?.find(({ id }) => id === competitor.categoryId),
   );
@@ -22,17 +31,22 @@
 
 <article>
   <h2>
-    <a href={`${basic ? "/failsafe" : ""}/scorecards/${competitor.id}`}>
-      {competition.data?.name ?? "Competition"}
-      <wa-icon name="link" aria-hidden="true"></wa-icon>
-    </a>
+    {#if linked}<a
+        href={`${basic ? "/failsafe" : ""}/scorecards/${competitor.id}`}
+      >
+        {competitionName ?? competition.data?.name ?? "Competition"}
+        <wa-icon name="link" aria-hidden="true"></wa-icon>
+      </a>{:else}{competitionName ??
+        competition.data?.name ??
+        "Competition"}{/if}
   </h2>
   <p>
     <CompetitorName
       id={competitor.id}
       name={competitor.name ?? `Competitor #${competitor.id}`}
       scrubbedAt={competitor.scrubbedAt}
-    /> · {category?.name ?? "Category"}
+    />{#if competitor.categoryId !== undefined}
+      · {category?.name ?? "Category"}{/if}
   </p>
   <footer>
     <span class="result">

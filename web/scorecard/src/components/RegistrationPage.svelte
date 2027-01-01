@@ -75,7 +75,7 @@
     {:else if competition.data && categories.data}
       <h1>{competition.data.name}</h1>
       {#if email}<wa-callout class="message" variant="neutral" size="s">
-          <wa-icon slot="icon" name="user"></wa-icon>Registering as
+          <wa-icon slot="icon" name="user"></wa-icon>Linking registration to
           <strong>{email}</strong>
         </wa-callout>{/if}
       {#if error}<p class="message" role="alert">{error}</p>{/if}

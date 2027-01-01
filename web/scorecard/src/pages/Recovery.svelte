@@ -4,6 +4,7 @@
   import { recoveryActions } from "@climblive/lib/queries";
   import { useQueryClient } from "@tanstack/svelte-query";
   import { onMount } from "svelte";
+  import { ScorecardPreview } from "@climblive/lib/components";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
@@ -84,45 +85,53 @@
   };
 </script>
 
-<section class="wa-stack">
+<section>
   <h1>Restore scorecard access</h1>
   {#if loading}
     <p>Checking recovery code…</p>
   {/if}
-  {#if error}<p role="alert">{error}</p>{/if}
+  {#if error}<wa-callout variant="warning" role="alert">
+      <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>{error}
+    </wa-callout>{/if}
   {#if confirmation}
-    <h2>{confirmation.competitionName}</h2>
-    <p>
-      Competitor: <strong>
-        {confirmation.competitorName || `#${confirmation.competitorId}`}
-      </strong>
-    </p>
+    <ScorecardPreview
+      competitor={{
+        id: confirmation.competitorId,
+        competitionId: confirmation.competitionId,
+        name: confirmation.competitorName,
+      }}
+      competitionName={confirmation.competitionName}
+      linked={false}
+      {basic}
+    />
     {#if confirmation.identity.email}
-      <p>
-        Access will be added to your current account: <strong>
+      <wa-callout variant="neutral">
+        <wa-icon slot="icon" name="user"></wa-icon>
+        Linking registration to
+        <strong>
           {confirmation.identity.email}
-        </strong>. This does not switch accounts or merge identities.
-      </p>
-    {:else}
-      <p>Access will be added to this device’s current anonymous identity.</p>
+        </strong>
+      </wa-callout>
     {/if}
     <wa-callout variant="warning">
       <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
       Confirm only if the organizer intended to give you access to this scorecard.
     </wa-callout>
-    {#if basic}
-      <button onclick={confirm} disabled={pending}>
-        Confirm and open scorecard
-      </button>
-      <button onclick={cancel} disabled={pending}>Cancel</button>
-    {:else}
-      <wa-button variant="brand" onclick={confirm} loading={pending}>
-        Confirm and open scorecard
-      </wa-button>
-      <wa-button appearance="plain" onclick={cancel} disabled={pending}>
-        Cancel
-      </wa-button>
-    {/if}
+    <footer>
+      {#if basic}
+        <button onclick={cancel} disabled={pending}>Cancel</button>
+        <button onclick={confirm} disabled={pending}>
+          Confirm and open scorecard
+        </button>
+      {:else}
+        <wa-button appearance="plain" onclick={cancel} disabled={pending}>
+          Cancel
+        </wa-button>
+        <wa-button variant="brand" onclick={confirm} loading={pending}>
+          Confirm and open scorecard
+        </wa-button>
+      {/if}
+    </footer>
   {:else if !loading}
     <a href={home}>
       <wa-icon name="arrow-left" aria-hidden="true"></wa-icon> Back
@@ -132,8 +141,20 @@
 
 <style>
   section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--wa-space-m);
     max-width: 36rem;
     margin-inline: auto;
     padding: var(--wa-space-m);
+  }
+  h1,
+  p {
+    margin: 0;
+  }
+  footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--wa-space-2xs);
   }
 </style>

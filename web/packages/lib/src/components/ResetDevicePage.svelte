@@ -3,6 +3,7 @@
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/otp-input/otp-input.js";
+  import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import type WaOtpInput from "@awesome.me/webawesome/dist/components/otp-input/otp-input.js";
   import { createQuery, useQueryClient } from "@tanstack/svelte-query";
   import {
@@ -22,6 +23,8 @@
     basic?: boolean;
   } = $props();
   const client = useQueryClient();
+  const formId = $props.id();
+  const cancel = () => location.assign(cancelHref);
   const identity = createQuery(currentIdentityQueryOptions);
   const scorecards = createQuery(() => myScorecardsQueryOptions(client));
   let confirming = $state(false);
@@ -85,49 +88,64 @@
       {:else}<p>No scorecards are linked to this device.</p>{/if}
     </section>
     <footer>
-      {#if error}<p role="alert">{error}</p>{/if}
       {#if confirming}
-        <form onsubmit={confirm}>
-          <p>
-            To confirm, enter the PIN shown here: <output
-              aria-label="Confirmation PIN"
-            >
-              {pin}
-            </output>
-          </p>
-          <wa-otp-input
-            label="Enter confirmation PIN"
-            format="####"
-            type="numeric"
-            autocomplete="off"
-            size="s"
-            required
-            disabled={pending}
-            value={enteredPin}
-            oninput={(event: Event) => {
-              enteredPin = (event.currentTarget as WaOtpInput).value ?? "";
-            }}
-          ></wa-otp-input>
-          <div class="actions">
-            <wa-button
+        <wa-dialog
+          label="Confirm device reset"
+          open
+          onwa-hide={(event: Event) => {
+            if (pending) {
+              event.preventDefault();
+            }
+          }}
+          onwa-after-hide={(event: Event) => {
+            if (event.target === event.currentTarget) {
+              cancel();
+            }
+          }}
+        >
+          To confirm, enter the code <output aria-label="Confirmation PIN">
+            {pin}
+          </output>
+          below
+          <form id={formId} onsubmit={confirm}>
+            <wa-otp-input
+              label="Enter confirmation PIN"
+              format="####"
+              type="numeric"
+              autocomplete="off"
               size="s"
-              onclick={() => location.assign(cancelHref)}
-              appearance="plain"
+              required
               disabled={pending}
-            >
-              Cancel
-            </wa-button>
-            <wa-button
-              size="s"
-              type="submit"
-              variant="danger"
-              loading={pending}
-              disabled={pending || enteredPin !== pin || !scorecards.isSuccess}
-            >
-              Accept risk
-            </wa-button>
-          </div>
-        </form>
+              value={enteredPin}
+              oninput={(event: Event) => {
+                enteredPin = (event.currentTarget as WaOtpInput).value ?? "";
+              }}
+            ></wa-otp-input>
+          </form>
+          {#if error}<wa-callout variant="warning" role="alert">
+              {error}
+            </wa-callout>{/if}
+          <wa-button
+            slot="footer"
+            size="s"
+            onclick={cancel}
+            appearance="plain"
+            disabled={pending}
+          >
+            Cancel
+          </wa-button>
+          <wa-button
+            slot="footer"
+            size="s"
+            type="submit"
+            form={formId}
+            variant="danger"
+            loading={pending}
+            disabled={pending || enteredPin !== pin || !scorecards.isSuccess}
+          >
+            Accept risk
+          </wa-button>
+        </wa-dialog>
       {:else}
         <div class="actions">
           <wa-button
@@ -185,6 +203,7 @@
     margin: 0;
   }
   h1 {
+    padding-block-start: var(--wa-space-m);
     font-size: var(--wa-font-size-xl);
   }
   h2 {
@@ -196,10 +215,8 @@
     overflow: auto;
     overscroll-behavior: contain;
   }
-  footer,
   form {
-    display: grid;
-    gap: var(--wa-space-s);
+    margin-block-start: var(--wa-space-m);
   }
   footer {
     flex-shrink: 0;

@@ -20,7 +20,7 @@ export { default as Score } from "./Score.svelte";
 export { default as ScoreboardProvider } from "./ScoreboardProvider.svelte";
 export { default as SplashScreen } from "./SplashScreen.svelte";
 export { default as ResetDevicePage } from "./ResetDevicePage.svelte";
-export { default as ScorecardLink } from "./ScorecardLink.svelte";
+export { default as ScorecardPreview } from "./ScorecardPreview.svelte";
 export { default as ScorecardList } from "./ScorecardList.svelte";
 export { default as SignOutDialog } from "./SignOutDialog.svelte";
 export { importNativeStyles } from "./styles";
