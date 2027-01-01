@@ -388,6 +388,19 @@ test("registrations omit manual QR issuance and preview the printed ticket in a 
   const qrBox = await preview.locator("[data-qr-value]").boundingBox();
   expect(qrBox!.height).toBeGreaterThan(100);
   const codeBox = await preview.locator(".code").boundingBox();
+  const instructionsBox = await preview.locator(".link").boundingBox();
+  const rowGap = await preview
+    .locator(".paper section")
+    .evaluate(
+      (element) =>
+        parseFloat(getComputedStyle(element).rowGap) *
+        (element.getBoundingClientRect().width /
+          (element as HTMLElement).offsetWidth),
+    );
+  expect(codeBox!.y - instructionsBox!.y - instructionsBox!.height).toBeCloseTo(
+    rowGap,
+    1,
+  );
   const hintBox = await preview.locator(".scan-hint").boundingBox();
   expect(
     Math.abs(
@@ -414,7 +427,15 @@ test("registrations omit manual QR issuance and preview the printed ticket in a 
   await expect(preview.locator(".paper")).toHaveCSS("color-scheme", "light");
   await expect(preview.locator(".paper")).toHaveCSS(
     "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
+  await expect(preview.locator(".paper section")).toHaveCSS(
+    "background-color",
     "rgb(255, 255, 255)",
+  );
+  await expect(preview.locator(".paper section")).not.toHaveCSS(
+    "border-top-left-radius",
+    "0px",
   );
   await expect(preview.locator(".viewport")).not.toHaveCSS("height", "0px");
   await page.screenshot({

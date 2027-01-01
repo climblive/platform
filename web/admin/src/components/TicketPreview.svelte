@@ -54,6 +54,5 @@
     transform-origin: top center;
     color-scheme: light;
     color: var(--wa-color-text-normal);
-    background: var(--wa-color-surface-default);
   }
 </style>

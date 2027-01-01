@@ -54,11 +54,12 @@
     border: var(--wa-border-width-s) var(--wa-border-style)
       var(--wa-color-brand-border-normal);
     border-radius: var(--wa-border-radius-s);
+    background: var(--wa-color-surface-default);
     margin-block: var(--wa-space-m);
     padding: var(--wa-space-s);
     display: grid;
     grid-template-columns: minmax(0, 1fr) max-content 8rem max-content;
-    grid-template-rows: repeat(3, auto);
+    grid-template-rows: max-content max-content 1fr;
     align-items: center;
     column-gap: var(--wa-space-xs);
     row-gap: var(--wa-space-2xs);
@@ -77,6 +78,7 @@
 
     & .code {
       grid-area: 3 / 1;
+      align-self: start;
       font-size: var(--wa-font-size-xl);
       font-weight: var(--wa-font-weight-bold);
       font-family: monospace;
@@ -102,6 +104,7 @@
   }
   .scan-hint {
     grid-area: 3 / 2;
+    align-self: start;
     display: flex;
     align-items: center;
     gap: var(--wa-space-2xs);
