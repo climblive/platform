@@ -358,6 +358,8 @@ test("organizers verify identity before generating recovery QR codes and explici
   ).toBeEnabled();
   expect(issues).toBe(0);
   await expect(page.getByRole("checkbox")).toHaveCount(0);
+  await expect(page.locator("article")).toContainText(scorecardCompetitor.name);
+  await expect(page.locator("article")).toContainText(competition.name);
   await page.getByRole("button", { name: "Continue", exact: true }).click();
   const qr = page.locator("[data-qr-value]");
   await expect(qr).toHaveAttribute(
@@ -377,7 +379,7 @@ test("organizers verify identity before generating recovery QR codes and explici
   ).toBe(`http://localhost:4174/recover#grant=${grant}-1`);
   await expect(
     page.getByRole("heading", {
-      name: "Restore competitor access",
+      name: "Restore access",
       exact: true,
     }),
   ).toBeVisible();
@@ -388,9 +390,7 @@ test("organizers verify identity before generating recovery QR codes and explici
     animations: "disabled",
   });
   await page.clock.runFor(121_000);
-  await expect(
-    page.getByText("This QR code has expired.", { exact: false }),
-  ).toBeVisible();
+  await expect(page.locator("wa-callout")).toHaveCount(0);
   await expect(
     page.getByRole("img", { name: "Expired recovery QR code", exact: true }),
   ).toBeVisible();
@@ -400,17 +400,20 @@ test("organizers verify identity before generating recovery QR codes and explici
   );
   await expect(
     page.getByRole("button", { name: "Copy as link", exact: true }),
-  ).toHaveCount(0);
+  ).toBeDisabled();
   expect(issues).toBe(1);
   await page
-    .locator("wa-callout")
-    .getByRole("button", { name: "Regenerate", exact: true })
+    .getByRole("button", { name: "Generate new recovery QR code", exact: true })
     .click();
   await expect(qr).toHaveAttribute(
     "data-qr-value",
     `http://localhost:4174/recover#grant=${grant}-2`,
   );
   expect(issues).toBe(2);
+  await expect(
+    page.getByRole("button", { name: "Copy as link", exact: true }),
+  ).toBeEnabled();
+  await expect(page.locator("wa-callout")).toHaveCount(0);
   await page.getByRole("button", { name: "Done", exact: true }).click();
   await expect(page).toHaveURL(
     `http://localhost:4174/admin/competitions/${competition.id}/competitors/${scorecardCompetitor.id}`,

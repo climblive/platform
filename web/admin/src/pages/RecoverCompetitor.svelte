@@ -5,11 +5,7 @@
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/stepper/stepper.js";
   import "@awesome.me/webawesome/dist/components/step/step.js";
-  import {
-    CompetitorName,
-    GrantQr,
-    LabeledText,
-  } from "@climblive/lib/components";
+  import { GrantQr, ScorecardPreview } from "@climblive/lib/components";
   import type { SignedToken } from "@climblive/lib/models";
   import {
     getCompetitorQuery,
@@ -30,9 +26,6 @@
   const categories = getCategoriesQuery(
     () => competitor.data?.competitionId ?? "",
     { enabled: () => !!competitor.data },
-  );
-  const category = $derived(
-    categories.data?.find(({ id }) => id === competitor.data?.categoryId),
   );
   const actions = recoveryActions(useQueryClient());
   const backPath = $derived(
@@ -72,16 +65,16 @@
 </script>
 
 <section class="recovery">
-  <h1>Restore competitor access</h1>
+  <h1>Restore access</h1>
   <wa-stepper
-    label="Restore competitor access"
+    label="Restore access"
     orientation="horizontal"
     size="s"
     linear
     active={step}
   >
     <wa-step name="verify" completed={step === "qr"}>Verify identity</wa-step>
-    <wa-step name="qr">Recovery QR</wa-step>
+    <wa-step name="qr">Have competitor scan QR code</wa-step>
   </wa-stepper>
   {#if competitor.isError || competition.isError || categories.isError}
     <p role="alert">
@@ -98,17 +91,7 @@
       Verify the competitor’s identity before restoring access. Ask them to confirm
       their name and competition details.
     </wa-callout>
-    <LabeledText label="Name">
-      <CompetitorName
-        id={competitor.data.id}
-        name={competitor.data.name}
-        scrubbedAt={competitor.data.scrubbedAt}
-      />
-    </LabeledText>
-    <LabeledText label="Competition">{competition.data.name}</LabeledText>
-    <LabeledText label="Category">
-      {category?.name ?? "No category"}
-    </LabeledText>
+    <ScorecardPreview competitor={competitor.data} linked={false} />
     <footer>
       <wa-button size="s" appearance="plain" onclick={() => navigate(backPath)}>
         Cancel
@@ -125,27 +108,18 @@
       </wa-button>
     </footer>
   {:else}
-    {#if expired}
-      <wa-callout variant="warning">
-        <wa-icon slot="icon" name="clock"></wa-icon>This QR code has expired.
-        Generate another code if needed.
-        <wa-button size="s" loading={pending} onclick={generate}>
-          Regenerate
-        </wa-button>
-      </wa-callout>
-    {:else}
-      <wa-callout variant="neutral">
-        Ask the competitor to scan the QR code below to restore access
-      </wa-callout>
-    {/if}
-    {#if error}<wa-callout variant="warning" role="alert">
-        {error}<wa-button size="s" onclick={generate}>Try again</wa-button>
-      </wa-callout>{/if}
+    {#if error}<p role="alert">{error}</p>{/if}
     {#if pending && !grant}<span role="status">
         Generating recovery QR…
       </span>{/if}
     {#if grant}
-      <div class="qr-content" class:expired>
+      <button
+        class="qr-content"
+        class:expired
+        disabled={pending}
+        onclick={generate}
+        aria-label="Generate new recovery QR code"
+      >
         {#key grant.token}<GrantQr
             token={grant.token}
             path="/recover"
@@ -154,14 +128,17 @@
               : "Competitor recovery QR code"}
             showLink={false}
           />{/key}
-      </div>
+      </button>
+    {:else if !pending}
+      <wa-button size="s" onclick={generate}>Try again</wa-button>
     {/if}
     <footer class="qr-actions">
-      {#if grant && !expired}<wa-copy-button
+      {#if grant}<wa-copy-button
           value={`${location.origin}/recover#grant=${encodeURIComponent(grant.token)}`}
           copy-label="Copy recovery link"
+          disabled={expired || pending}
         >
-          <wa-button size="s" appearance="plain">
+          <wa-button size="s" appearance="plain" disabled={expired || pending}>
             <wa-icon slot="start" name="copy"></wa-icon>Copy as link
           </wa-button>
         </wa-copy-button>{/if}
@@ -187,16 +164,21 @@
     max-width: 40rem;
     margin-inline: auto;
   }
-  h1 {
+  h1,
+  p {
     margin: 0;
   }
   wa-stepper {
     font-size: var(--wa-font-size-s);
   }
   .qr-content {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wa-space-s);
+    display: block;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    width: min(100%, 384px);
+    align-self: center;
+    cursor: pointer;
   }
   .expired {
     filter: grayscale(1);
@@ -213,10 +195,5 @@
   }
   .qr-actions > wa-button {
     margin-inline-start: auto;
-  }
-  wa-callout wa-button {
-    display: block;
-    width: max-content;
-    margin-block-start: var(--wa-space-s);
   }
 </style>

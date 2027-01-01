@@ -4,8 +4,6 @@
   import "@awesome.me/webawesome/dist/components/otp-input/otp-input.js";
   import type WaOtpInput from "@awesome.me/webawesome/dist/components/otp-input/otp-input.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
-  import "@awesome.me/webawesome/dist/components/toast/toast.js";
-  import "@awesome.me/webawesome/dist/components/toast-item/toast-item.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import type WaInput from "@awesome.me/webawesome/dist/components/input/input.js";
   import { getContext, onMount } from "svelte";
@@ -20,7 +18,6 @@
   let busy = $state(false);
   let error = $state<string>();
   let now = $state(Date.now());
-  let noticeOpen = $state(false);
   const resendSeconds = $derived(
     challenge
       ? Math.max(0, Math.ceil((challenge.resendAt.getTime() - now) / 1000))
@@ -51,13 +48,11 @@
       return;
     }
     busy = true;
-    noticeOpen = false;
     error = undefined;
     try {
       challenge = await auth.requestCode(challenge?.email ?? email);
       code = "";
       now = Date.now();
-      noticeOpen = true;
     } catch (reason) {
       showError(reason);
     } finally {
@@ -92,39 +87,24 @@
   </wa-callout>
 {/if}
 {#if challenge}
-  <wa-toast placement="top-center">
-    {#if noticeOpen}
-      {#key challenge.id}
-        <wa-toast-item
-          duration={0}
-          variant="neutral"
-          size="s"
-          onwa-after-hide={(event: Event) => {
-            if (event.target === event.currentTarget) {
-              noticeOpen = false;
-            }
-          }}
-        >
-          <wa-icon slot="icon" name="envelope"></wa-icon>
-          {#if challenge.email.includes("@")}
-            A sign-in code was sent to <strong>{challenge.email}</strong>.
-          {:else}
-            A sign-in code was sent to the email address for <strong>
-              {challenge.email}
-            </strong>.
-          {/if}
-          <wa-button
-            size="s"
-            appearance="filled"
-            disabled={busy || resendSeconds > 0}
-            onclick={requestCode}
-          >
-            Resend code{resendSeconds > 0 ? ` (${resendSeconds}s)` : ""}
-          </wa-button>
-        </wa-toast-item>
-      {/key}
+  <wa-callout class="verification-notice" variant="neutral" size="s">
+    <wa-icon slot="icon" name="envelope"></wa-icon>
+    {#if challenge.email.includes("@")}
+      A verification code was sent to <strong>{challenge.email}</strong>.
+    {:else}
+      A verification code was sent to the email address for <strong>
+        {challenge.email}
+      </strong>.
     {/if}
-  </wa-toast>
+    <wa-button
+      size="s"
+      appearance="filled"
+      disabled={busy || resendSeconds > 0}
+      onclick={requestCode}
+    >
+      Resend code{resendSeconds > 0 ? ` (${resendSeconds}s)` : ""}
+    </wa-button>
+  </wa-callout>
   <form
     onsubmit={(event) => {
       event.preventDefault();
@@ -133,7 +113,7 @@
   >
     <fieldset disabled={busy || !!auth.errorMessage}>
       <wa-otp-input
-        label="Sign-in code"
+        label="Verification code"
         name="code"
         autocomplete="one-time-code"
         format="######"
@@ -213,13 +193,9 @@
   .actions {
     display: grid;
   }
-  wa-toast-item wa-button {
+  .verification-notice wa-button {
     display: block;
     width: max-content;
     margin-block-start: var(--wa-space-2xs);
-  }
-  wa-toast-item::part(content) {
-    min-width: 0;
-    overflow-wrap: anywhere;
   }
 </style>

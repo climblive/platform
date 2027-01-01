@@ -9,9 +9,10 @@ Current admin UI refinements supersede the manual QR controls described in the
 historical sections below. The admin no longer offers manual dynamic registration,
 and `POST /api/competitions/{id}/registration` has been removed. The kiosk SSE
 endpoint and recipient exchange/completion endpoints remain available. Recovery
-now has a separate two-step page: review the competitor's identity, then automatically
-generate the QR. Expired recovery codes remain visible in grayscale, without
-distortion or a copy link; regenerate from the expiry callout.
+now has a separate two-step "Restore access" page: review the shared scorecard
+preview, then have the competitor scan the automatically generated QR. Tap the QR
+to generate another. Expired codes remain visible in grayscale without callouts,
+and the copy button remains visible but disabled until a fresh QR is generated.
 
 Admin requests use `/admin/api` and a host-only `__Secure-admin-session` cookie
 with `Path=/admin`, `Secure`, `HttpOnly` and `SameSite=Strict`. Its email challenge
@@ -21,13 +22,14 @@ scope at the mount, never by cookie ordering or a client-supplied header. Login,
 logout and renewal affect only that scope. Existing root sessions are not copied
 to admin: organizers must sign in once to establish the isolated admin cookie.
 Anonymous scorecards no longer block admin sign-in or require device reset.
+Verification-code delivery uses an inline callout with its resend action, not a toast.
 Cookie paths separate sessions, not same-origin JavaScript security boundaries;
 exact-origin request checks and authorization still apply to both API mounts.
 
 All printed tickets, including used tickets, open the same light-mode preview in
 a light-dismissible dialog. The paper scales to fit narrow dialog bodies while
 the surrounding dialog retains the chosen theme. Printed instructions use the
-secret registration code and a vertical scan hint beside the QR. Branded QR
+registration code and a handwritten horizontal "Scan me!" hint beside the larger QR. Branded QR
 codes reserve only a 14% center square around a 12% logo.
 
 Only the scorecard home page exposes the device action: anonymous identities open

@@ -18,20 +18,18 @@
 </script>
 
 <section class:preview>
-  <div class="left">
-    <h1>{competitionName}</h1>
-    <span class="link">
-      Register at {location.protocol}//{location.host}
-      using your secret registration code:
-    </span>
-    <span class="code"><RegistrationCode code={registrationCode} /></span>
-  </div>
-  <QrCode {registrationCode} width={80}></QrCode>
+  <h1>{competitionName}</h1>
+  <span class="link">
+    Register at {location.protocol}//{location.host}
+    using your registration code:
+  </span>
+  <span class="code"><RegistrationCode code={registrationCode} /></span>
+  <QrCode {registrationCode} width={128}></QrCode>
   <span class="scan-hint">
-    <span>...or scan me!</span>
-    <svg viewBox="0 0 28 32" aria-hidden="true">
+    <span>Scan me!</span>
+    <svg viewBox="0 0 42 32" aria-hidden="true">
       <path
-        d="M22 2v12q0 12-17 12m6-6-6 6 6 5"
+        d="M2 25Q9 5 36 8m-7-6 7 6-7 6"
         fill="none"
         stroke="currentColor"
         stroke-width="2"
@@ -44,6 +42,13 @@
 </section>
 
 <style>
+  @font-face {
+    font-family: "Caveat";
+    font-style: normal;
+    font-weight: 600;
+    font-display: swap;
+    src: url("../assets/caveat-scan-me.ttf") format("truetype");
+  }
   section {
     width: 18cm;
     border: var(--wa-border-width-s) var(--wa-border-style)
@@ -51,28 +56,27 @@
     border-radius: var(--wa-border-radius-s);
     margin-block: var(--wa-space-m);
     padding: var(--wa-space-s);
-    display: flex;
-    justify-content: space-between;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) max-content 8rem max-content;
+    grid-template-rows: repeat(3, auto);
     align-items: center;
-    gap: var(--wa-space-m);
-
-    & .left {
-      flex-grow: 1;
-      display: flex;
-      flex-direction: column;
-      gap: var(--wa-space-xs);
-    }
+    column-gap: var(--wa-space-xs);
+    row-gap: var(--wa-space-2xs);
+    break-inside: avoid;
 
     & h1 {
+      grid-area: 1 / 1 / 2 / 3;
       font-size: var(--wa-font-size-l);
       margin: 0;
     }
 
     & .link {
+      grid-area: 2 / 1 / 3 / 3;
       font-size: var(--wa-font-size-s);
     }
 
     & .code {
+      grid-area: 3 / 1;
       font-size: var(--wa-font-size-xl);
       font-weight: var(--wa-font-weight-bold);
       font-family: monospace;
@@ -80,6 +84,7 @@
     }
 
     & .ticket-number {
+      grid-area: 1 / 4 / 4 / 5;
       writing-mode: vertical-rl;
       font-size: var(--wa-font-size-xs);
       color: var(--wa-color-text-quiet);
@@ -87,30 +92,26 @@
       flex-shrink: 0;
     }
 
-    :global(& > svg) {
-      flex-shrink: 0;
+    & > :global(.qr) {
+      grid-area: 1 / 3 / 4 / 4;
     }
   }
 
-  section:nth-of-type(7n) {
-    break-after: page;
-  }
   section.preview {
     margin: 0;
   }
   .scan-hint {
+    grid-area: 3 / 2;
     display: flex;
-    flex-direction: column;
     align-items: center;
     gap: var(--wa-space-2xs);
-    font-size: var(--wa-font-size-xs);
-    flex-shrink: 0;
-  }
-  .scan-hint span {
-    writing-mode: vertical-rl;
+    font-family: "Caveat", cursive;
+    font-weight: 600;
+    font-size: var(--wa-font-size-xl);
+    white-space: nowrap;
   }
   .scan-hint svg {
-    width: 1.5rem;
+    width: 2.625rem;
     height: 2rem;
   }
 </style>

@@ -149,12 +149,14 @@ async function requestCode(page: Page, login = identity.email) {
     .getByRole("textbox", { name: "Email or existing username *", exact: true })
     .fill(login);
   await page.getByRole("button", { name: "Sign-in", exact: true }).click();
-  await expect(page.getByText(/A sign-in code was sent/)).toContainText(login);
+  await expect(page.getByText(/A verification code was sent/)).toContainText(
+    login,
+  );
 }
 
 async function verifyCode(page: Page) {
   await page
-    .getByRole("textbox", { name: "Sign-in code *", exact: true })
+    .getByRole("textbox", { name: "Verification code *", exact: true })
     .fill("000123");
 }
 
@@ -215,7 +217,10 @@ test("admin sign-in and logout preserve the root scorecard session", async ({
 }) => {
   const calls = await mockAuthentication(page, "anonymous");
   await requestCode(page);
-  await expect(page.locator("wa-toast-item")).toHaveJSProperty("duration", 0);
+  await expect(page.locator("wa-callout.verification-notice")).toContainText(
+    "A verification code was sent",
+  );
+  await expect(page.locator("wa-toast-item")).toHaveCount(0);
   await verifyCode(page);
   await expect(
     page.getByRole("button", { name: "Account profile" }),
@@ -272,19 +277,20 @@ test("resending observes the countdown and changes the challenge", async ({
   await expect(
     page.getByRole("button", { name: /Resend code/ }),
   ).toBeDisabled();
-  await expect(page.locator("wa-toast-item")).toHaveJSProperty("duration", 0);
+  await expect(
+    page
+      .locator("wa-callout.verification-notice")
+      .getByRole("button", { name: /Resend code/ }),
+  ).toBeDisabled();
   await page.clock.fastForward(61_000);
   await page.getByRole("button", { name: "Resend code", exact: true }).click();
   await expect.poll(calls.codes).toBe(2);
   await expect(
     page.getByRole("button", { name: /Resend code/ }),
   ).toBeDisabled();
-  await page
-    .locator("wa-toast-item")
-    .getByRole("button", { name: "Close", exact: true })
-    .click();
-  await page.clock.runFor(350);
-  await expect(page.locator("wa-toast-item")).toHaveCount(0);
+  await expect(page.locator("wa-callout.verification-notice")).toContainText(
+    "A verification code was sent",
+  );
   await verifyCode(page);
   await expect(
     page.getByRole("button", { name: "Account profile" }),
@@ -327,7 +333,7 @@ for (const failure of ["code", "rate"] as const) {
         : /Email delivery is unavailable/,
     );
     await expect(
-      page.getByRole("textbox", { name: "Sign-in code *", exact: true }),
+      page.getByRole("textbox", { name: "Verification code *", exact: true }),
     ).toHaveCount(0);
   });
 }

@@ -374,6 +374,26 @@ test("registrations omit manual QR issuance and preview the printed ticket in a 
     "http://localhost:4174/12345678",
   );
   await expect(preview.locator("svg image.logo")).toHaveCount(1);
+  await expect(preview).toContainText("using your registration code:");
+  await expect(preview).not.toContainText("secret");
+  await expect(preview.locator(".scan-hint")).toContainText("Scan me!");
+  await expect(preview.locator(".scan-hint")).toHaveCSS(
+    "font-family",
+    /Caveat/,
+  );
+  await expect(preview.locator(".scan-hint span")).toHaveCSS(
+    "writing-mode",
+    "horizontal-tb",
+  );
+  const qrBox = await preview.locator("[data-qr-value]").boundingBox();
+  expect(qrBox!.height).toBeGreaterThan(100);
+  const codeBox = await preview.locator(".code").boundingBox();
+  const hintBox = await preview.locator(".scan-hint").boundingBox();
+  expect(
+    Math.abs(
+      codeBox!.y + codeBox!.height / 2 - hintBox!.y - hintBox!.height / 2,
+    ),
+  ).toBeLessThan(1);
   await expect(preview).toHaveJSProperty("lightDismiss", true);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.evaluate(() => {
