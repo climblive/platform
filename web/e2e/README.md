@@ -101,6 +101,8 @@ session, then installs that participant’s cookie when opening an ID-based scor
 Fresh-registration tests use untouched tickets without cookies. It no longer stores
 or restores registration codes from localStorage. Both normal and basic-mode
 scorecards use the same session API and independent ticket claims.
+The initial registration check also delivers categories before the competition
+response to catch missed metadata notifications that can leave the form loading.
 The disposable API container uses independently random, per-run test-only
 `GRANT_SIGNING_KEY` and `OTP_HASH_KEY` values.
 The live suite exercises one original recovery grant on independent standard/basic

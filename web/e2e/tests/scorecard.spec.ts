@@ -163,6 +163,26 @@ test.afterAll(async () => {
 
 test("enter competition by entering registration code", async ({ page }) => {
   test.setTimeout(60_000);
+  let categoriesComplete: () => void;
+  const categoriesFinished = new Promise<void>((resolve) => {
+    categoriesComplete = resolve;
+  });
+  page.on("requestfinished", (request) => {
+    if (
+      new URL(request.url()).pathname ===
+      `/api/competitions/${samples.competitionId}/categories`
+    ) {
+      categoriesComplete();
+    }
+  });
+  await page.route(
+    `**/api/competitions/${samples.competitionId}`,
+    async (route) => {
+      const response = await route.fetch();
+      await categoriesFinished;
+      await route.fulfill({ response });
+    },
+  );
   await page.goto("/");
 
   await expect(page).toHaveTitle(/ClimbLive/);
@@ -177,7 +197,7 @@ test("enter competition by entering registration code", async ({ page }) => {
 
   await page
     .getByRole("textbox", { name: "Name *" })
-    .pressSequentially("Dwight Schrute");
+    .pressSequentially("Dwight Schrute", { timeout: 15000 });
   const category = page.getByRole("combobox", { name: "Category *" });
   await category.click();
   await page
