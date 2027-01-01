@@ -5,7 +5,7 @@ go 1.27.4
 require (
 	github.com/go-chi/chi/v5 v5.5.0
 	github.com/go-errors/errors v1.5.1
-	github.com/go-faker/faker/v4 v4.12.1
+	github.com/go-faker/faker/v4 v4.13.0
 	github.com/go-jose/go-jose/v4 v4.1.9
 	github.com/go-sql-driver/mysql v1.11.0
 	github.com/lmittmann/tint v1.2.1
