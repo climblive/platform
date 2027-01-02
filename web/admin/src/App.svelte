@@ -132,5 +132,6 @@
   wa-card {
     width: min(100%, 28rem);
     min-width: 0;
+    box-shadow: none;
   }
 </style>

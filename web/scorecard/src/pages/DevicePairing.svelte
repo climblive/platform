@@ -3,7 +3,6 @@
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
-  import "@awesome.me/webawesome/dist/components/card/card.js";
   import KioskFullscreen from "@/components/KioskFullscreen.svelte";
   import { RotatingRegistrationQr } from "@climblive/lib/components";
   import type { PairingCode } from "@climblive/lib/models";
@@ -166,12 +165,10 @@
         give the kiosk a name, and choose <strong>Pair</strong>.
       </wa-callout>
       {#if code && now < code.expiresAt.getTime()}
-        <wa-card class="pairing-code">
-          <label for="pairing-code">Pairing code</label>
-          <output id="pairing-code" aria-label="Pairing code">
-            {code.code.slice(0, 4)}-{code.code.slice(4)}
-          </output>
-        </wa-card>
+        <label for="pairing-code">Pairing code</label>
+        <output id="pairing-code" aria-label="Pairing code">
+          {code.code.slice(0, 4)}-{code.code.slice(4)}
+        </output>
       {:else if pending}<p role="status">Creating pairing code…</p>
       {:else if code}<wa-callout variant="warning">
           This pairing code has expired.
@@ -234,24 +231,22 @@
   }
   output {
     display: block;
+    box-sizing: border-box;
+    align-self: flex-start;
+    max-width: 100%;
+    padding: var(--wa-space-s) var(--wa-space-m);
+    border: var(--wa-panel-border-width) var(--wa-panel-border-style)
+      var(--wa-color-surface-border);
+    border-radius: var(--wa-panel-border-radius);
     font-family: monospace;
     font-size: clamp(2rem, 8vw, 4rem);
     font-weight: var(--wa-font-weight-bold);
     letter-spacing: 0.1em;
     margin: 0;
   }
-  .pairing-code {
-    max-width: 100%;
-    align-self: stretch;
-    text-align: left;
-  }
-  .pairing-code::part(body) {
-    display: grid;
-    gap: var(--wa-space-2xs);
-  }
   h2 {
     font-size: var(--wa-font-size-xl);
-    margin: 0;
+    margin: 0 0 var(--wa-space-xs);
   }
   .controls {
     display: flex;

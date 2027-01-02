@@ -61,6 +61,11 @@ Scorecard previews give the name/category row extra line height. Reset has no
 "Reset this device?" heading. Invalid-ticket code entry reports only that the
 ticket is invalid or already claimed.
 
+Scorecard home always has a Scorecards heading and an explicit empty state, with
+the admin link near the bottom. Account sign-out/reset actions are omitted from
+actual scorecards, but remain available on home and profile pages. Sign-in cards
+have no shadow. Kiosk setup frames only the code, leaving its label outside.
+
 Printed and rotating-QR registration share the same page and form. Known existing
 registrations show a callout instead of the form, including explicit
 `already_registered` API conflicts. Uncertain submission failures use a toast.

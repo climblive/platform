@@ -153,6 +153,7 @@ async function requestCode(page: Page, login = identity.email) {
     page.getByRole("heading", { name: "Enter verification code", exact: true }),
   ).toBeVisible();
   await expect(page.locator("main p strong")).toHaveText(login);
+  await expect(page.locator("main > wa-card")).toHaveCSS("box-shadow", "none");
   await expect(page.locator("wa-breadcrumb")).toHaveCount(0);
   const boxes = page
     .locator("wa-card wa-otp-input")

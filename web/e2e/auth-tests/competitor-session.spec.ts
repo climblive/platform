@@ -220,6 +220,11 @@ for (const basic of [false, true]) {
             exact: true,
           }),
     ).toBeVisible();
+    await expect(
+      page
+        .getByRole("banner")
+        .getByRole("button", { name: "Reset device", exact: true }),
+    ).toHaveCount(0);
     if (basic) {
       await page.goto("/failsafe");
     } else {
@@ -288,6 +293,19 @@ for (const basic of [false, true]) {
     }
     await page.getByRole("button", { name: "Register", exact: true }).click();
     await page.waitForURL(`${prefix}/scorecards/${scorecardCompetitor.id}`);
+    await expect(
+      basic
+        ? page.getByRole("heading", { name: "Scorecard", exact: true })
+        : page.getByRole("heading", {
+            name: scorecardCompetitor.name,
+            exact: true,
+          }),
+    ).toBeVisible();
+    await expect(
+      page
+        .getByRole("banner")
+        .getByRole("button", { name: "Sign out", exact: true }),
+    ).toHaveCount(0);
     expect(calls.anonymousPosts()).toBe(0);
     expect(calls.claims()).toBe(1);
     await page.route("**/api/codes/87654321/ticket", (route) =>
@@ -335,6 +353,15 @@ for (const basic of [false, true]) {
         name: "Register for a competition",
         exact: true,
       }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Scorecards", exact: true }),
+    ).toBeVisible();
+    await expect(
+      page.getByText(
+        "No scorecards yet. Register for a competition to get started.",
+        { exact: true },
+      ),
     ).toBeVisible();
     expect(calls.logouts()).toBe(1);
     await expect(
@@ -407,6 +434,8 @@ test("anonymous reset lists lost scorecards and requires a second press before r
     animations: "disabled",
   });
   await expect(page.locator(".admin")).toHaveCSS("text-align", "center");
+  const adminLink = await page.locator(".admin").boundingBox();
+  expect(844 - adminLink!.y - adminLink!.height).toBeLessThan(24);
   await page.getByRole("button", { name: "Reset device", exact: true }).click();
   await expect(page).toHaveURL("http://localhost:4175/reset");
   await expect(
@@ -476,6 +505,15 @@ test("public load and noncredential scorecard links never create access", async 
   });
   await page.clock.runFor(1500);
   await page.clock.resume();
+  await expect(
+    page.getByRole("heading", { name: "Scorecards", exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText(
+      "No scorecards yet. Register for a competition to get started.",
+      { exact: true },
+    ),
+  ).toBeVisible();
   await expect(
     page.getByRole("link", {
       name: "Register for a competition",

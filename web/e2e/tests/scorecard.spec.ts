@@ -182,6 +182,7 @@ test("enter competition by entering registration code", async ({ page }) => {
       await categoriesFinished;
       await route.fulfill({ response });
     },
+    { times: 1 },
   );
   await page.goto("/");
 
@@ -209,6 +210,10 @@ test("enter competition by entering registration code", async ({ page }) => {
   samples.scorecards.dwight = Number(
     new URL(page.url()).pathname.split("/").at(-1),
   );
+  await expect(
+    page.getByRole("heading", { name: "Dwight Schrute", exact: true }),
+  ).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("authenticated scorecards can be reopened without ticket codes", async ({
@@ -528,6 +533,11 @@ test("edit name", async ({ page }) => {
   const header = page.locator("main > .sticky header");
 
   await expect(header).toContainText("Michael Scott");
+  await expect(
+    page
+      .getByRole("banner")
+      .getByRole("button", { name: "Reset device", exact: true }),
+  ).toHaveCount(0);
   await expect(
     page.getByRole("banner").getByRole("button", { name: "Edit profile" }),
   ).toBeVisible();
@@ -1029,7 +1039,9 @@ test.describe("failsafe mode", () => {
     test.setTimeout(60_000);
     await page.goto("/failsafe");
 
-    await expect(page.getByRole("heading", { name: "Welcome!" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Scorecards", exact: true }),
+    ).toBeVisible();
     await page
       .getByRole("link", { name: "Register for a competition", exact: true })
       .click();

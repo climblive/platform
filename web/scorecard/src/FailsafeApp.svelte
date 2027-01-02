@@ -23,7 +23,11 @@
 
 <ErrorBoundary>
   <QueryClientProvider client={queryClient}>
-    <AppHeader href="/failsafe"><DeviceAccessButton basic /></AppHeader>
+    <AppHeader href="/failsafe">
+      {#if !/^\/failsafe\/scorecards\/[1-9][0-9]*\/?$/.test(location.pathname)}<DeviceAccessButton
+          basic
+        />{/if}
+    </AppHeader>
     <wa-toast placement="bottom-end"></wa-toast>
     {#if location.pathname === "/failsafe/reset"}<ResetDevice basic />{:else}
       <main>

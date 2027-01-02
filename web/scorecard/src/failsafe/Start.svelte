@@ -99,7 +99,7 @@
     <h2>
       {location.pathname === "/failsafe/enter"
         ? "Register for a competition"
-        : "Welcome!"}
+        : "Scorecards"}
     </h2>
     {#if location.pathname !== "/failsafe/enter"}<p>
         <a href="/failsafe/enter">
@@ -109,9 +109,10 @@
           ></wa-icon>
         </a>
       </p>{/if}
-    {#if scorecards.length && location.pathname !== "/failsafe/enter"}
-      <h3>Your scorecards</h3>
-      <ScorecardList {scorecards} basic />
+    {#if location.pathname !== "/failsafe/enter" && !error}
+      {#if scorecards.length}<ScorecardList {scorecards} basic />{:else}
+        <p>No scorecards yet. Register for a competition to get started.</p>
+      {/if}
     {/if}
     {#if location.pathname === "/failsafe/enter" || error}<form
         onsubmit={submit}

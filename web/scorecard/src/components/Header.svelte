@@ -85,7 +85,7 @@
   }
 
   h2 {
-    margin: 0;
+    margin: var(--wa-space-2xs) 0 0;
     font-size: var(--wa-font-size-xl);
     font-weight: var(--wa-font-weight-bold);
     line-height: 1.4;

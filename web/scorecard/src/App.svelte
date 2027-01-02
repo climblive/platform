@@ -60,7 +60,10 @@
 <ErrorBoundary>
   <wa-toast placement="bottom-end"></wa-toast>
   <QueryClientProvider client={queryClient}>
-    <AppHeader>{@render $headerActions?.()}<DeviceAccessButton /></AppHeader>
+    <AppHeader>
+      {#if $headerActions}{@render $headerActions()}{:else}<DeviceAccessButton
+        />{/if}
+    </AppHeader>
     {#if compatibilityIgnored && location.pathname !== "/reset"}
       <wa-callout variant="neutral" appearance="outlined filled">
         <wa-icon slot="icon" name="life-ring"></wa-icon>
