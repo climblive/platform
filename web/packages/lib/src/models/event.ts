@@ -3,12 +3,19 @@ import type {
   AscentDeregisteredEvent,
   AscentRegisteredEvent,
   CompetitorPublicInfoUpdatedEvent,
+  CompetitorAccessUpdatedEvent,
   CompetitorResultUpdatedEvent,
   PointValueUpdatedEvent,
   RaffleWinnerDrawnEvent,
   RulesUpdatedEvent,
 } from "./generated";
 import { pointValueSchema } from "./pointValue";
+
+export const competitorAccessUpdatedEventSchema: z.ZodType<CompetitorAccessUpdatedEvent> =
+  z.object({
+    competitorId: z.number(),
+    granted: z.boolean(),
+  });
 
 export const competitorPublicInfoUpdatedEventSchema: z.ZodType<CompetitorPublicInfoUpdatedEvent> =
   z.object({

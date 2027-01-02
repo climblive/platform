@@ -13,6 +13,4 @@ html {
 body {
   overflow: scroll;
   overscroll-behavior-y: none;
-  margin: 0 auto;
-  max-width: 640px;
 }

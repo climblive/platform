@@ -20,7 +20,7 @@ test.use({ baseURL: "http://localhost:4175" });
 async function mockRegistration(
   page: Page,
   named = false,
-  failure?: "exchange" | "complete",
+  failure?: "exchange" | "complete" | "generic" | "duplicate",
 ) {
   let active = named;
   let assigned = false;
@@ -109,6 +109,13 @@ async function mockRegistration(
         });
         return;
       }
+      if (failure === "generic" || failure === "duplicate") {
+        await route.fulfill({
+          status: 409,
+          json: failure === "duplicate" ? { code: "already_registered" } : {},
+        });
+        return;
+      }
       assigned = true;
       await route.fulfill({ json: scorecardCompetitor });
     } else if (path === "/api/scorecards") {
@@ -135,7 +142,13 @@ async function mockRegistration(
       await route.fulfill({ json: responses.get(path) });
     }
   });
-  return { exchanges: () => exchanges, completions: () => completions };
+  return {
+    exchanges: () => exchanges,
+    completions: () => completions,
+    failWith: (value: typeof failure) => {
+      failure = value;
+    },
+  };
 }
 
 async function fillRegistration(page: Page, basic: boolean) {
@@ -189,6 +202,19 @@ for (const basic of [false, true]) {
     await page.waitForURL(`${prefix}/scorecards/${scorecardCompetitor.id}`);
     expect(calls.exchanges()).toBe(1);
     expect(calls.completions()).toBe(1);
+    await page.goto(`${prefix}/register#grant=${grant}`);
+    await expect(
+      page
+        .locator("wa-callout")
+        .filter({ hasText: "already registered for this competition" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("textbox", {
+        name: basic ? "Name" : "Name *",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    expect(calls.completions()).toBe(1);
   });
 
   test(`${basic ? "basic" : "standard"} dynamic capacity failure is clear and never claims a ticket`, async ({
@@ -202,6 +228,31 @@ for (const basic of [false, true]) {
       "500 registered competitors",
     );
     expect(calls.completions()).toBe(1);
+    calls.failWith("generic");
+    await page.getByRole("button", { name: "Register", exact: true }).click();
+    await expect(page.locator("wa-toast-item")).toContainText(
+      "Registration failed. Check your details and try again.",
+    );
+    await expect(
+      page.getByRole("textbox", {
+        name: basic ? "Name" : "Name *",
+        exact: true,
+      }),
+    ).toBeEnabled();
+    calls.failWith("duplicate");
+    await page.getByRole("button", { name: "Register", exact: true }).click();
+    await expect(
+      page
+        .locator("wa-callout")
+        .filter({ hasText: "already registered for this competition" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("textbox", {
+        name: basic ? "Name" : "Name *",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    expect(calls.completions()).toBe(3);
   });
 }
 
@@ -386,21 +437,22 @@ test("registrations omit manual QR issuance and preview the printed ticket in a 
     "horizontal-tb",
   );
   const qrBox = await preview.locator("[data-qr-value]").boundingBox();
-  expect(qrBox!.height).toBeGreaterThan(100);
+  expect(qrBox!.height).toBeGreaterThan(60);
+  expect(qrBox!.height).toBeLessThan(90);
   const codeBox = await preview.locator(".code").boundingBox();
   const instructionsBox = await preview.locator(".link").boundingBox();
+  const bottomBox = await preview.locator(".bottom").boundingBox();
   const rowGap = await preview
-    .locator(".paper section")
+    .locator(".paper .left")
     .evaluate(
       (element) =>
-        parseFloat(getComputedStyle(element).rowGap) *
+        parseFloat(getComputedStyle(element).gap) *
         (element.getBoundingClientRect().width /
           (element as HTMLElement).offsetWidth),
     );
-  expect(codeBox!.y - instructionsBox!.y - instructionsBox!.height).toBeCloseTo(
-    rowGap,
-    1,
-  );
+  expect(
+    bottomBox!.y - instructionsBox!.y - instructionsBox!.height,
+  ).toBeCloseTo(rowGap, 1);
   const hintBox = await preview.locator(".scan-hint").boundingBox();
   expect(
     Math.abs(

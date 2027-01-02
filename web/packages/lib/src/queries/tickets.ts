@@ -7,13 +7,16 @@ import { ApiClient } from "../Api";
 import type { CompetitorRegistrationRequest, Ticket } from "../models";
 import { ensureRegistrationSession } from "./sessions";
 
+export const getTicketQueryOptions = (code: string) => ({
+  queryKey: ["ticket", { code }],
+  queryFn: () => ApiClient.getInstance().getTicketByCode(code),
+  retry: false,
+});
+
 export const getTicketQuery = (code: string | (() => string)) =>
   createQuery(() => {
     const value = typeof code === "function" ? code() : code;
-    return {
-      queryKey: ["ticket", { code: value }],
-      queryFn: () => ApiClient.getInstance().getTicketByCode(value),
-    };
+    return getTicketQueryOptions(value);
   });
 
 export const getTicketsByCompetitionQuery = (competitionId: string) =>

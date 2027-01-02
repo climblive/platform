@@ -4,7 +4,7 @@
   import { recoveryActions } from "@climblive/lib/queries";
   import { useQueryClient } from "@tanstack/svelte-query";
   import { onMount } from "svelte";
-  import { ScorecardPreview } from "@climblive/lib/components";
+  import { Breadcrumbs, ScorecardPreview } from "@climblive/lib/components";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
@@ -86,7 +86,10 @@
 </script>
 
 <section>
-  <h1>Restore access</h1>
+  <Breadcrumbs
+    items={[{ label: "Scorecards", href: home }, { label: "Restore access" }]}
+  />
+  <h2>Restore access</h2>
   {#if loading}
     <p>Checking recovery code…</p>
   {/if}
@@ -128,10 +131,6 @@
         </wa-button>
       {/if}
     </footer>
-  {:else if !loading}
-    <a href={home}>
-      <wa-icon name="arrow-left" aria-hidden="true"></wa-icon> Back
-    </a>
   {/if}
 </section>
 
@@ -144,9 +143,12 @@
     margin-inline: auto;
     padding: var(--wa-space-m);
   }
-  h1,
+  h2,
   p {
     margin: 0;
+  }
+  h2 {
+    font-size: var(--wa-font-size-xl);
   }
   footer {
     display: flex;

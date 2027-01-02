@@ -18,26 +18,30 @@
 </script>
 
 <section class:preview>
-  <h1>{competitionName}</h1>
-  <span class="link">
-    Register at {location.protocol}//{location.host}
-    using your registration code:
-  </span>
-  <span class="code"><RegistrationCode code={registrationCode} /></span>
-  <QrCode {registrationCode} width={128}></QrCode>
-  <span class="scan-hint">
-    <span>Scan me!</span>
-    <svg viewBox="0 0 42 32" aria-hidden="true">
-      <path
-        d="M2 25Q9 5 36 8m-7-6 7 6-7 6"
-        fill="none"
-        stroke="currentColor"
-        stroke-width="2"
-        stroke-linecap="round"
-        stroke-linejoin="round"
-      />
-    </svg>
-  </span>
+  <div class="left">
+    <h1>{competitionName}</h1>
+    <span class="link">
+      Register at {location.protocol}//{location.host}
+      using your registration code:
+    </span>
+    <div class="bottom">
+      <span class="code"><RegistrationCode code={registrationCode} /></span>
+      <span class="scan-hint">
+        <span>Scan me!</span>
+        <svg viewBox="0 0 42 32" aria-hidden="true">
+          <path
+            d="M2 25Q9 5 36 8m-7-6 7 6-7 6"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+      </span>
+    </div>
+  </div>
+  <QrCode {registrationCode} width={80}></QrCode>
   <span class="ticket-number">#{ticketNumber.toString().padStart(6, "0")}</span>
 </section>
 
@@ -57,28 +61,35 @@
     background: var(--wa-color-surface-default);
     margin-block: var(--wa-space-m);
     padding: var(--wa-space-s);
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) max-content 8rem max-content;
-    grid-template-rows: max-content max-content 1fr;
+    display: flex;
+    justify-content: space-between;
     align-items: center;
-    column-gap: var(--wa-space-xs);
-    row-gap: var(--wa-space-2xs);
+    gap: var(--wa-space-m);
     break-inside: avoid;
 
+    & .left {
+      flex-grow: 1;
+      display: flex;
+      flex-direction: column;
+      gap: var(--wa-space-xs);
+    }
+    & .bottom {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: var(--wa-space-xs);
+      margin-block-start: auto;
+    }
     & h1 {
-      grid-area: 1 / 1 / 2 / 3;
       font-size: var(--wa-font-size-l);
       margin: 0;
     }
 
     & .link {
-      grid-area: 2 / 1 / 3 / 3;
       font-size: var(--wa-font-size-s);
     }
 
     & .code {
-      grid-area: 3 / 1;
-      align-self: start;
       font-size: var(--wa-font-size-xl);
       font-weight: var(--wa-font-weight-bold);
       font-family: monospace;
@@ -86,7 +97,6 @@
     }
 
     & .ticket-number {
-      grid-area: 1 / 4 / 4 / 5;
       writing-mode: vertical-rl;
       font-size: var(--wa-font-size-xs);
       color: var(--wa-color-text-quiet);
@@ -95,7 +105,7 @@
     }
 
     & > :global(.qr) {
-      grid-area: 1 / 3 / 4 / 4;
+      flex-shrink: 0;
     }
   }
 
@@ -103,8 +113,6 @@
     margin: 0;
   }
   .scan-hint {
-    grid-area: 3 / 2;
-    align-self: start;
     display: flex;
     align-items: center;
     gap: var(--wa-space-2xs);

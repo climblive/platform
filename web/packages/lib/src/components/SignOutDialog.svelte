@@ -1,6 +1,7 @@
 <script lang="ts">
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
+  import "@awesome.me/webawesome/dist/components/callout/callout.js";
 
   let {
     open = $bindable(false),
@@ -43,7 +44,9 @@
     {#if email}Sign out of <strong>{email}</strong> on this device?{:else}Sign
       out on this device?{/if}
   </p>
-  {#if error}<p role="alert">{error}</p>{/if}
+  {#if error}<wa-callout variant="warning" role="alert">
+      {error}
+    </wa-callout>{/if}
   <wa-button
     slot="footer"
     size="s"

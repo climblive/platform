@@ -1,7 +1,7 @@
 <script lang="ts">
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
-  import { CompetitorName, FullLogo } from "@climblive/lib/components";
+  import { CompetitorName, Breadcrumbs } from "@climblive/lib/components";
   import { navigate } from "svelte-routing";
 
   interface Props {
@@ -34,11 +34,18 @@
 </script>
 
 <header>
+  <Breadcrumbs
+    items={[{ label: "Scorecards", href: "/" }, { label: competitionName }]}
+  />
   <div class="top">
-    <a class="logo" href="/" aria-label="ClimbLive home">
-      <FullLogo />
-    </a>
-
+    <h2>
+      <CompetitorName
+        id={competitorId}
+        name={competitorName}
+        scrubbedAt={competitorScrubbedAt}
+        withTooltip
+      />
+    </h2>
     {#if typeof navigator.share === "function"}
       <wa-button size="s" appearance="plain" onclick={shareScoreboard}>
         <wa-icon name="share-nodes" label="Share scoreboard"></wa-icon>
@@ -52,21 +59,11 @@
       <wa-icon name="gear" label="Edit profile"></wa-icon>
     </wa-button>
   </div>
-  <div>
-    <h1>
-      <CompetitorName
-        id={competitorId}
-        name={competitorName}
-        scrubbedAt={competitorScrubbedAt}
-        withTooltip
-      />
-    </h1>
-    <p class="subtitle">
-      <span class="competition-name">{competitionName}</span>
-      <span class="separator"> / </span>
-      <span class="category-name">{categoryName}</span>
-    </p>
-  </div>
+  <p class="subtitle">
+    <span class="competition-name">{competitionName}</span>
+    <span class="separator"> / </span>
+    <span class="category-name">{categoryName}</span>
+  </p>
 </header>
 
 <style>
@@ -74,24 +71,21 @@
     display: flex;
     flex-direction: column;
     gap: var(--wa-space-xs);
-    padding-block-start: var(--wa-space-l);
-  }
-
-  .logo {
-    color: inherit;
-    height: var(--wa-font-size-l);
-    margin-inline-end: auto;
+    padding-block-start: var(--wa-space-m);
   }
 
   .top {
     display: flex;
     align-items: center;
+    justify-content: flex-end;
     gap: var(--wa-space-xs);
     overflow-y: visible;
-    height: var(--wa-font-size-l);
+    min-height: var(--wa-font-size-xl);
   }
 
-  h1 {
+  h2 {
+    flex: 1;
+    min-width: 0;
     margin: 0;
     font-size: var(--wa-font-size-xl);
     font-weight: var(--wa-font-weight-bold);

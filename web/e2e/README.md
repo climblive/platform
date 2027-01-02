@@ -54,7 +54,7 @@ These focused Chromium checks start the admin and scorecard preview servers from
 mock the API/delivery completely, and require no mail account, backend, or AWS
 access. They cover email/legacy-username → code sign-in, leading zeroes, HttpOnly context cookies,
 resend countdowns, errors/rates, sign-out before changing accounts, independent admin-cookie login/logout preserving anonymous scorecards,
-checkbox-confirmed reset on a separate page with shared scorecard cards and verified-account sign-out dialogs,
+two-press reset on a separate page with stacked actions, shared scorecard cards and verified-account sign-out dialogs,
 no bearer injection, and no silent session recreation after logout or from obsolete
 callback links/localStorage credentials.
 They also cover standard/basic competitor registration, cookie persistence,
@@ -65,13 +65,14 @@ camera app, or physical-device checks are performed by this suite.
 Recovery coverage includes standard/basic external QR navigation, fragment removal,
 named-account reuse, explicit confirmation, transient cancellation/reload behavior,
 two anonymous browser contexts, errors/conflicts, and organizer-controlled static QR
-generation after identity verification, filtered expired previews, regeneration and association revocation. These API mocks do not
+generation after identity verification, filtered expired previews, tap-to-copy/regeneration,
+anonymous access-event completion and live association refresh/revocation. These API mocks do not
 verify signatures; Go JWT and use-case tests cover signature/claim validation,
 session binding, association conflicts, and revocation policies using mock repositories.
 
 Dynamic registration checks cover standard/basic forms without any ticket API,
 named Strict-cookie resolution, multiple recipients, independent 15-minute form
-expiry, explicit submission and full-capacity errors. JWT validation and shared printed/dynamic
+expiry, explicit submission, duplicate-registration blocking, transient failure toasts and full-capacity errors. JWT validation and shared printed/dynamic
 capacity checks are exercised by Go unit tests, not browser mocks. Manual admin QR
 issuance and its POST endpoint have been removed; the Registrations page instead
 previews a complete printed ticket in a dialog.
@@ -81,7 +82,7 @@ scorecards, without ticket calls or credential traces. Real-camera and live
 environment validation remain pending.
 
 Device-pairing checks cover separate organizer/kiosk pages, automatic dedicated-session
-setup after session checks, and personal-session rejection without pairing or reset,
+setup after session checks, and verified/anonymous personal-session pairing without logout or reset,
 approval polling, persistent-session reload, naming, remote revocation and the shared
 rotating registration QR's network/stale/expired display cleanup, reconnect, resume
 and unmount/revocation. Go use-case tests cover code
@@ -114,14 +115,14 @@ to avoid recording cookie/grant credentials. Never reuse fixture keys in a deplo
 
 ## QR scanability
 
-Recovery uses a separate two-step page with copy links and filtered expired codes. The
+Recovery uses a separate three-step page with tap-to-copy links, filtered expired codes and automatic completion. The
 Registrations page embeds kiosk management and warns near the final category end.
 Kiosk browser checks cover light theme, wake-lock requests, fullscreen availability,
-offline/reconnecting badges and re-pairing through session revocation. These are
+offline/reconnecting badges and re-pairing without session revocation. These are
 mocked capability checks, not guarantees that a physical device will stay awake.
-Setup checks cover the minimal labeled code, matching progress width, adjacent
-Fullscreen/Close kiosk controls, and personal-session sign-out/checkbox reset before
-pairing. Streams no longer have a fixed five-minute lifetime; backend tests advance
+Setup checks cover the left-aligned logo/code, neutral instructions, no progress bar,
+adjacent Fullscreen/Close kiosk controls and pairing on personal sessions.
+Streams no longer have a fixed five-minute lifetime; backend tests advance
 past ten minutes while retaining caller deadlines and revocation checks. For an
 extended real HTTP check, run the existing paired-kiosk test with
 `E2E_KIOSK_STREAM_CHECK_MS=310000` and verify it uses only one stream request.

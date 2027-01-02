@@ -430,7 +430,7 @@ func setupMux(
 	}
 	rest.InstallRecoveryHandler(mux, &usecases.RecoveryUseCase{
 		Repo: repo, Authorizer: authorizer, Grants: &grants.Service{Codec: grantCodec},
-		Sessions: sessionService, Roles: &roles.Assigner{Repo: repo},
+		Sessions: sessionService, Roles: &roles.Assigner{Repo: repo}, EventBroker: eventBroker,
 	})
 	rest.InstallRegistrationHandler(mux, &usecases.RegistrationUseCase{
 		Repo: repo, Authorizer: authorizer, Grants: &grants.Service{Codec: grantCodec},

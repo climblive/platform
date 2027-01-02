@@ -44,6 +44,10 @@ fieldset {
   padding: 0;
 }
 
+h2 {
+  font-size: var(--wa-font-size-xl);
+}
+
 wa-callout,
 wa-callout::part(message) {
   text-align: left;

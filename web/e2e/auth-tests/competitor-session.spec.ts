@@ -232,7 +232,7 @@ for (const basic of [false, true]) {
       ).toHaveCount(0);
       await expect(
         page.getByRole("button", { name: "Reset device", exact: true }),
-      ).toHaveCount(0);
+      ).toBeVisible();
       await expect(
         page.getByRole("link", { name: "Your scorecards", exact: true }),
       ).toHaveCount(0);
@@ -290,8 +290,35 @@ for (const basic of [false, true]) {
     await page.waitForURL(`${prefix}/scorecards/${scorecardCompetitor.id}`);
     expect(calls.anonymousPosts()).toBe(0);
     expect(calls.claims()).toBe(1);
+    await page.route("**/api/codes/87654321/ticket", (route) =>
+      route.fulfill({
+        json: {
+          id: "00000000-0000-4000-8000-000000000002",
+          number: 2,
+          competitionId: competition.id,
+          registrationCode: "87654321",
+          createdAt: now.toISOString(),
+        },
+      }),
+    );
+    await page.goto(`${prefix}/87654321`);
+    await expect(
+      page
+        .locator("wa-callout")
+        .filter({ hasText: "already registered for this competition" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("textbox", {
+        name: basic ? "Name" : "Name *",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    expect(calls.claims()).toBe(1);
     await page.goto(prefix || "/");
-    const signOutButton = page.locator("header > wa-button");
+    const signOutButton = page.getByRole("button", {
+      name: "Sign out",
+      exact: true,
+    });
     await signOutButton.click();
     const dialog = page.locator('wa-dialog[label="Sign out?"]');
     await expect(dialog).toContainText("competitor@example.invalid");
@@ -310,7 +337,9 @@ for (const basic of [false, true]) {
       }),
     ).toBeVisible();
     expect(calls.logouts()).toBe(1);
-    await expect(page.locator("header > wa-button")).toHaveCount(0);
+    await expect(
+      page.getByRole("button", { name: "Sign out", exact: true }),
+    ).toHaveCount(0);
     expect(calls.anonymousPosts()).toBe(0);
   });
 
@@ -347,7 +376,7 @@ for (const basic of [false, true]) {
   });
 }
 
-test("anonymous reset lists lost scorecards and requires explicit loss acceptance before revoking the cookie", async ({
+test("anonymous reset lists lost scorecards and requires a second press before revoking the cookie", async ({
   page,
 }) => {
   const calls = await mockScorecard(page, false, true, false, true);
@@ -392,26 +421,23 @@ test("anonymous reset lists lost scorecards and requires explicit loss acceptanc
     "Only reset if",
   );
   const reset = page.getByRole("button", { name: "Reset", exact: true });
-  const accepted = page.getByRole("checkbox", {
-    name: "I'm ok with loosing access to these scorecards",
-    exact: true,
-  });
-  await expect(reset).toBeDisabled();
-  await page.locator("wa-checkbox").click();
-  await expect(accepted).toBeChecked();
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
   await expect(reset).toBeEnabled();
+  await reset.click();
+  await expect(
+    page.getByRole("button", { name: "Press again to confirm", exact: true }),
+  ).toBeEnabled();
   expect(calls.logouts()).toBe(0);
-  await page.locator("wa-checkbox").click();
-  await expect(reset).toBeDisabled();
   await page.getByRole("button", { name: "Cancel", exact: true }).click();
   await expect(page).toHaveURL("http://localhost:4175/");
   expect(calls.logouts()).toBe(0);
   await page.getByRole("button", { name: "Reset device", exact: true }).click();
-  await expect(accepted).not.toBeChecked();
-  await expect(reset).toBeDisabled();
-  await page.locator("wa-checkbox").click();
-  expect(calls.logouts()).toBe(0);
+  await expect(reset).toBeEnabled();
   await reset.click();
+  expect(calls.logouts()).toBe(0);
+  await page
+    .getByRole("button", { name: "Press again to confirm", exact: true })
+    .click();
   await expect(
     page.getByRole("link", {
       name: "Register for a competition",
@@ -446,8 +472,21 @@ test("public load and noncredential scorecard links never create access", async 
     }),
   ).toBeVisible();
   await expect(
-    page.getByRole("link", { name: "Back", exact: true }),
+    page.getByRole("link", { name: "Scorecards", exact: true }),
   ).toHaveAttribute("href", "/");
+  await page.route("**/api/codes/87654321/ticket", (route) =>
+    route.fulfill({ status: 404 }),
+  );
+  const codeInput = page.getByRole("textbox", {
+    name: "Registration code *",
+    exact: true,
+  });
+  await codeInput.fill("87654321");
+  await expect(page.locator("wa-callout[role='alert']")).toContainText(
+    "This registration ticket is invalid or has already been claimed.",
+  );
+  await expect(codeInput).toHaveValue("87654321");
+  await expect(page).toHaveURL("http://localhost:4175/enter");
   await page.goto(`/scorecards/${scorecardCompetitor.id}`);
   await expect(page.getByRole("alert")).toContainText(
     "cannot open this scorecard",

@@ -1,7 +1,7 @@
 <script lang="ts">
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
-  import { FullLogo } from "@climblive/lib/components";
+  import { AppHeader } from "@climblive/lib/components";
   import { getHealthQuery, getSelfQuery } from "@climblive/lib/queries";
   import { onMount } from "svelte";
   import { navigate } from "svelte-routing";
@@ -28,78 +28,32 @@
 </script>
 
 {#if !print}
-  <header>
-    <div>
-      <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="logo" onclick={() => navigate("./")}>
-        <FullLogo />
-      </div>
-      <div class="right-actions">
-        <Spotlight />
-        <wa-button
-          onclick={() => navigate("./help")}
-          size="s"
-          variant="neutral"
-          appearance="plain"
-        >
-          <wa-icon name="headset"></wa-icon>
-        </wa-button>
-        {#if self?.admin}
-          <wa-button
-            onclick={() => navigate("./health")}
-            size="s"
-            appearance="plain"
-            variant={issues > 0 ? "danger" : "success"}
-          >
-            <wa-icon name="heart-pulse"></wa-icon>
-          </wa-button>
-        {/if}
-        <wa-button
-          size="s"
-          appearance="plain"
-          onclick={() => navigate("/admin/profile")}
-        >
-          <wa-icon name="circle-user" label="Account profile"></wa-icon>
-        </wa-button>
-      </div>
-    </div>
-  </header>
+  <AppHeader href="/admin/">
+    <Spotlight />
+    <wa-button
+      onclick={() => navigate("./help")}
+      size="s"
+      variant="neutral"
+      appearance="plain"
+    >
+      <wa-icon name="headset"></wa-icon>
+    </wa-button>
+    {#if self?.admin}
+      <wa-button
+        onclick={() => navigate("./health")}
+        size="s"
+        appearance="plain"
+        variant={issues > 0 ? "danger" : "success"}
+      >
+        <wa-icon name="heart-pulse"></wa-icon>
+      </wa-button>
+    {/if}
+    <wa-button
+      size="s"
+      appearance="plain"
+      onclick={() => navigate("/admin/profile")}
+    >
+      <wa-icon name="circle-user" label="Account profile"></wa-icon>
+    </wa-button>
+  </AppHeader>
 {/if}
-
-<style>
-  header {
-    background-color: var(--wa-color-surface-lowered);
-  }
-
-  header > div {
-    margin: 0 auto;
-    max-width: 1024px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding-inline-end: var(--wa-space-m);
-    height: 3.5rem;
-    gap: var(--wa-space-xs);
-  }
-
-  .logo {
-    text-align: left;
-    height: var(--wa-font-size-xl);
-    color: var(--wa-color-text-normal);
-    padding-left: var(--wa-space-xs);
-    flex-shrink: 0;
-    margin-inline-start: var(--wa-space-xs);
-    cursor: pointer;
-  }
-
-  .right-actions {
-    display: flex;
-    gap: var(--wa-space-2xs);
-  }
-
-  @media print {
-    header {
-      display: none;
-    }
-  }
-</style>

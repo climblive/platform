@@ -191,16 +191,6 @@ func (f *deviceFixture) allowApproval() {
 		}
 		return f.approver
 	}, nil)
-	f.repo.On(
-		"GetIdentity",
-		mock.Anything,
-		f.tx,
-		f.kiosk.IdentityID,
-	).Return(
-		domain.Identity{ID: f.kiosk.IdentityID},
-		nil,
-	)
-	f.repo.On("HasPersonalAccess", mock.Anything, f.tx, f.kiosk.IdentityID).Return(false, nil)
 }
 
 func (f *deviceFixture) approve(t *testing.T) error {
@@ -428,7 +418,7 @@ func TestPairingStatusUsesOnlyAuthenticatedInitiatingSession(t *testing.T) {
 	f.repo.AssertCalled(t, "GetDevicePairing", mock.Anything, nil, f.approver.ID)
 }
 
-func TestPairingPreservesPersonalSessionUntilExplicitReset(t *testing.T) {
+func TestPairingReusesPersonalSessionAndAllowsConsecutiveCodesWithoutReset(t *testing.T) {
 	f := newDeviceFixture(t)
 	service := new(deviceSessionsMock)
 	f.uc.Sessions = service
@@ -453,10 +443,25 @@ func TestPairingPreservesPersonalSessionUntilExplicitReset(t *testing.T) {
 	).Return(
 		domain.DevicePairing{},
 		domain.ErrNotFound,
-	)
-	_, _, secret, err := f.uc.Start(t.Context(), "personal-cookie", f.ip)
-	assert.ErrorIs(t, err, domain.ErrDedicatedDeviceRequired)
-	assert.Empty(t, secret)
+	).Once()
+	f.repo.On("GetSessionByID", mock.Anything, f.tx, f.approver.ID).Return(func(domain.SessionID) domain.Session { return f.approver }, nil)
+	f.repo.On("InsertDevicePairing", mock.Anything, f.tx, mock.Anything).Run(func(a mock.Arguments) { f.pairing = a.Get(2).(domain.DevicePairing) }).Return(nil).Once()
+	f.tx.On("Commit").Return(nil).Times(3)
+	code, session, secret, err := f.uc.Start(t.Context(), "personal-cookie", f.ip)
+	require.NoError(t, err)
+	assert.Equal(t, f.approver, session)
+	assert.Equal(t, "personal-cookie", secret)
+	assert.Len(t, code.Code, 8)
+	f.repo.On("GetDevicePairing", mock.Anything, f.tx, f.approver.ID).Return(f.pairing, nil)
+	f.repo.On("UpdateDevicePairing", mock.Anything, f.tx, mock.Anything).Run(func(a mock.Arguments) { f.pairing = a.Get(2).(domain.DevicePairing) }).Return(nil).Twice()
+	_, session, secret, err = f.uc.Start(t.Context(), "personal-cookie", f.ip)
+	require.NoError(t, err)
+	assert.Equal(t, f.approver, session)
+	assert.Equal(t, "personal-cookie", secret)
+	f.repo.On("GetSessionRegistrationDevices", mock.Anything, f.tx, f.approver.ID).Return([]domain.RegistrationDevice{{CompetitionID: f.competition.ID}}, nil)
+	f.repo.On("RevokeRegistrationDevice", mock.Anything, f.tx, f.approver.IdentityID, f.competition.ID).Return(nil).Once()
+	require.NoError(t, f.uc.Stop(t.Context()))
+	assert.True(t, f.pairing.ConsumedAt.IsZero())
 	service.AssertNotCalled(t, "Establish", mock.Anything, mock.Anything, mock.Anything, mock.Anything)
-	f.tx.AssertNotCalled(t, "Commit")
+	f.tx.AssertExpectations(t)
 }

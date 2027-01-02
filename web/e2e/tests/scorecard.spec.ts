@@ -290,6 +290,35 @@ test("one organizer recovery grant restores the existing scorecard on independen
       ignoreHTTPSErrors: true,
     });
     try {
+      const observer = await context.newPage();
+      await observer.goto("/");
+      const filter = Buffer.from(
+        JSON.stringify([
+          {
+            competitionId: samples.competitionId,
+            competitorId: samples.scorecards.albert,
+            eventTypes: { COMPETITOR_ACCESS_UPDATED: {} },
+          },
+        ]),
+      ).toString("base64url");
+      await observer.evaluate((filter) => {
+        const events: unknown[] = [];
+        const source = new EventSource(`/api/events?f=${filter}`);
+        Object.assign(window, {
+          accessEvents: events,
+          accessStreamReady: false,
+        });
+        source.onopen = () =>
+          Object.assign(window, { accessStreamReady: true });
+        source.addEventListener("COMPETITOR_ACCESS_UPDATED", (event) =>
+          events.push(JSON.parse(event.data)),
+        );
+      }, filter);
+      await observer.waitForFunction(
+        () =>
+          (window as unknown as { accessStreamReady: boolean })
+            .accessStreamReady,
+      );
       const page = await context.newPage();
       const prefix = basic ? "/failsafe" : "";
       await page.goto(
@@ -305,6 +334,14 @@ test("one organizer recovery grant restores the existing scorecard on independen
       await page.waitForURL(
         `${prefix}/scorecards/${samples.scorecards.albert}`,
       );
+      await expect
+        .poll(() =>
+          observer.evaluate(
+            () =>
+              (window as unknown as { accessEvents: unknown[] }).accessEvents,
+          ),
+        )
+        .toEqual([{ competitorId: samples.scorecards.albert, granted: true }]);
       await page.reload();
       if (basic) {
         await expect(
@@ -333,6 +370,16 @@ test("paired kiosk rotates beyond the server timeout and one QR supports indepen
   });
   const contexts = [kioskContext];
   try {
+    await kioskContext.addCookies([
+      {
+        name: "__Host-session",
+        value: samples.sessions.albert,
+        url: new URL(baseURL!).origin + "/",
+        secure: true,
+        httpOnly: true,
+        sameSite: "Strict",
+      },
+    ]);
     const kiosk = await kioskContext.newPage();
     let streamRequests = 0;
     kiosk.on("request", (request) => {
@@ -351,9 +398,11 @@ test("paired kiosk rotates beyond the server timeout and one QR supports indepen
       },
     );
     expect([404, 405]).toContain(manualRegistration.status());
-    const pairing = await kiosk
-      .getByRole("status", { name: "Pairing code" })
-      .textContent();
+    const anotherCode = await kiosk.request.post("/api/devices/pairing", {
+      headers: { Origin: new URL(kiosk.url()).origin },
+    });
+    expect(anotherCode.status()).toBe(200);
+    const pairing = (await anotherCode.json()).code as string;
     const name = `Entrance ${randomUUID()}`;
     await samples.approveDevice(pairing!.trim(), name);
     if (await kiosk.evaluate(() => document.fullscreenEnabled)) {
@@ -402,6 +451,16 @@ test("paired kiosk rotates beyond the server timeout and one QR supports indepen
       .toBe(true);
     expect(streamRequests).toBe(1);
     await samples.revokeDevice(name);
+    expect(
+      (
+        await kiosk.request.get(
+          `/api/competitors/${samples.scorecards.albert}`,
+          {
+            headers: { Origin: new URL(kiosk.url()).origin },
+          },
+        )
+      ).status(),
+    ).toBe(200);
     await expect(qr).toHaveCount(0);
     const ids = new Set<number>();
     for (const { basic, context, page, prefix } of recipients) {

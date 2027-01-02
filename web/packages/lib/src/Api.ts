@@ -85,6 +85,10 @@ export class ApiClient {
     return pairingStatusSchema.parse(result.data);
   };
 
+  stopDevicePairing = async () => {
+    await this.axiosInstance.delete("/devices/pairing");
+  };
+
   approveDevicePairing = async (id: string, code: string, name: string) => {
     await this.axiosInstance.post(`/competitions/${id}/devices`, {
       code,

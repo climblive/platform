@@ -24,7 +24,7 @@
 
 <section aria-label="Live registration">
   <header>
-    {#if competitionName}<h1>{competitionName}</h1>{/if}
+    {#if competitionName}<h2>{competitionName}</h2>{/if}
     <span aria-live="polite">
       <wa-badge
         variant={connection === "connected"
@@ -42,7 +42,7 @@
       </wa-badge>
     </span>
   </header>
-  <h2>Scan to register</h2>
+  <h3>Scan to register</h3>
   <div class="code">
     {#if grant}<RegistrationQr {grant} showLink={false} />{/if}
   </div>
@@ -64,11 +64,11 @@
     gap: var(--wa-space-s);
     flex-wrap: wrap;
   }
-  h1 {
+  h2 {
     margin: 0;
     font-size: var(--wa-font-size-xl);
   }
-  h2 {
+  h3 {
     margin: 0;
     flex-shrink: 0;
     font-size: var(--wa-font-size-m);

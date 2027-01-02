@@ -1,6 +1,9 @@
 <script lang="ts">
   import * as Sentry from "@sentry/svelte";
   import type { Snippet } from "svelte";
+  import AppHeader from "./AppHeader.svelte";
+  import "@awesome.me/webawesome/dist/components/callout/callout.js";
+  import "@awesome.me/webawesome/dist/components/button/button.js";
 
   interface Props {
     children?: Snippet;
@@ -21,10 +24,18 @@
   {@render children?.()}
 
   {#snippet failed(error, reset)}
+    <AppHeader />
     <main>
-      <h1>Oopsie!</h1>
-      <pre onclick={() => copyToClipboard(error)}>{error}</pre>
-      <button onclick={reset}>Try again</button>
+      <h2>Oopsie!</h2>
+      <wa-callout variant="warning" role="alert"><pre>{error}</pre></wa-callout>
+      <wa-button
+        size="s"
+        appearance="plain"
+        onclick={() => copyToClipboard(error)}
+      >
+        Copy error details
+      </wa-button>
+      <wa-button size="s" onclick={reset}>Try again</wa-button>
     </main>
   {/snippet}
 </svelte:boundary>

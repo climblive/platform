@@ -30,11 +30,12 @@ type anonymousSessions interface {
 }
 
 type RecoveryUseCase struct {
-	Repo       recoveryRepository
-	Authorizer domain.Authorizer
-	Grants     roleGrants
-	Sessions   anonymousSessions
-	Roles      roleAssigner
+	Repo        recoveryRepository
+	Authorizer  domain.Authorizer
+	Grants      roleGrants
+	Sessions    anonymousSessions
+	Roles       roleAssigner
+	EventBroker domain.EventBroker
 }
 
 func (uc *RecoveryUseCase) Issue(ctx context.Context, competitorID domain.CompetitorID) (domain.SignedToken, error) {
@@ -140,6 +141,7 @@ func (uc *RecoveryUseCase) Complete(ctx context.Context, token string, confirmed
 	if err := tx.Commit(); err != nil {
 		return domain.Competitor{}, errors.Wrap(err, 0)
 	}
+	uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorAccessUpdatedEvent{CompetitorID: competitor.ID, Granted: true})
 	return competitor, nil
 }
 
@@ -184,5 +186,6 @@ func (uc *RecoveryUseCase) RevokeAssociation(ctx context.Context, competitorID d
 	if err := tx.Commit(); err != nil {
 		return errors.Wrap(err, 0)
 	}
+	uc.EventBroker.Dispatch(competitor.CompetitionID, domain.CompetitorAccessUpdatedEvent{CompetitorID: competitor.ID, Granted: false})
 	return nil
 }

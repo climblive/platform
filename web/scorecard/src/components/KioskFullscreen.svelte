@@ -73,15 +73,13 @@
   <wa-button size="s" appearance="plain" onclick={enter}>
     <wa-icon slot="start" name="expand"></wa-icon>Fullscreen
   </wa-button>
-  {#if error && !suggest}<p role="status">{error}</p>{/if}
+  {#if error && !suggest}<wa-callout variant="warning" role="alert">
+      {error}
+    </wa-callout>{/if}
 {/if}
 
 <style>
   wa-dialog {
     position: absolute;
-  }
-  p {
-    margin: 0;
-    padding: 0;
   }
 </style>

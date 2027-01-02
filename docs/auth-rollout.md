@@ -9,10 +9,13 @@ Current admin UI refinements supersede the manual QR controls described in the
 historical sections below. The admin no longer offers manual dynamic registration,
 and `POST /api/competitions/{id}/registration` has been removed. The kiosk SSE
 endpoint and recipient exchange/completion endpoints remain available. Recovery
-now has a separate two-step "Restore access" page: review the shared scorecard
-preview, then have the competitor scan the automatically generated QR. Tap the QR
-to generate another. Expired codes remain visible in grayscale without callouts,
-and the copy button remains visible but disabled until a fresh QR is generated.
+now has a separate three-step "Restore access" page: review the shared scorecard
+preview with neutral identity-verification guidance, have the competitor scan the
+automatically generated QR, then see access restored automatically. Tapping a valid
+QR copies its link; tapping an expired, grayscale QR generates another. There are
+no Copy as link or Done buttons. `COMPETITOR_ACCESS_UPDATED` carries only the
+competitor ID and a granted/revoked flag, never emails or identity IDs. It refreshes
+the authenticated association list and advances the recovery flow after a grant.
 
 Admin requests use `/admin/api` and a host-only `__Secure-admin-session` cookie
 with `Path=/admin`, `Secure`, `HttpOnly` and `SameSite=Strict`. Its email challenge
@@ -23,7 +26,7 @@ logout and renewal affect only that scope. Existing root sessions are not copied
 to admin: organizers must sign in once to establish the isolated admin cookie.
 Anonymous scorecards no longer block admin sign-in or require device reset.
 Verification-code entry uses a heading, recipient, six code boxes and a full-width
-Continue action. Back returns to the retained email or username, and Send new code
+Continue action. The sign-in breadcrumb returns to the retained email or username, and Send new code
 observes the resend countdown. Delivery uses neither a callout nor a toast.
 Cookie paths separate sessions, not same-origin JavaScript security boundaries;
 exact-origin request checks and authorization still apply to both API mounts.
@@ -31,26 +34,36 @@ exact-origin request checks and authorization still apply to both API mounts.
 All printed tickets, including used tickets, open the same light-mode preview in
 a light-dismissible dialog. The paper scales to fit narrow dialog bodies while
 the surrounding dialog retains the chosen theme. Printed instructions use the
-registration code and a handwritten horizontal "Scan me!" hint beside the larger QR. Branded QR
+registration code and a handwritten horizontal "Scan me!" hint on the bottom row.
+Ticket width, typography and 80-pixel QR match the pre-authentication-stack layout. Branded QR
 codes reserve only a 14% center square around a 12% logo.
 
-Only the scorecard home page exposes the device action: anonymous identities open
+All app views use the shared `AppHeader`, including sign-in, pairing and scoreboard.
+`Logo`/`FullLogo` has named small, medium, large and extra-large sizes; headers use
+medium. Page headings and breadcrumbs follow the admin layout. The device action
+in the scorecard header lets anonymous identities open
 the reset page with the shared `ScorecardPreview` list, while verified accounts
-use a simple sign-out confirmation dialog. Reset requires checking the explicit
-scorecard-loss acceptance box and then pressing Reset; cancelling leaves access
-unchanged. There is no PIN or confirmation dialog. Device reset is not a
+use a simple sign-out confirmation dialog. Reset and Cancel stack at full width.
+Reset first becomes "Press again to confirm" and only the second press resets the
+device; cancelling leaves access unchanged. There is no checkbox, PIN or confirmation dialog. Device reset is not a
 scorecard setting. Registration and recovery identify verified accounts with a
 neutral "Linking registration to" callout. Recipient recovery shows the shared
 scorecard preview without navigating to it before explicit confirmation, without
 an additional confirmation callout.
 
-Kiosk setup now shows only the logo, labeled pairing code and matching-width
-progress indicator. Fullscreen and Close kiosk controls sit together below the QR.
+Printed and rotating-QR registration share the same page and form. Known existing
+registrations show a callout instead of the form, including explicit
+`already_registered` API conflicts. Uncertain submission failures use a toast.
+Invalid printed codes show a callout beside the code entry without leaving it.
+
+Kiosk setup shows the shared header, labeled pairing code and neutral admin setup
+instructions, without a progress indicator. Fullscreen and Close kiosk controls sit together below the QR.
 The page fits the viewport without vertical scrolling, shrinking the QR to the
 available height on short/landscape screens. Close-kiosk copy is plain dialog text.
-Personal anonymous access uses the shared reset page before pairing; verified
-accounts use the shared sign-out dialog. Closing a paired kiosk still revokes its
-dedicated session, not competitor access.
+Any session can pair, including verified accounts and sessions with scorecards.
+Pairing issuance allows consecutive codes within a 60-code hourly IP budget.
+Closing a kiosk revokes its registration-granter access and clears pairing state,
+not the session or personal scorecard access. Organizer approval can re-pair it.
 
 Implementation follows `ClimbLive-Auth-Plan.md` in eleven dependent PRs, rooted in
 `origin/master` at `56fa1e69a`.

@@ -45,8 +45,12 @@
       id={competitor.id}
       name={competitor.name ?? `Competitor #${competitor.id}`}
       scrubbedAt={competitor.scrubbedAt}
-    />{#if competitor.categoryId !== undefined}
-      · {category?.name ?? "Category"}{/if}
+    />{#if competitor.categoryId !== undefined}<span
+        class="separator"
+        aria-hidden="true"
+      >
+        ·
+      </span>{category?.name ?? "Category"}{/if}
   </p>
   <footer>
     <span class="result">
@@ -100,6 +104,9 @@
     margin: 0;
     font-size: var(--wa-font-size-s);
     color: var(--wa-color-text-quiet);
+  }
+  .separator {
+    margin-inline: var(--wa-space-2xs);
   }
   h2,
   p {

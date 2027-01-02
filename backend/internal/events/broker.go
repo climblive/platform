@@ -63,6 +63,8 @@ func EventName(event any) string {
 	switch event.(type) {
 	case domain.CompetitorEnteredEvent:
 		return "COMPETITOR_ENTERED"
+	case domain.CompetitorAccessUpdatedEvent:
+		return "COMPETITOR_ACCESS_UPDATED"
 	case domain.CompetitorSwitchedCategoryEvent:
 		return "COMPETITOR_SWITCHED_CATEGORY"
 	case domain.CompetitorWithdrewFromFinalsEvent:
@@ -107,6 +109,8 @@ func EventName(event any) string {
 func extractCompetitorID(event any) domain.CompetitorID {
 	switch ev := event.(type) {
 	case domain.CompetitorEnteredEvent:
+		return ev.CompetitorID
+	case domain.CompetitorAccessUpdatedEvent:
 		return ev.CompetitorID
 	case domain.CompetitorSwitchedCategoryEvent:
 		return ev.CompetitorID

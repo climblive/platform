@@ -100,7 +100,10 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
     if (path === "/api/auth/identity") {
       await route.fulfill(started ? { json: identity } : { status: 401 });
     } else if (path === "/api/devices/pairing") {
-      if (request.method() === "POST") {
+      if (request.method() === "DELETE") {
+        paired = revoked = false;
+        await route.fulfill({ status: 204 });
+      } else if (request.method() === "POST") {
         starts++;
         started = true;
         await route.fulfill({
@@ -196,23 +199,18 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
       exact: true,
     }),
   ).toHaveCount(0);
-  await expect(kiosk.locator("wa-callout")).toHaveCount(0);
+  await expect(kiosk.locator("wa-callout[variant='neutral']")).toContainText(
+    "Add kiosk",
+  );
   await expect(
     kiosk.getByText("Waiting for organizer approval…", { exact: true }),
   ).toHaveCount(0);
-  const codeWidth = await kiosk
-    .locator("output")
-    .evaluate((element) => element.getBoundingClientRect().width);
-  expect(
-    await kiosk
-      .locator("wa-progress-bar")
-      .evaluate((element) => element.getBoundingClientRect().width),
-  ).toBeCloseTo(codeWidth);
-  expect(
-    await kiosk
-      .locator("wa-progress-bar")
-      .evaluate((element) => element.getBoundingClientRect().height),
-  ).toBe(4);
+  await expect(kiosk.locator("wa-progress-bar")).toHaveCount(0);
+  const logoBox = await kiosk
+    .getByRole("link", { name: "ClimbLive home", exact: true })
+    .boundingBox();
+  const pairingBox = await kiosk.locator("output").boundingBox();
+  expect(Math.abs(logoBox!.x - pairingBox!.x)).toBeLessThan(1);
   expect(starts).toBe(1);
   await organizer.goto(
     `http://localhost:4174/admin/competitions/${competition.id}/devices`,
@@ -340,7 +338,7 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
   await organizerContext.close();
 });
 
-test("personal browser preserves its session until verified sign-out or loss-confirmed anonymous reset", async ({
+test("personal browsers can pair as kiosks without signing out or resetting", async ({
   page,
 }) => {
   await prepare(page);
@@ -362,10 +360,7 @@ test("personal browser preserves its session until verified sign-out or loss-con
         await route.fulfill({ status: 404 });
       } else {
         starts++;
-        await route.fulfill({
-          status: 409,
-          json: { code: "dedicated_device_required" },
-        });
+        await route.fulfill({ json: { code, expiresAt } });
       }
     } else if (path === "/api/auth/logout") {
       resets++;
@@ -377,11 +372,10 @@ test("personal browser preserves its session until verified sign-out or loss-con
     }
   });
   await page.goto("http://localhost:4175/kiosk");
-  expect(starts).toBe(0);
-  await expect(page.locator("main")).toContainText(
-    "already signed in and cannot be used as a kiosk",
+  await expect(page.getByRole("status", { name: "Pairing code" })).toHaveText(
+    "ABCD-EFGH",
   );
-  expect(starts).toBe(0);
+  expect(starts).toBe(1);
   await expect(
     page.getByRole("button", { name: "Sign out", exact: true }),
   ).toBeVisible();
@@ -394,17 +388,11 @@ test("personal browser preserves its session until verified sign-out or loss-con
   expect(resets).toBe(0);
   named = false;
   await page.reload();
-  await page.getByRole("button", { name: "Reset device", exact: true }).click();
-  await expect(page).toHaveURL("http://localhost:4175/reset?from=kiosk");
-  await expect(
-    page.getByRole("button", { name: "Reset", exact: true }),
-  ).toBeDisabled();
-  await page.locator("wa-checkbox").click();
+  await expect(page.getByRole("status", { name: "Pairing code" })).toHaveText(
+    "ABCD-EFGH",
+  );
+  expect(starts).toBe(2);
   expect(resets).toBe(0);
-  await page.getByRole("button", { name: "Reset", exact: true }).click();
-  await expect(page).toHaveURL("http://localhost:4175/kiosk");
-  expect(resets).toBe(1);
-  expect(starts).toBe(0);
 });
 
 test("kiosk clears disconnected, stale and expired codes, reconnects and cleans up on resume and unmount", async ({

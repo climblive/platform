@@ -37,6 +37,14 @@ export const registrationDevicesQuery = (id: string) =>
   }));
 
 export const deviceActions = (client: QueryClient) => {
+  const stop = new MutationObserver(client, {
+    mutationFn: () => ApiClient.getInstance().stopDevicePairing(),
+    retry: false,
+    gcTime: 0,
+    onSuccess: async () => {
+      await client.invalidateQueries({ queryKey: ["device-pairing"] });
+    },
+  });
   const start = new MutationObserver(client, {
     mutationFn: () => ApiClient.getInstance().startDevicePairing(),
     retry: false,
@@ -88,6 +96,7 @@ export const deviceActions = (client: QueryClient) => {
     },
   });
   return {
+    stop: () => stop.mutate().finally(() => stop.reset()),
     start: () => start.mutate().finally(() => start.reset()),
     approve: (id: string, code: string, name: string) =>
       approve.mutate({ id, code, name }).finally(() => approve.reset()),

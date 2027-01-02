@@ -24,6 +24,9 @@ export const recoveryActions = (client: QueryClient) => {
       await resolveCurrentIdentity(client);
       return ApiClient.getInstance().exchangeGrant(token);
     },
+    onSuccess: (confirmation) => {
+      client.setQueryData(["identity"], confirmation.identity);
+    },
     retry: false,
     gcTime: 0,
   });

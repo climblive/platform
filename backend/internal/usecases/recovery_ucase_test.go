@@ -167,6 +167,7 @@ type recoveryFixture struct {
 	repo       *recoveryRepositoryMock
 	auth       *authorizerMock
 	roles      *roleAssignerMock
+	events     *eventBrokerMock
 	tx         *transactionMock
 	session    domain.Session
 	competitor domain.Competitor
@@ -176,6 +177,7 @@ type recoveryFixture struct {
 func newRecoveryFixture(t *testing.T) *recoveryFixture {
 	t.Helper()
 	repo, auth, roles, tx := new(recoveryRepositoryMock), new(authorizerMock), new(roleAssignerMock), new(transactionMock)
+	events := new(eventBrokerMock)
 	identity := domain.Identity{ID: uuid.NewV4()}
 	session := domain.Session{
 		ID:         uuid.NewV4(),
@@ -192,14 +194,16 @@ func newRecoveryFixture(t *testing.T) *recoveryFixture {
 	require.NoError(t, err)
 	return &recoveryFixture{
 		uc: usecases.RecoveryUseCase{
-			Repo:       repo,
-			Authorizer: auth,
-			Roles:      roles,
-			Grants:     service,
+			Repo:        repo,
+			Authorizer:  auth,
+			Roles:       roles,
+			Grants:      service,
+			EventBroker: events,
 		},
 		repo:       repo,
 		auth:       auth,
 		roles:      roles,
+		events:     events,
 		tx:         tx,
 		session:    session,
 		competitor: competitor,
@@ -249,7 +253,8 @@ func TestRecoveryCompletionAssignsExistingCompetitorOnlyAfterConfirmation(t *tes
 		domain.CompetitorRole,
 		f.competitor,
 	).Return(nil).Once()
-	f.tx.On("Commit").Return(nil).NotBefore(assigned)
+	committed := f.tx.On("Commit").Return(nil).NotBefore(assigned)
+	f.events.On("Dispatch", f.competitor.CompetitionID, domain.CompetitorAccessUpdatedEvent{CompetitorID: f.competitor.ID, Granted: true}).Return().NotBefore(committed).Once()
 	actual, err := f.uc.Complete(t.Context(), f.token, true)
 	require.NoError(t, err)
 	assert.Equal(t, f.competitor, actual)
@@ -257,6 +262,7 @@ func TestRecoveryCompletionAssignsExistingCompetitorOnlyAfterConfirmation(t *tes
 	f.repo.AssertNotCalled(t, "StoreCompetitor", mock.Anything, mock.Anything, mock.Anything)
 	f.roles.AssertExpectations(t)
 	f.tx.AssertExpectations(t)
+	f.events.AssertExpectations(t)
 }
 
 func TestRecoveryCompletionRejectsCopiedTokenOrAccountSwitch(t *testing.T) {
@@ -380,9 +386,11 @@ func TestRecoveryAssociationListAndRevocationPreserveCompetitor(t *testing.T) {
 		f.competitor.ID,
 		f.session.IdentityID,
 	).Return(nil)
-	f.tx.On("Commit").Return(nil)
+	committed := f.tx.On("Commit").Return(nil)
+	f.events.On("Dispatch", f.competitor.CompetitionID, domain.CompetitorAccessUpdatedEvent{CompetitorID: f.competitor.ID, Granted: false}).Return().NotBefore(committed).Once()
 	f.tx.On("Rollback").Return()
 	require.NoError(t, f.uc.RevokeAssociation(t.Context(), f.competitor.ID, f.session.IdentityID))
 	f.repo.AssertNotCalled(t, "DeleteCompetitor", mock.Anything, mock.Anything, mock.Anything)
 	f.repo.AssertExpectations(t)
+	f.events.AssertExpectations(t)
 }

@@ -5,7 +5,7 @@
   import {
     ErrorBoundary,
     EventsProvider,
-    FullLogo,
+    AppHeader,
   } from "@climblive/lib/components";
   import { QueryClient, QueryClientProvider } from "@tanstack/svelte-query";
   import { SvelteQueryDevtools } from "@tanstack/svelte-query-devtools";
@@ -84,17 +84,16 @@
   <wa-toast placement="bottom-end"></wa-toast>
 
   {#await authenticator.authenticate()}
+    <AppHeader href="/admin/" />
     <div class="loading">
       <wa-spinner></wa-spinner>
     </div>
   {:then}
     <QueryClientProvider client={queryClient}>
       {#if !authenticator.isAuthenticated()}
+        <AppHeader href="/admin/" />
         <main>
           <section>
-            <div class="logo">
-              <FullLogo />
-            </div>
             <EmailSignIn />
           </section>
         </main>
@@ -111,7 +110,7 @@
 <style>
   .loading {
     width: 100%;
-    height: 100vh;
+    height: calc(100dvh - 3.5rem);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -124,20 +123,13 @@
   main {
     display: grid;
     place-items: center;
-    height: 100dvh;
+    min-height: calc(100dvh - 3.5rem);
     box-sizing: border-box;
     padding: var(--wa-space-l);
-    overflow: clip;
   }
 
   section {
     width: min(100%, 28rem);
     min-width: 0;
-  }
-
-  .logo {
-    height: var(--wa-font-size-xl);
-    color: var(--wa-color-text-normal);
-    margin-bottom: var(--wa-space-s);
   }
 </style>

@@ -2,14 +2,12 @@
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
-  import "@awesome.me/webawesome/dist/components/checkbox/checkbox.js";
-  import type WaCheckbox from "@awesome.me/webawesome/dist/components/checkbox/checkbox.js";
   import { createQuery, useQueryClient } from "@tanstack/svelte-query";
   import {
     currentIdentityQueryOptions,
     myScorecardsQueryOptions,
   } from "../queries";
-  import FullLogo from "./FullLogo.svelte";
+  import Breadcrumbs from "./Breadcrumbs.svelte";
   import ScorecardList from "./ScorecardList.svelte";
 
   const {
@@ -25,12 +23,16 @@
   const cancel = () => location.assign(cancelHref);
   const identity = createQuery(currentIdentityQueryOptions);
   const scorecards = createQuery(() => myScorecardsQueryOptions(client));
-  let accepted = $state(false);
+  let confirming = $state(false);
   let pending = $state(false);
   let error = $state("");
   const anonymous = $derived(!!identity.data && !identity.data.email);
   const confirm = async () => {
-    if (!anonymous || !scorecards.isSuccess || !accepted || pending) {
+    if (!anonymous || !scorecards.isSuccess || pending) {
+      return;
+    }
+    if (!confirming) {
+      confirming = true;
       return;
     }
     pending = true;
@@ -38,6 +40,7 @@
     try {
       await reset();
     } catch {
+      confirming = false;
       error = "Could not reset this device. Please try again.";
     } finally {
       pending = false;
@@ -46,22 +49,27 @@
 </script>
 
 <main class="reset-device">
-  <header><FullLogo /></header>
-  <h1>Reset this device?</h1>
+  <Breadcrumbs
+    items={[
+      { label: "Scorecards", href: cancelHref },
+      { label: "Reset device" },
+    ]}
+  />
+  <h2>Reset this device?</h2>
   {#if anonymous}
     <wa-callout variant="danger">
       <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
       You will lose access to every scorecard on this device permanently and there
       is no automatic way to recover it.
     </wa-callout>
-    <h2>Scorecards that will be lost</h2>
+    <h3>Scorecards that will be lost</h3>
     <section class="lost-scorecards" aria-label="Scorecards that will be lost">
       {#if scorecards.isPending}<p role="status">Loading scorecards…</p>
       {:else if scorecards.isError}
-        <p role="alert">
+        <wa-callout variant="warning" role="alert">
           Unable to load your scorecards. Check your connection before resetting
           this device.
-        </p>
+        </wa-callout>
         <wa-button size="s" onclick={() => scorecards.refetch()}>
           Try again
         </wa-button>
@@ -73,16 +81,16 @@
       {#if error}<wa-callout variant="warning" role="alert">
           {error}
         </wa-callout>{/if}
-      <wa-checkbox
-        checked={accepted}
-        disabled={pending || !scorecards.isSuccess}
-        onchange={(event: Event) => {
-          accepted = (event.currentTarget as WaCheckbox).checked;
-        }}
-      >
-        I'm ok with loosing access to these scorecards
-      </wa-checkbox>
       <div class="actions">
+        <wa-button
+          size="s"
+          variant="danger"
+          disabled={pending || !scorecards.isSuccess}
+          loading={pending}
+          onclick={confirm}
+        >
+          {confirming ? "Press again to confirm" : "Reset"}
+        </wa-button>
         <wa-button
           size="s"
           onclick={cancel}
@@ -91,19 +99,13 @@
         >
           Cancel
         </wa-button>
-        <wa-button
-          size="s"
-          variant="danger"
-          disabled={pending || !accepted || !scorecards.isSuccess}
-          loading={pending}
-          onclick={confirm}
-        >
-          Reset
-        </wa-button>
       </div>
     </footer>
   {:else}
-    <p role="status">
+    <wa-callout
+      variant={identity.isError ? "warning" : "neutral"}
+      role={identity.isError ? "alert" : "status"}
+    >
       {identity.isPending
         ? "Checking this device…"
         : identity.isError
@@ -111,17 +113,14 @@
           : identity.data?.email
             ? "You are signed in to a verified account. Sign out instead of resetting this device."
             : "This device is already signed out."}
-    </p>
-    <wa-button size="s" onclick={() => location.assign(cancelHref)}>
-      Go back
-    </wa-button>
+    </wa-callout>
   {/if}
 </main>
 
 <style>
   .reset-device {
     box-sizing: border-box;
-    height: 100dvh;
+    height: calc(100dvh - 3.5rem);
     max-width: 52rem;
     margin-inline: auto;
     padding: clamp(var(--wa-space-s), 2dvh, var(--wa-space-l));
@@ -129,21 +128,18 @@
     flex-direction: column;
     gap: var(--wa-space-s);
   }
-  header {
-    height: var(--wa-font-size-xl);
-    flex-shrink: 0;
-  }
-  h1,
   h2,
+  h3,
   p {
     margin: 0;
   }
-  h1 {
+  h2 {
     padding-block-start: var(--wa-space-m);
     font-size: var(--wa-font-size-xl);
   }
-  h2 {
+  h3 {
     font-size: var(--wa-font-size-m);
+    margin-block-start: var(--wa-space-m);
   }
   .lost-scorecards {
     flex: 1;
@@ -157,8 +153,7 @@
     flex-shrink: 0;
   }
   .actions {
-    display: flex;
-    justify-content: flex-end;
+    display: grid;
     gap: var(--wa-space-2xs);
   }
 </style>

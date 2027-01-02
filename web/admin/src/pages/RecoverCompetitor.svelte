@@ -1,11 +1,17 @@
 <script lang="ts">
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
-  import "@awesome.me/webawesome/dist/components/copy-button/copy-button.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/stepper/stepper.js";
   import "@awesome.me/webawesome/dist/components/step/step.js";
-  import { GrantQr, ScorecardPreview } from "@climblive/lib/components";
+  import {
+    Breadcrumbs,
+    GrantQr,
+    ScorecardPreview,
+    useEvents,
+  } from "@climblive/lib/components";
+  import { competitorAccessUpdatedEventSchema } from "@climblive/lib/models";
+  import { toastError, toast } from "@climblive/lib/utils";
   import type { SignedToken } from "@climblive/lib/models";
   import {
     getCompetitorQuery,
@@ -28,6 +34,35 @@
     { enabled: () => !!competitor.data },
   );
   const actions = recoveryActions(useQueryClient());
+  const { subscribeEvents, unsubscribeEvents } = useEvents();
+  const watchAccess = () => {
+    if (!competitor.data) {
+      return;
+    }
+    const subscription = subscribeEvents(
+      [
+        {
+          competitionId: competitor.data.competitionId,
+          competitorId,
+          eventTypes: { COMPETITOR_ACCESS_UPDATED: {} },
+        },
+      ],
+      (_, event) => {
+        const update = competitorAccessUpdatedEventSchema.parse(
+          JSON.parse(event.data),
+        );
+        if (
+          update.competitorId === competitorId &&
+          update.granted &&
+          step === "qr"
+        ) {
+          step = "complete";
+          grant = undefined;
+        }
+      },
+    );
+    return () => unsubscribeEvents(subscription);
+  };
   const backPath = $derived(
     `/admin/competitions/${competitor.data?.competitionId}/competitors/${competitorId}`,
   );
@@ -62,10 +97,38 @@
       pending = false;
     }
   };
+  const copyLink = async () => {
+    if (expired) {
+      await generate();
+      return;
+    }
+    if (!grant || pending) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(
+        `${location.origin}/recover#grant=${encodeURIComponent(grant.token)}`,
+      );
+      toast({
+        title: "Recovery link copied",
+        message: "",
+        icon: "copy",
+        variant: "success",
+      });
+    } catch (reason) {
+      toastError(reason, "Unable to copy the recovery link.");
+    }
+  };
 </script>
 
-<section class="recovery">
-  <h1>Restore access</h1>
+<section class="recovery" {@attach watchAccess}>
+  <Breadcrumbs
+    items={[
+      { label: "Competitor", href: backPath },
+      { label: "Restore access" },
+    ]}
+  />
+  <h2>Restore access</h2>
   <wa-stepper
     label="Restore access"
     orientation="horizontal"
@@ -73,21 +136,28 @@
     linear
     active={step}
   >
-    <wa-step name="verify" completed={step === "qr"}>Verify identity</wa-step>
-    <wa-step name="qr">Have competitor scan QR code</wa-step>
+    <wa-step name="verify" completed={step !== "verify"}>
+      Verify identity
+    </wa-step>
+    <wa-step name="qr" completed={step === "complete"}>
+      Have competitor scan QR code
+    </wa-step>
+    <wa-step name="complete" completed={step === "complete"}>
+      Access restored
+    </wa-step>
   </wa-stepper>
   {#if competitor.isError || competition.isError || categories.isError}
-    <p role="alert">
+    <wa-callout variant="warning" role="alert">
       Unable to load competitor details. Check your access and connection.
-    </p>
+    </wa-callout>
   {:else if !competitor.data || !competition.data || !categories.data}<p
       role="status"
     >
       Loading competitor…
     </p>
   {:else if step === "verify"}
-    <wa-callout variant="warning">
-      <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+    <wa-callout variant="neutral">
+      <wa-icon slot="icon" name="circle-info"></wa-icon>
       Verify the competitor’s identity before restoring access. Ask them to confirm
       their name and competition details.
     </wa-callout>
@@ -107,8 +177,16 @@
         Continue
       </wa-button>
     </footer>
+  {:else if step === "complete"}
+    <wa-callout variant="success">
+      <wa-icon slot="icon" name="circle-check"></wa-icon>The competitor has
+      regained access to their scorecard.
+    </wa-callout>
+    <ScorecardPreview competitor={competitor.data} linked={false} />
   {:else}
-    {#if error}<p role="alert">{error}</p>{/if}
+    {#if error}<wa-callout variant="warning" role="alert">
+        {error}
+      </wa-callout>{/if}
     {#if pending && !grant}<span role="status">
         Generating recovery QR…
       </span>{/if}
@@ -117,8 +195,10 @@
         class="qr-content"
         class:expired
         disabled={pending}
-        onclick={generate}
-        aria-label="Generate new recovery QR code"
+        onclick={copyLink}
+        aria-label={expired
+          ? "Generate new recovery QR code"
+          : "Copy recovery link"}
       >
         {#key grant.token}<GrantQr
             token={grant.token}
@@ -132,27 +212,6 @@
     {:else if !pending}
       <wa-button size="s" onclick={generate}>Try again</wa-button>
     {/if}
-    <footer class="qr-actions">
-      {#if grant}<wa-copy-button
-          value={`${location.origin}/recover#grant=${encodeURIComponent(grant.token)}`}
-          copy-label="Copy recovery link"
-          disabled={expired || pending}
-        >
-          <wa-button size="s" appearance="plain" disabled={expired || pending}>
-            <wa-icon slot="start" name="copy"></wa-icon>Copy as link
-          </wa-button>
-        </wa-copy-button>{/if}
-      <wa-button
-        size="s"
-        variant="brand"
-        onclick={() => {
-          grant = undefined;
-          navigate(backPath);
-        }}
-      >
-        Done
-      </wa-button>
-    </footer>
   {/if}
 </section>
 
@@ -164,9 +223,12 @@
     max-width: 40rem;
     margin-inline: auto;
   }
-  h1,
+  h2,
   p {
     margin: 0;
+  }
+  h2 {
+    font-size: var(--wa-font-size-xl);
   }
   wa-stepper {
     font-size: var(--wa-font-size-s);
@@ -189,11 +251,5 @@
     justify-content: flex-end;
     gap: var(--wa-space-2xs);
     flex-wrap: wrap;
-  }
-  .qr-actions {
-    justify-content: space-between;
-  }
-  .qr-actions > wa-button {
-    margin-inline-start: auto;
   }
 </style>

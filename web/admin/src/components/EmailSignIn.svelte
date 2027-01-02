@@ -10,6 +10,7 @@
   import { isAxiosError } from "axios";
   import type { EmailSignInChallenge } from "@climblive/lib/models";
   import type { Authenticator } from "../authenticator.svelte";
+  import { Breadcrumbs } from "@climblive/lib/components";
 
   const auth = getContext<Authenticator>("authenticator");
   let email = $state("");
@@ -89,7 +90,13 @@
   };
 </script>
 
-<h1>{challenge ? "Enter verification code" : "Sign in"}</h1>
+{#if challenge}<Breadcrumbs
+    items={[
+      { label: "Sign in", href: "/admin/", onclick: back },
+      { label: "Verification code" },
+    ]}
+  />{/if}
+<h2>{challenge ? "Enter verification code" : "Sign in"}</h2>
 {#if error || auth.errorMessage}
   <wa-callout variant="warning" role="alert">
     <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
@@ -99,11 +106,12 @@
 {#if challenge}
   <p>
     {#if challenge.email.includes("@")}
-      Enter the verification code sent to your email address.
+      Enter the verification code sent to <strong>{challenge.email}</strong>.
     {:else}
-      Enter the verification code sent to the email address for:
+      Enter the verification code sent to the email address for <strong>
+        {challenge.email}
+      </strong>.
     {/if}
-    <strong class="recipient">{challenge.email}</strong>
   </p>
   <form
     onsubmit={(event) => {
@@ -140,14 +148,6 @@
       </div>
     </fieldset>
     <footer>
-      <wa-button
-        appearance="plain"
-        variant="brand"
-        disabled={busy}
-        onclick={back}
-      >
-        Back
-      </wa-button>
       <wa-button
         appearance="plain"
         variant="brand"
@@ -197,16 +197,14 @@
 {/if}
 
 <style>
-  h1 {
+  h2 {
     margin: var(--wa-space-l) 0 var(--wa-space-s);
-    font-size: var(--wa-font-size-2xl);
+    font-size: var(--wa-font-size-xl);
   }
   p {
     margin: 0 0 var(--wa-space-l);
   }
-  .recipient {
-    display: block;
-    margin-block-start: var(--wa-space-s);
+  strong {
     overflow-wrap: anywhere;
   }
   wa-callout {
@@ -238,7 +236,7 @@
   }
   footer {
     display: flex;
-    justify-content: space-between;
+    justify-content: flex-end;
     gap: var(--wa-space-xs);
     margin-block-start: var(--wa-space-s);
   }

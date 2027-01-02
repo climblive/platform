@@ -210,9 +210,9 @@
   </wa-button>
 </wa-dialog>
 {#if message}<p role="status">{message}</p>{/if}
-{#if devices.isError}<p role="alert">
+{#if devices.isError}<wa-callout variant="warning" role="alert">
     Unable to load devices. Check your competition access and connection.
-  </p>
+  </wa-callout>
 {:else if devices.isPending}<p>Loading devices…</p>
 {:else if !devices.data?.length}<EmptyState
     title="No registration kiosks"

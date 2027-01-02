@@ -329,6 +329,10 @@ export interface CompetitorEnteredEvent {
   competitorId: CompetitorID;
   categoryId: CategoryID;
 }
+export interface CompetitorAccessUpdatedEvent {
+  competitorId: CompetitorID;
+  granted: boolean;
+}
 export interface CompetitorSwitchedCategoryEvent {
   competitorId: CompetitorID;
   categoryId: CategoryID;

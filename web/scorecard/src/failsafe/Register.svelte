@@ -1,7 +1,12 @@
 <script lang="ts">
   import type { Competitor, Ticket } from "@climblive/lib/models";
   import RegistrationPage from "@/components/RegistrationPage.svelte";
-  import { registrationErrorMessage } from "@climblive/lib/utils";
+  import {
+    isAlreadyRegisteredError,
+    isCompetitionFullError,
+    registrationErrorMessage,
+    toastError,
+  } from "@climblive/lib/utils";
   import { claimTicketMutation } from "@climblive/lib/queries";
 
   const {
@@ -18,21 +23,28 @@
   );
 
   let error = $state("");
+  let alreadyRegistered = $state(false);
 </script>
 
 <RegistrationPage
   basic
   {email}
   {error}
+  {alreadyRegistered}
   competitionId={ticket.competitionId}
   pending={claim.isPending}
-  submit={(request) => {
+  submit={async (request) => {
     error = "";
-    claim.mutate(request, {
-      onSuccess: onRegistered,
-      onError: (value) => {
+    try {
+      onRegistered(await claim.mutateAsync(request));
+    } catch (value) {
+      if (isAlreadyRegisteredError(value)) {
+        alreadyRegistered = true;
+      } else if (isCompetitionFullError(value)) {
         error = registrationErrorMessage(value);
-      },
-    });
+      } else {
+        toastError(value, registrationErrorMessage(value));
+      }
+    }
   }}
 />

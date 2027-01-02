@@ -12,7 +12,12 @@
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/toast/toast.js";
-  import { ErrorBoundary, EventsProvider } from "@climblive/lib/components";
+  import {
+    AppHeader,
+    ErrorBoundary,
+    EventsProvider,
+  } from "@climblive/lib/components";
+  import DeviceAccessButton from "@/components/DeviceAccessButton.svelte";
   import { HOUR, MINUTE, resolveCurrentIdentity } from "@climblive/lib/queries";
   import { QueryClient, QueryClientProvider } from "@tanstack/svelte-query";
   import { SvelteQueryDevtools } from "@tanstack/svelte-query-devtools";
@@ -53,6 +58,7 @@
 <ErrorBoundary>
   <wa-toast placement="bottom-end"></wa-toast>
   <QueryClientProvider client={queryClient}>
+    <AppHeader><DeviceAccessButton /></AppHeader>
     {#if compatibilityIgnored && location.pathname !== "/reset"}
       <wa-callout variant="neutral" appearance="outlined filled">
         <wa-icon slot="icon" name="life-ring"></wa-icon>
@@ -61,11 +67,11 @@
       </wa-callout>
     {/if}
     {#if error}
-      <p role="alert">
+      <wa-callout variant="warning" role="alert">
         Unable to check this device’s session. <a href={location.href}>
           Try again
         </a>.
-      </p>
+      </wa-callout>
     {:else if !ready}
       <Loading />
     {:else}

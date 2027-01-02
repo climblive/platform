@@ -6,7 +6,14 @@
     CompetitorRegistrationRequest,
   } from "@climblive/lib/models";
   import { registrationActions } from "@climblive/lib/queries";
-  import { registrationErrorMessage } from "@climblive/lib/utils";
+  import {
+    isAlreadyRegisteredError,
+    isCompetitionFullError,
+    registrationErrorMessage,
+    toastError,
+  } from "@climblive/lib/utils";
+  import { Breadcrumbs } from "@climblive/lib/components";
+  import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import { useQueryClient } from "@tanstack/svelte-query";
   import { onMount } from "svelte";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
@@ -18,6 +25,7 @@
   let loading = $state(true);
   let pending = $state(false);
   let error = $state("");
+  let alreadyRegistered = $state(false);
   let now = $state(Date.now());
   const expired = $derived(
     !!confirmation && now >= confirmation.completion.expiresAt.getTime(),
@@ -33,6 +41,7 @@
       const current = ++revision;
       const token = takeRegistrationGrant();
       confirmation = undefined;
+      alreadyRegistered = false;
       error = "";
       if (!token) {
         loading = false;
@@ -86,7 +95,13 @@
         `${basic ? "/failsafe" : ""}/scorecards/${competitor.id}`,
       );
     } catch (value) {
-      error = registrationErrorMessage(value);
+      if (isAlreadyRegisteredError(value)) {
+        alreadyRegistered = true;
+      } else if (isCompetitionFullError(value)) {
+        error = registrationErrorMessage(value);
+      } else {
+        toastError(value, registrationErrorMessage(value));
+      }
     } finally {
       pending = false;
     }
@@ -104,6 +119,7 @@
       {basic}
       {submit}
       {pending}
+      {alreadyRegistered}
       disabled={expired}
       email={confirmation.identity.email}
       error={expired
@@ -125,12 +141,14 @@
   {/key}
 {:else}
   <section class="wa-stack">
-    <h1>Register for a competition</h1>
+    <Breadcrumbs
+      items={[{ label: "Scorecards", href: home }, { label: "Registration" }]}
+    />
+    <h2>Register for a competition</h2>
     {#if loading}<p>Checking registration code…</p>{/if}
-    {#if error}<p role="alert">{error}</p>{/if}
-    {#if !loading}<a href={home}>
-        <wa-icon name="arrow-left" aria-hidden="true"></wa-icon> Back
-      </a>{/if}
+    {#if error}<wa-callout variant="warning" role="alert">
+        {error}
+      </wa-callout>{/if}
   </section>
 {/if}
 
@@ -139,5 +157,8 @@
     max-width: 36rem;
     margin-inline: auto;
     padding: var(--wa-space-m);
+  }
+  h2 {
+    font-size: var(--wa-font-size-xl);
   }
 </style>

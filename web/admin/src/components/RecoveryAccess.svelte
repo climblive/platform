@@ -3,6 +3,7 @@
   import {
     Table,
     EmptyState,
+    useEvents,
     type ColumnDefinition,
   } from "@climblive/lib/components";
   import {
@@ -15,6 +16,7 @@
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import { navigate } from "svelte-routing";
+  import { competitorAccessUpdatedEventSchema } from "@climblive/lib/models";
 
   const {
     competitorId,
@@ -22,6 +24,32 @@
   }: { competitorId: number; competitionId: string } = $props();
   const actions = recoveryActions(useQueryClient());
   const associations = $derived(competitorAssociationsQuery(competitorId));
+  const { subscribeEvents, unsubscribeEvents } = useEvents();
+  const watchAccess = () => {
+    const subscription = subscribeEvents(
+      [
+        {
+          competitionId,
+          competitorId,
+          eventTypes: { COMPETITOR_ACCESS_UPDATED: {} },
+        },
+      ],
+      (_, event) => {
+        const update = competitorAccessUpdatedEventSchema.parse(
+          JSON.parse(event.data),
+        );
+        if (update.competitorId === competitorId) {
+          void associations.refetch();
+        }
+      },
+      {
+        onOpen: () => {
+          void associations.refetch();
+        },
+      },
+    );
+    return () => unsubscribeEvents(subscription);
+  };
   let pending = $state(false);
   let error = $state("");
   let revokeIdentity = $state<string>();
@@ -64,7 +92,7 @@
   </wa-button>
 {/snippet}
 
-{#if error}<p role="alert">{error}</p>{/if}
+{#if error}<wa-callout variant="warning" role="alert">{error}</wa-callout>{/if}
 <wa-button
   size="s"
   onclick={() =>
@@ -75,7 +103,7 @@
   Restore access
 </wa-button>
 
-<h3 class="associations-heading">
+<h3 class="associations-heading" {@attach watchAccess}>
   Identity associations
   <wa-button
     appearance="plain"

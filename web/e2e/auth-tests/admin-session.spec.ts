@@ -152,7 +152,7 @@ async function requestCode(page: Page, login = identity.email) {
   await expect(
     page.getByRole("heading", { name: "Enter verification code", exact: true }),
   ).toBeVisible();
-  await expect(page.locator(".recipient")).toHaveText(login);
+  await expect(page.locator("main p strong")).toHaveText(login);
 }
 
 async function verifyCode(page: Page) {
@@ -285,7 +285,7 @@ test("resending observes the countdown and changes the challenge", async ({
   await expect(
     page.getByRole("button", { name: /Send new code/ }),
   ).toBeDisabled();
-  await expect(page.locator(".recipient")).toHaveText(identity.email);
+  await expect(page.locator("main p strong")).toHaveText(identity.email);
   await verifyCode(page);
   await expect(
     page.getByRole("button", { name: "Account profile" }),
@@ -307,7 +307,7 @@ test("wrong or expired code gives safe feedback without a session", async ({
       ({ name }) => name === "__Secure-admin-session",
     ),
   ).toHaveLength(0);
-  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await page.getByRole("link", { name: "Sign in", exact: true }).click();
   await expect(
     page.getByRole("textbox", {
       name: "Email or existing username *",

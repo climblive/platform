@@ -9,6 +9,10 @@ export const registrationActions = (client: QueryClient) => {
       await resolveCurrentIdentity(client);
       return ApiClient.getInstance().exchangeRegistration(token);
     },
+    onSuccess: async (confirmation) => {
+      client.setQueryData(["identity"], confirmation.identity);
+      await client.invalidateQueries({ queryKey: ["my-scorecards"] });
+    },
     retry: false,
     gcTime: 0,
   });

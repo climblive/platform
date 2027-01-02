@@ -597,6 +597,8 @@
     --header-height: 7.5rem;
 
     height: 100%;
+    max-width: 1024px;
+    margin-inline: auto;
     display: flex;
     flex-direction: column;
   }

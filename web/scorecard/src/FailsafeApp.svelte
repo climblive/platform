@@ -1,5 +1,6 @@
 <script lang="ts">
-  import { ErrorBoundary, FullLogo } from "@climblive/lib/components";
+  import { AppHeader, ErrorBoundary } from "@climblive/lib/components";
+  import "@awesome.me/webawesome/dist/components/toast/toast.js";
   import { HOUR, MINUTE } from "@climblive/lib/queries";
   import { QueryClient, QueryClientProvider } from "@tanstack/svelte-query";
   import Start from "./failsafe/Start.svelte";
@@ -22,15 +23,10 @@
 
 <ErrorBoundary>
   <QueryClientProvider client={queryClient}>
+    <AppHeader href="/failsafe"><DeviceAccessButton basic /></AppHeader>
+    <wa-toast placement="bottom-end"></wa-toast>
     {#if location.pathname === "/failsafe/reset"}<ResetDevice basic />{:else}
       <main>
-        <header>
-          <a class="logo" href="/failsafe" aria-label="ClimbLive home">
-            <FullLogo />
-          </a>{#if location.pathname === "/failsafe" || location.pathname === "/failsafe/"}<DeviceAccessButton
-              basic
-            />{/if}
-        </header>
         {#if location.pathname === "/failsafe/recover"}<Recovery
             basic
           />{:else if location.pathname === "/failsafe/register"}<DynamicRegistration
@@ -44,15 +40,5 @@
 <style>
   main {
     padding: var(--wa-space-m);
-  }
-  header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-block-end: var(--wa-space-m);
-  }
-  .logo {
-    height: var(--wa-font-size-xl);
-    color: inherit;
   }
 </style>

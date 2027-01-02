@@ -4,7 +4,6 @@
   import "@awesome.me/webawesome/dist/components/select/select.js";
   import type WaSelect from "@awesome.me/webawesome/dist/components/select/select.js";
   import {
-    FullLogo,
     ResultList,
     ScoreboardProvider,
     SplashScreen,
@@ -66,12 +65,9 @@
       </header>
       <main>
         <div class="banner">
-          <h1>
+          <h2>
             {competition.name}
-          </h1>
-          <div class="logo">
-            <FullLogo />
-          </div>
+          </h2>
         </div>
         {#if categories.length > 1}
           <wa-select
@@ -145,7 +141,7 @@
   main {
     display: flex;
     flex-direction: column;
-    height: 100%;
+    height: calc(100dvh - 3.5rem);
     padding: var(--wa-space-m);
   }
 
@@ -157,10 +153,10 @@
     margin-block: var(--wa-space-s) var(--wa-space-m);
   }
 
-  h1 {
+  h2 {
     text-align: center;
     width: 100%;
-    font-size: var(--wa-font-size-2xl);
+    font-size: var(--wa-font-size-xl);
     line-height: var(--wa-line-height-condensed);
     color: var(--wa-color-text-normal);
     white-space: nowrap;
@@ -193,24 +189,15 @@
     display: none;
   }
 
-  .logo {
-    height: var(--wa-font-size-xl);
-    color: var(--wa-color-text-normal);
-  }
-
   @media screen and (max-width: 512px) {
     .banner {
       flex-direction: column-reverse;
       align-items: start;
     }
 
-    h1 {
+    h2 {
       font-size: var(--wa-font-size-xl);
       text-align: left;
-    }
-
-    .logo {
-      height: var(--wa-font-size-l);
     }
 
     wa-select {

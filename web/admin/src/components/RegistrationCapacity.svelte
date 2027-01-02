@@ -1,5 +1,6 @@
 <script lang="ts">
   import "@awesome.me/webawesome/dist/components/progress-bar/progress-bar.js";
+  import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import { getCompetitionQuery } from "@climblive/lib/queries";
 
   const { competitionId }: { competitionId: string } = $props();
@@ -17,9 +18,9 @@
 {#if count !== undefined}<p class="count">
     {count} of a maximum 500 registered
   </p>
-{:else if competition.isError}<p role="alert">
+{:else if competition.isError}<wa-callout variant="warning" role="alert">
     Unable to load the registration count.
-  </p>{/if}
+  </wa-callout>{/if}
 
 <style>
   wa-progress-bar {

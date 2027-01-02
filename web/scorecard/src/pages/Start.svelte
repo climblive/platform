@@ -1,14 +1,9 @@
 <script lang="ts">
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
-  import {
-    FullLogo,
-    SplashScreen,
-    ScorecardList,
-  } from "@climblive/lib/components";
+  import { SplashScreen, ScorecardList } from "@climblive/lib/components";
   import { myScorecardsQueryOptions } from "@climblive/lib/queries";
   import { createQuery, useQueryClient } from "@tanstack/svelte-query";
-  import DeviceAccessButton from "@/components/DeviceAccessButton.svelte";
 
   let showSplash = $state(true);
   const client = useQueryClient();
@@ -18,17 +13,12 @@
 {#if showSplash}<SplashScreen onComplete={() => (showSplash = false)} />
 {:else}
   <main>
-    <header>
-      <a class="logo" href="/" aria-label="ClimbLive home">
-        <FullLogo />
-      </a><DeviceAccessButton />
-    </header>
     <wa-button href="/enter" variant="brand">
       Register for a competition
       <wa-icon slot="end" name="arrow-right"></wa-icon>
     </wa-button>
     {#if scorecards.data?.length}
-      <h1>Your scorecards</h1>
+      <h2>Your scorecards</h2>
       <ScorecardList scorecards={scorecards.data} />
     {/if}
     <p class="admin">Looking for the <a href="/admin">admin</a> page?</p>
@@ -43,22 +33,12 @@
     gap: var(--wa-space-m);
     max-width: 52rem;
     margin-inline: auto;
-    min-height: 100dvh;
+    min-height: calc(100dvh - 3.5rem);
     box-sizing: border-box;
   }
-  header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-block-end: var(--wa-space-m);
-  }
-  .logo {
-    height: var(--wa-font-size-xl);
-    color: inherit;
-  }
-  h1 {
+  h2 {
     margin-block-end: 0;
-    font-size: var(--wa-font-size-l);
+    font-size: var(--wa-font-size-xl);
   }
   p {
     font-size: var(--wa-font-size-s);

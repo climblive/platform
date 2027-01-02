@@ -7,7 +7,8 @@
   } from "@climblive/lib/queries";
   import { useQueryClient } from "@tanstack/svelte-query";
   import { onMount } from "svelte";
-  import { ScorecardList } from "@climblive/lib/components";
+  import { Breadcrumbs, ScorecardList } from "@climblive/lib/components";
+  import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import Scorecard from "./Scorecard.svelte";
   import Register from "./Register.svelte";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
@@ -79,7 +80,15 @@
 
 {#if loading}<p>Loading…</p>
 {:else}
-  {#if error}<p role="alert">{error}</p>{/if}
+  {#if !ticket && location.pathname !== "/failsafe" && location.pathname !== "/failsafe/"}<Breadcrumbs
+      items={[
+        { label: "Scorecards", href: "/failsafe" },
+        { label: competitor ? "Scorecard" : "Registration" },
+      ]}
+    />{/if}
+  {#if error}<wa-callout variant="warning" role="alert">
+      {error}
+    </wa-callout>{/if}
   {#if competitor}<Scorecard
       competitionId={competitor.competitionId}
       competitorId={competitor.id}
@@ -104,7 +113,9 @@
       <h3>Your scorecards</h3>
       <ScorecardList {scorecards} basic />
     {/if}
-    {#if location.pathname === "/failsafe/enter"}<form onsubmit={submit}>
+    {#if location.pathname === "/failsafe/enter" || error}<form
+        onsubmit={submit}
+      >
         <label>
           Registration code <input
             name="code"
@@ -120,9 +131,4 @@
       </form>
     {/if}
   {/if}
-  {#if location.pathname !== "/failsafe"}<p>
-      <a href="/failsafe">
-        <wa-icon name="arrow-left" aria-hidden="true"></wa-icon> Back
-      </a>
-    </p>{/if}
 {/if}

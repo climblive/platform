@@ -281,13 +281,39 @@ test("organizers verify identity before generating recovery QR codes and explici
   let linked = true;
   await page.clock.install({ time: now });
   await page.addInitScript(() => {
+    const streams: EventSource[] = [];
+    Object.assign(window, { accessStreams: streams });
     window.EventSource = class extends EventTarget {
       readyState = 1;
+      constructor() {
+        super();
+        streams.push(this as unknown as EventSource);
+      }
       close() {
         this.readyState = 2;
       }
     } as unknown as typeof EventSource;
   });
+  const accessUpdate = (
+    granted: boolean,
+    competitorId = scorecardCompetitor.id,
+  ) =>
+    page.evaluate(
+      ({ granted, competitorId }) => {
+        for (const stream of (
+          window as unknown as { accessStreams: EventSource[] }
+        ).accessStreams) {
+          if (stream.readyState !== 2) {
+            stream.dispatchEvent(
+              new MessageEvent("COMPETITOR_ACCESS_UPDATED", {
+                data: JSON.stringify({ competitorId, granted }),
+              }),
+            );
+          }
+        }
+      },
+      { granted, competitorId },
+    );
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname.replace(
@@ -348,6 +374,19 @@ test("organizers verify identity before generating recovery QR codes and explici
   await expect(
     page.getByText("Anonymous identity", { exact: false }),
   ).toBeVisible();
+  linked = false;
+  await accessUpdate(false);
+  await expect(
+    page.getByRole("heading", {
+      name: "No identity associations",
+      exact: true,
+    }),
+  ).toBeVisible();
+  linked = true;
+  await accessUpdate(true);
+  await expect(
+    page.getByText("Anonymous identity", { exact: false }),
+  ).toBeVisible();
   expect(issues).toBe(0);
   await page
     .getByRole("button", { name: "Restore access", exact: true })
@@ -370,11 +409,10 @@ test("organizers verify identity before generating recovery QR codes and explici
     "data-qr-value",
     `http://localhost:4174/recover#grant=${grant}-1`,
   );
-  await expect(page.locator("wa-copy-button")).toHaveJSProperty(
-    "value",
-    `http://localhost:4174/recover#grant=${grant}-1`,
-  );
-  await page.getByRole("button", { name: "Copy as link", exact: true }).click();
+  await expect(page.locator("wa-copy-button")).toHaveCount(0);
+  await page
+    .getByRole("button", { name: "Copy recovery link", exact: true })
+    .click();
   await page.clock.runFor(1500);
   expect(
     await page.evaluate(
@@ -404,7 +442,7 @@ test("organizers verify identity before generating recovery QR codes and explici
   );
   await expect(
     page.getByRole("button", { name: "Copy as link", exact: true }),
-  ).toBeDisabled();
+  ).toHaveCount(0);
   expect(issues).toBe(1);
   await page
     .getByRole("button", { name: "Generate new recovery QR code", exact: true })
@@ -415,10 +453,26 @@ test("organizers verify identity before generating recovery QR codes and explici
   );
   expect(issues).toBe(2);
   await expect(
-    page.getByRole("button", { name: "Copy as link", exact: true }),
+    page.getByRole("button", { name: "Copy recovery link", exact: true }),
   ).toBeEnabled();
   await expect(page.locator("wa-callout")).toHaveCount(0);
-  await page.getByRole("button", { name: "Done", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Done", exact: true }),
+  ).toHaveCount(0);
+  await accessUpdate(true, scorecardCompetitor.id + 1);
+  await expect(qr).toHaveCount(1);
+  await accessUpdate(false);
+  await expect(qr).toHaveCount(1);
+  await accessUpdate(true);
+  await expect(page.locator("wa-stepper")).toHaveAttribute(
+    "active",
+    "complete",
+  );
+  await expect(page.locator("wa-callout[variant='success']")).toContainText(
+    "regained access",
+  );
+  await expect(qr).toHaveCount(0);
+  await page.getByRole("link", { name: "Competitor", exact: true }).click();
   await expect(page).toHaveURL(
     `http://localhost:4174/admin/competitions/${competition.id}/competitors/${scorecardCompetitor.id}`,
   );

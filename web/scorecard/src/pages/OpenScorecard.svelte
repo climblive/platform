@@ -7,6 +7,7 @@
   import Scorecard from "./Scorecard.svelte";
   import EditProfile from "./EditProfile.svelte";
   import Loading from "./Loading.svelte";
+  import "@awesome.me/webawesome/dist/components/callout/callout.js";
 
   const {
     competitorId,
@@ -37,11 +38,11 @@
 </script>
 
 {#if error}
-  <p role="alert">
+  <wa-callout variant="warning" role="alert">
     This device cannot open this scorecard. <a href="/">
       View your scorecards
     </a>. A registration ticket cannot restore access.
-  </p>
+  </wa-callout>
 {:else if !ready}<Loading />
 {:else if edit}<EditProfile />
 {:else}<Scorecard />{/if}

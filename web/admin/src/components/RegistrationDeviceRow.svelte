@@ -1,5 +1,6 @@
 <script lang="ts">
   import "@awesome.me/webawesome/dist/components/input/input.js";
+  import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/dropdown/dropdown.js";
@@ -84,7 +85,9 @@
       maxlength="64"
       required
     ></wa-input>
-    {#if error}<p role="alert">{error}</p>{/if}
+    {#if error}<wa-callout variant="warning" role="alert">
+        {error}
+      </wa-callout>{/if}
   </form>
   <wa-button
     slot="footer"
@@ -110,7 +113,9 @@
 >
   Revoke <strong>{device.name}</strong>? This kiosk will no longer be able to
   register competitors.
-  {#if error}<p role="alert">{error}</p>{/if}
+  {#if error}<wa-callout variant="warning" role="alert">
+      {error}
+    </wa-callout>{/if}
   <wa-button
     slot="footer"
     appearance="plain"

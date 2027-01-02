@@ -97,7 +97,7 @@ func handleError(w http.ResponseWriter, err error) {
 	case errors.Is(err, domain.ErrNotRegistered):
 		w.WriteHeader(http.StatusConflict)
 	case errors.Is(err, domain.ErrAlreadyRegistered):
-		w.WriteHeader(http.StatusConflict)
+		writeResponse(w, http.StatusConflict, map[string]string{"code": "already_registered"})
 	case errors.Is(err, domain.ErrNotAuthenticated):
 		fallthrough
 	case errors.Is(err, domain.ErrNotAuthorized):
