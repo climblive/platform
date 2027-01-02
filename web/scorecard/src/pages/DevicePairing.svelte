@@ -4,10 +4,7 @@
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import KioskFullscreen from "@/components/KioskFullscreen.svelte";
-  import {
-    Breadcrumbs,
-    RotatingRegistrationQr,
-  } from "@climblive/lib/components";
+  import { RotatingRegistrationQr } from "@climblive/lib/components";
   import type { PairingCode } from "@climblive/lib/models";
   import { deviceActions, devicePairingQuery } from "@climblive/lib/queries";
   import { useQueryClient } from "@tanstack/svelte-query";
@@ -134,12 +131,6 @@
 </script>
 
 <main>
-  <Breadcrumbs
-    items={[
-      { label: "Scorecards", href: "/" },
-      { label: "Registration kiosk" },
-    ]}
-  />
   {#if device}
     {#if device.active && now < device.expiresAt.getTime()}
       {#key device.competitionId}<RotatingRegistrationQr
@@ -231,6 +222,11 @@
     max-width: 1024px;
     margin-inline: auto;
     padding: var(--wa-space-m);
+  }
+  main:fullscreen {
+    height: 100dvh;
+    max-width: none;
+    background: var(--wa-color-surface-default);
   }
   output {
     display: block;

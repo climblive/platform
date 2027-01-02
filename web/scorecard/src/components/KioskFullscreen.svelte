@@ -35,10 +35,14 @@
       return;
     }
   };
-  const enter = async () => {
+  const enter = async (event: MouseEvent) => {
     error = "";
     try {
-      await document.documentElement.requestFullscreen();
+      const kiosk = (event.currentTarget as HTMLElement).closest("main");
+      if (!kiosk) {
+        return;
+      }
+      await kiosk.requestFullscreen();
       dismiss();
     } catch {
       error =

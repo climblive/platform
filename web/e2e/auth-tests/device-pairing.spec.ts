@@ -193,6 +193,7 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
   await expect(kiosk.getByRole("status", { name: "Pairing code" })).toHaveText(
     "ABCD-EFGH",
   );
+  await expect(kiosk.locator("wa-breadcrumb")).toHaveCount(0);
   await expect(
     kiosk.getByRole("heading", {
       name: "Set up a registration kiosk",
@@ -438,10 +439,36 @@ test("kiosk clears disconnected, stale and expired codes, reconnects and cleans 
     page.getByRole("button", { name: "Fullscreen", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Fullscreen", exact: true }).click();
+  await expect(page.locator("wa-breadcrumb")).toHaveCount(0);
+  await expect
+    .poll(() =>
+      page
+        .locator("main")
+        .evaluate((element) => element === document.fullscreenElement),
+    )
+    .toBe(true);
+  expect(
+    await page.evaluate(
+      () =>
+        document.fullscreenElement?.querySelector(
+          '[aria-label="ClimbLive home"]',
+        ) === null,
+    ),
+  ).toBe(true);
+  const fullscreenBounds = await page.locator("main").boundingBox();
+  expect(fullscreenBounds!.y).toBe(0);
+  expect(fullscreenBounds!.height).toBe(await page.evaluate(() => innerHeight));
+  await page.screenshot({
+    path: ".local/kiosk-fullscreen.png",
+    animations: "disabled",
+  });
   await expect(
     page.getByRole("button", { name: "Close kiosk", exact: true }),
   ).toHaveCount(0);
   await page.evaluate(() => document.exitFullscreen());
+  await expect(
+    page.getByRole("link", { name: "ClimbLive home", exact: true }),
+  ).toBeVisible();
   await expect(
     page.getByRole("button", { name: "Close kiosk", exact: true }),
   ).toBeVisible();

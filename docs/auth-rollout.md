@@ -39,6 +39,8 @@ Ticket width, typography and 80-pixel QR match the pre-authentication-stack layo
 codes reserve only a 14% center square around a 12% logo.
 
 All app views use the shared `AppHeader`, including sign-in, pairing and scoreboard.
+Kiosk views have no breadcrumbs. Fullscreen presents only the kiosk content,
+excluding the top-level header; leaving fullscreen restores the normal header.
 `Logo`/`FullLogo` has named small, medium, large and extra-large sizes; headers use
 medium. Page headings and breadcrumbs follow the admin layout. The device action
 in the scorecard header lets anonymous identities open
