@@ -45,6 +45,8 @@ func RoleAllows(role AuthRole, permission Permission) bool {
 		}
 	case CompetitorRole:
 		return permission == ManageScorecard
+	case RegistrationGranterRole:
+		return permission == GrantRegistration
 	}
 	return false
 }

@@ -435,6 +435,10 @@ func setupMux(
 		Repo: repo, Authorizer: authorizer, Grants: &grants.Service{Codec: grantCodec},
 		Sessions: sessionService, Roles: &roles.Assigner{Repo: repo}, EventBroker: eventBroker,
 	})
+	rest.InstallDeviceHandler(mux, &usecases.DeviceUseCase{
+		Repo: repo, Authorizer: authorizer, Sessions: sessionService,
+		Roles: &roles.Assigner{Repo: repo}, Hasher: otpHasher,
+	})
 
 	mux.HandleFunc("OPTIONS", "/*", HandleCORSPreFlight)
 

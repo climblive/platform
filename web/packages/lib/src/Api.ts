@@ -35,6 +35,11 @@ import { identityProfileSchema } from "./models/identityProfile";
 import { ticketSchema } from "./models/ticket";
 import { identitySchema } from "./models/identity";
 import {
+  pairingCodeSchema,
+  pairingStatusSchema,
+  registrationDeviceSchema,
+} from "./models/device";
+import {
   signedTokenSchema,
   recoveryConfirmationSchema,
   competitorAssociationSchema,
@@ -63,6 +68,45 @@ export class ApiClient {
   getCurrentIdentity = async () => {
     const result = await this.axiosInstance.get("/auth/identity");
     return identitySchema.parse(result.data);
+  };
+
+  startDevicePairing = async () => {
+    const result = await this.axiosInstance.post("/devices/pairing");
+    return pairingCodeSchema.parse(result.data);
+  };
+
+  getDevicePairing = async () => {
+    const result = await this.axiosInstance.get("/devices/pairing");
+    return pairingStatusSchema.parse(result.data);
+  };
+
+  approveDevicePairing = async (id: string, code: string, name: string) => {
+    await this.axiosInstance.post(`/competitions/${id}/devices`, {
+      code,
+      name,
+    });
+  };
+
+  getRegistrationDevices = async (id: string) => {
+    const result = await this.axiosInstance.get(`/competitions/${id}/devices`);
+    return z.array(registrationDeviceSchema).parse(result.data);
+  };
+
+  renameRegistrationDevice = async (
+    id: string,
+    identityId: string,
+    name: string,
+  ) => {
+    await this.axiosInstance.patch(
+      `/competitions/${id}/devices/${identityId}`,
+      { name },
+    );
+  };
+
+  revokeRegistrationDevice = async (id: string, identityId: string) => {
+    await this.axiosInstance.delete(
+      `/competitions/${id}/devices/${identityId}`,
+    );
   };
 
   issueRecovery = async (id: number) => {

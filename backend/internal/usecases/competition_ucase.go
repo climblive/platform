@@ -50,6 +50,8 @@ type competitionUseCaseRepository interface {
 	StoreTicket(ctx context.Context, tx domain.Transaction, ticket domain.Ticket) error
 	GetIdentityCompetitorsByCompetition(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) ([]domain.IdentityCompetitor, error)
 	AssignIdentityCompetitor(ctx context.Context, tx domain.Transaction, identityID domain.IdentityID, competitionID domain.CompetitionID, competitorID domain.CompetitorID) error
+	GetRegistrationGranters(ctx context.Context, tx domain.Transaction, competitionID domain.CompetitionID) ([]domain.IdentityRegistrationGranter, error)
+	AssignIdentityRegistrationGranter(ctx context.Context, tx domain.Transaction, association domain.IdentityRegistrationGranter) error
 }
 
 type CompetitionUseCase struct {
@@ -592,6 +594,11 @@ func (uc *CompetitionUseCase) TransferCompetition(ctx context.Context, competiti
 		tx.Rollback()
 		return domain.Competition{}, errors.Wrap(err, 0)
 	}
+	granters, err := uc.Repo.GetRegistrationGranters(ctx, tx, competitionID)
+	if err != nil {
+		tx.Rollback()
+		return domain.Competition{}, errors.Wrap(err, 0)
+	}
 
 	purge := func() error {
 		if err := uc.Repo.DeleteTicketsByCompetition(ctx, tx, competitionID); err != nil {
@@ -651,6 +658,11 @@ func (uc *CompetitionUseCase) TransferCompetition(ctx context.Context, competiti
 		_, err := uc.Repo.StoreCompetition(ctx, tx, competition)
 		if err != nil {
 			return err
+		}
+		for _, association := range granters {
+			if err := uc.Repo.AssignIdentityRegistrationGranter(ctx, tx, association); err != nil {
+				return err
+			}
 		}
 
 		for _, category := range categories {

@@ -54,6 +54,15 @@ type Competitor struct {
 	ScrubBefore         sql.NullTime
 }
 
+type DevicePairing struct {
+	SessionID  string
+	CodeHash   []byte
+	CreatedAt  time.Time
+	ExpiresAt  time.Time
+	ConsumedAt sql.NullTime
+	Name       string
+}
+
 type EmailAuthLimit struct {
 	RateKey      []byte
 	WindowStart  time.Time
@@ -93,6 +102,14 @@ type IdentityCompetitor struct {
 type IdentityOrganizer struct {
 	IdentityID  string
 	OrganizerID int32
+}
+
+type IdentityRegistrationGranter struct {
+	IdentityID    string
+	CompetitionID string
+	CreatedAt     time.Time
+	ExpiresAt     time.Time
+	RevokedAt     sql.NullTime
 }
 
 type Organizer struct {

@@ -1,6 +1,6 @@
 # Authentication rollout
 
-**Current cutover: PR 09.** Earlier PR sections describe historical deployment
+**Current cutover: PR 10.** Earlier PR sections describe historical deployment
 steps. PR 08 below supersedes the Cognito bridge/callback and optional SMTP setup;
 neither is part of the current application. Keep the manual verified-email import
 and exact-membership review as mandatory operational gates.
@@ -907,3 +907,150 @@ review and labs/production isolation remain **pending** operational gates. Do no
 capture live QR/JWT credentials in screenshots or logs. Earlier isolated-secret,
 verified-email import, exact-membership review and between-competitions cutover
 requirements still apply. This draft targets PR 08 in the native GitHub stack.
+
+## PR 10: session-bound registration devices
+
+Deploy API, admin and scorecard assets together after additive migration 60. This
+layer adds device pairing and scoped RegistrationGranter associations; it does not
+add SSE, automatic QR rotation, configurable durations, grant/reservation/redemption
+records, judge roles or passkeys. The existing manual registration QR component is
+shared by the organizer and the paired-device page. PR 11 remains separate.
+
+### Dedicated browser and approval
+
+Open `/kiosk` on the unattended device. Identity resolution and
+`GET /devices/pairing` never create an identity, session, pairing code or access.
+After those checks, the page automatically requests a pairing code only for a
+fresh or dedicated pairing browser. The setup POST creates a new anonymous
+identity and independent persistent opaque session, and stores the pairing against
+that internal SessionID in the same transaction. The cookie has the unchanged
+365-day sliding anonymous policy and is never returned to the approving organizer.
+
+An active personal browser is rejected, including a named account or an anonymous
+browser without its own dedicated pairing record, even if it has no scorecards.
+Nothing is logged out or silently converted. Use a separate device/browser profile.
+The kiosk has no reset action; personal access is left untouched. Never sign in to a
+personal organizer account on the kiosk. A separate tab shares cookies and is not a
+separate device/session. Login does not merge or copy anonymous roles.
+
+Codes contain eight unbiased cryptographically random characters, excluding
+ambiguous `0`, `1`, `I`, `L` and `O`. They have a fixed **five-minute** expiry and
+are stored only as domain-separated HMACs using the existing isolated OTP hash key.
+They identify a request, not a credential for recovering any cookie or session.
+Send codes only in POST JSON, never URLs, logs, query keys, telemetry or persistent
+frontend storage. The raw code is shown only in the setup response and transient
+page state. Reloading a pending page loses its displayed code; creating a replacement
+after the resend delay invalidates the previous code, rather than extending it.
+
+On the organizer's own authenticated phone, choose a competition and open its
+**Tickets → Manage registration kiosks** page. Enter the kiosk code and device
+name and explicitly approve. The server loads and locks the competition, authorizes
+`ManageCompetition` against that persisted typed scope, locks the pairing, then
+locks/rechecks the initiating and approving sessions. The recipient must still be
+anonymous, dedicated and free of personal competitor/organizer/admin associations.
+Current locking reads prevent a personal association committed during a session-lock
+wait from being missed. Revoked/expired/switched sessions and expired/consumed codes
+cannot approve. Scope, SessionID and delegated role are not caller-selected inputs.
+
+Binding the competition-scoped **RegistrationGranter** role, naming the device and
+consuming the code commit atomically. Concurrent approvals, including approvals
+for different competitions, cannot bind the same request twice. Approval returns
+no kiosk session, secret or cookie. Status is selected exclusively by the current
+authenticated SessionID, not by a code or caller-supplied device/session ID.
+
+### API and persistent limits
+
+Paths below are relative to `/api`; existing exact-Origin/CSRF, no-store responses,
+host-only Secure/HttpOnly cookies and rejection of Authorization headers remain in
+force. Do not enable body logging, session replay or credential-bearing captures.
+
+| Endpoint | Behavior |
+| --- | --- |
+| `POST /devices/pairing` | Explicit fresh setup or pending dedicated-session code replacement; never replaces an active personal session. |
+| `GET /devices/pairing` | Current initiating session's pending expiry or paired device; never returns the code or session credential. |
+| `POST /competitions/{id}/devices` | `{code, name}`; management-authorized approval for the loaded competition only. |
+| `GET /competitions/{id}/devices` | Management-authorized listing, including names, effective expiry, active and revoked state. |
+| `PATCH /competitions/{id}/devices/{identityId}` | `{name}`; names an existing association in the loaded competition only. |
+| `DELETE /competitions/{id}/devices/{identityId}` | Idempotent remote role revocation of that competition's paired device. |
+
+Limits use transactional, persistent MySQL counters in the existing
+`email_auth_limit` infrastructure, with independent pairing-specific HMAC namespaces;
+pairing never spends or resets an email sign-in budget. Setup/replacement allows
+**10 per actual client IP per hour**, at least **60 seconds apart**. Approval,
+including invalid guesses and consumed/expired-code replays, allows **10 per
+authenticated approving identity per hour** and **60 per actual IP per hour**.
+Identity limits persist across logout/login, API instances and process restarts.
+An invalid guess commits its counters without granting access. Rate locks precede
+competition/pairing/session locks. Exhaustion returns `429 rate_limited` and
+`Retry-After: 60`; an exhausted hourly budget can require longer.
+
+Use the socket peer, never `Forwarded`/`X-Forwarded-For`. IPv4-mapped addresses
+canonicalize to IPv4. Shared NAT/proxy addresses conservatively share budgets; a
+future proxy requires separately reviewed trusted transport handling. No new secret
+or runtime lifetime setting is introduced. Rotating the OTP hash key also invalidates
+pending pairing codes and their rate namespace; retain the PR 08 one-hour issuance
+pause policy, now covering pairing too. Already-paired sessions/roles are unaffected.
+
+### Narrow permissions, lifecycle and revocation
+
+RegistrationGranter requires no verified email and grants exactly
+`GrantRegistration`, scoped to one competition. It cannot manage competitions,
+scores, organizers/platform access, pair other devices or self-elevate. Permissions
+are the union of applicable roles: a Competitor association cannot mask delegated
+registration access. Unknown roles, permissions and incompatible/invalid scopes
+still deny. Kiosk purpose is not another authorization dimension. JWT role grants
+remain explicitly allowlisted to competitor recovery; a pairing code is not a
+general-purpose role-assignment instruction.
+
+The delegation's fixed upper bound is the competition's **latest configured category
+end plus grace at approval**. This follows the existing competition end definition.
+At least one configured category end is required; absent/unset, already-ended or
+archived lifecycles reject approval. An unset category does not create an unlimited
+lifetime: the latest known end remains a hard cap. Configure all category times
+before use. Every delegated issuance also checks the actual current end/grace and
+archival state. Shortening/removing the lifecycle stops issuance at the earlier
+current bound; postponing/extending it never extends the original delegated expiry.
+The competition's `Scope()` method snapshots that lifecycle bound from the competition
+already loaded by the use case. Authorization reads only current role associations;
+it never re-fetches the competition hierarchy or trusts request-supplied parents.
+After expiry or revocation, explicitly reset/re-pair a dedicated session if new
+access is intended. There is no automatic renewal of delegated roles.
+
+Paired devices resume at `/kiosk` using their own cookie after restart. Status polls
+through the shared TanStack Query layer; no registration SSE is opened. QR generation
+is manual, uses PR 09's authorized issuance, and hides expired codes. Remote
+revocation stops **new issuance**; existing 30-second originals and 15-minute
+completion forms retain their accepted expiry windows and domain/session checks.
+It does not delete participation, revoke recipients or revoke the organizer's session.
+Organizer logout similarly leaves independent kiosk sessions/access intact.
+
+Migration 60 creates explicit foreign-keyed `device_pairing` and
+`identity_registration_granter` tables. Competition transfer snapshots/restores
+delegated associations, including expiry/revocation, under the competition lock;
+pairings remain attached to their initiating sessions throughout purge/recreation.
+Names and consumed status survive transfer; scope follows the actual competition,
+not an old organizer ID. Never purge pairing records for active delegated devices.
+Expired unconsumed requests may be removed after a conservative retention period;
+retain consumed records while a device is listed/authorized. Revoked/expired session
+cleanup must account for the pairing FK cascade and retained management/audit needs.
+The existing rate-row maintenance rules apply without clearing current windows.
+
+### Verification and remaining gates
+
+Focused unit/security tests cover trusted approval scope,
+five-minute expiry, consumed requests, bounded persistent guesses, spoofed forwarded
+headers, wrong initiating sessions, stale/revoked recipient and approver sessions,
+anonymous-only setup, consumed-request rejection, narrow/combined roles, lifecycle expiry,
+naming, wrong-parent denial, transfer preservation, independent organizer logout,
+restart resolution and revocation with existing credentials remaining valid. Offline
+browser fixtures exercise separate organizer/kiosk pages, explicit setup/reset,
+polling, restart, naming/revocation and manual QR expiry without rotation. They do
+not substitute for actual phones, camera apps, networks or environment validation.
+
+Before rollout, exercise real iPad/browser restart and expiry, a separate organizer
+phone, Strict-cookie camera navigation, timing/rate limits on gym NAT, lifecycle
+changes, transfer, remote revocation and independent logout in labs. Keep isolated
+keys/cookies/origins, verified-email import and exact-membership review, controlled
+mail delivery and the between-competitions cutover as explicit operational gates.
+No production/AWS/mail access was used. These real-device/labs gates remain
+**pending**. This draft targets PR 09 in the native GitHub stack.

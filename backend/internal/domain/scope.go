@@ -1,5 +1,7 @@
 package domain
 
+import "time"
+
 type scopeKind uint8
 
 const (
@@ -14,14 +16,21 @@ const (
 )
 
 type Scope struct {
-	kind          scopeKind
-	organizerID   OrganizerID
-	competitionID CompetitionID
-	competitorID  CompetitorID
+	kind                 scopeKind
+	organizerID          OrganizerID
+	competitionID        CompetitionID
+	competitorID         CompetitorID
+	registrationDeadline time.Time
 }
 
 func (PlatformResource) Scope() Scope {
-	return Scope{kind: platformScope, organizerID: 0, competitionID: CompetitionID{}, competitorID: 0}
+	return Scope{
+		kind:                 platformScope,
+		organizerID:          0,
+		competitionID:        CompetitionID{},
+		competitorID:         0,
+		registrationDeadline: time.Time{},
+	}
 }
 
 func (organizer Organizer) Scope() Scope {
@@ -29,10 +38,11 @@ func (organizer Organizer) Scope() Scope {
 		return Scope{}
 	}
 	return Scope{
-		kind:          organizerScope,
-		organizerID:   organizer.ID,
-		competitionID: CompetitionID{},
-		competitorID:  0,
+		kind:                 organizerScope,
+		organizerID:          organizer.ID,
+		competitionID:        CompetitionID{},
+		competitorID:         0,
+		registrationDeadline: time.Time{},
 	}
 }
 
@@ -41,15 +51,23 @@ func (invite OrganizerInvite) Scope() Scope {
 		return Scope{}
 	}
 	return Scope{
-		kind:          organizerScope,
-		organizerID:   invite.OrganizerID,
-		competitionID: CompetitionID{},
-		competitorID:  0,
+		kind:                 organizerScope,
+		organizerID:          invite.OrganizerID,
+		competitionID:        CompetitionID{},
+		competitorID:         0,
+		registrationDeadline: time.Time{},
 	}
 }
 
 func (competition Competition) Scope() Scope {
-	return newCompetitionScope(competitionScope, competition.Ownership.OrganizerID, competition.ID, 0)
+	scope := newCompetitionScope(
+		competitionScope,
+		competition.Ownership.OrganizerID,
+		competition.ID,
+		0,
+	)
+	scope.registrationDeadline = registrationDeviceDeadline(competition)
+	return scope
 }
 
 func (competitor Competitor) Scope() Scope {
@@ -108,15 +126,20 @@ func newCompetitionScope(kind scopeKind, organizerID OrganizerID, competitionID 
 		return Scope{}
 	}
 	return Scope{
-		kind:          kind,
-		organizerID:   organizerID,
-		competitionID: competitionID,
-		competitorID:  competitorID,
+		kind:                 kind,
+		organizerID:          organizerID,
+		competitionID:        competitionID,
+		competitorID:         competitorID,
+		registrationDeadline: time.Time{},
 	}
 }
 
 func (s Scope) CompetitionID() CompetitionID {
 	return s.competitionID
+}
+
+func (s Scope) RegistrationDeadline() time.Time {
+	return s.registrationDeadline
 }
 
 func (s Scope) Ownership() OwnershipData {

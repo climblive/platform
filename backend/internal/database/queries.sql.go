@@ -52,6 +52,30 @@ func (q *Queries) AssignIdentityOrganizer(ctx context.Context, arg AssignIdentit
 	return err
 }
 
+const assignIdentityRegistrationGranter = `-- name: AssignIdentityRegistrationGranter :exec
+INSERT INTO identity_registration_granter (identity_id, competition_id, created_at, expires_at, revoked_at) VALUES (?, ?, ?, ?, ?)
+ON DUPLICATE KEY UPDATE identity_id = identity_id
+`
+
+type AssignIdentityRegistrationGranterParams struct {
+	IdentityID    string
+	CompetitionID string
+	CreatedAt     time.Time
+	ExpiresAt     time.Time
+	RevokedAt     sql.NullTime
+}
+
+func (q *Queries) AssignIdentityRegistrationGranter(ctx context.Context, arg AssignIdentityRegistrationGranterParams) error {
+	_, err := q.db.ExecContext(ctx, assignIdentityRegistrationGranter,
+		arg.IdentityID,
+		arg.CompetitionID,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+		arg.RevokedAt,
+	)
+	return err
+}
+
 const countCompetitors = `-- name: CountCompetitors :one
 SELECT COUNT(*)
 FROM competitor
@@ -163,6 +187,24 @@ ON DUPLICATE KEY UPDATE rate_key = rate_key
 func (q *Queries) EnsureEmailAuthLimit(ctx context.Context, rateKey []byte) error {
 	_, err := q.db.ExecContext(ctx, ensureEmailAuthLimit, rateKey)
 	return err
+}
+
+const findDevicePairing = `-- name: FindDevicePairing :one
+SELECT session_id, code_hash, created_at, expires_at, consumed_at, name FROM device_pairing WHERE code_hash = ? FOR UPDATE
+`
+
+func (q *Queries) FindDevicePairing(ctx context.Context, codeHash []byte) (DevicePairing, error) {
+	row := q.db.QueryRowContext(ctx, findDevicePairing, codeHash)
+	var i DevicePairing
+	err := row.Scan(
+		&i.SessionID,
+		&i.CodeHash,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+		&i.Name,
+	)
+	return i, err
 }
 
 const getAllCompetitions = `-- name: GetAllCompetitions :many
@@ -798,6 +840,24 @@ func (q *Queries) GetCompetitorsByIdentity(ctx context.Context, identityID strin
 	return items, nil
 }
 
+const getDevicePairing = `-- name: GetDevicePairing :one
+SELECT session_id, code_hash, created_at, expires_at, consumed_at, name FROM device_pairing WHERE session_id = ?
+`
+
+func (q *Queries) GetDevicePairing(ctx context.Context, sessionID string) (DevicePairing, error) {
+	row := q.db.QueryRowContext(ctx, getDevicePairing, sessionID)
+	var i DevicePairing
+	err := row.Scan(
+		&i.SessionID,
+		&i.CodeHash,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+		&i.Name,
+	)
+	return i, err
+}
+
 const getEmailChallenge = `-- name: GetEmailChallenge :one
 SELECT id, email, code_hash, context_hash, created_at, expires_at, failed_attempts, consumed_at FROM email_challenge WHERE id = ? FOR UPDATE
 `
@@ -1294,6 +1354,89 @@ func (q *Queries) GetRafflesByCompetition(ctx context.Context, competitionID str
 	return items, nil
 }
 
+const getRegistrationDevices = `-- name: GetRegistrationDevices :many
+SELECT rg.identity_id, rg.competition_id, rg.created_at, rg.expires_at, rg.revoked_at, dp.name, s.expires_at AS session_expires_at, s.revoked_at AS session_revoked_at FROM identity_registration_granter rg
+ JOIN session s ON s.identity_id = rg.identity_id
+ JOIN device_pairing dp ON dp.session_id = s.id
+ WHERE rg.competition_id = ?
+`
+
+type GetRegistrationDevicesRow struct {
+	IdentityID       string
+	CompetitionID    string
+	CreatedAt        time.Time
+	ExpiresAt        time.Time
+	RevokedAt        sql.NullTime
+	Name             string
+	SessionExpiresAt time.Time
+	SessionRevokedAt sql.NullTime
+}
+
+func (q *Queries) GetRegistrationDevices(ctx context.Context, competitionID string) ([]GetRegistrationDevicesRow, error) {
+	rows, err := q.db.QueryContext(ctx, getRegistrationDevices, competitionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetRegistrationDevicesRow
+	for rows.Next() {
+		var i GetRegistrationDevicesRow
+		if err := rows.Scan(
+			&i.IdentityID,
+			&i.CompetitionID,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.RevokedAt,
+			&i.Name,
+			&i.SessionExpiresAt,
+			&i.SessionRevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const getRegistrationGranters = `-- name: GetRegistrationGranters :many
+SELECT identity_id, competition_id, created_at, expires_at, revoked_at FROM identity_registration_granter WHERE competition_id = ?
+`
+
+func (q *Queries) GetRegistrationGranters(ctx context.Context, competitionID string) ([]IdentityRegistrationGranter, error) {
+	rows, err := q.db.QueryContext(ctx, getRegistrationGranters, competitionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []IdentityRegistrationGranter
+	for rows.Next() {
+		var i IdentityRegistrationGranter
+		if err := rows.Scan(
+			&i.IdentityID,
+			&i.CompetitionID,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.RevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getScrubEligibleCompetitors = `-- name: GetScrubEligibleCompetitors :many
 SELECT competitor.id, competitor.organizer_id, competitor.competition_id, competitor.name, competitor.category_id, competitor.entered, competitor.disqualified, competitor.withdrawn_from_finals, competitor.scrubbed_at, competitor.scrub_before, result.competitor_id, result.timestamp, result.score, result.placement, result.finalist, result.rank_order
 FROM competitor
@@ -1389,6 +1532,56 @@ func (q *Queries) GetSessionByID(ctx context.Context, id string) (Session, error
 		&i.RevokedAt,
 	)
 	return i, err
+}
+
+const getSessionRegistrationDevices = `-- name: GetSessionRegistrationDevices :many
+SELECT rg.identity_id, rg.competition_id, rg.created_at, rg.expires_at, rg.revoked_at, dp.name, s.expires_at AS session_expires_at, s.revoked_at AS session_revoked_at FROM identity_registration_granter rg
+ JOIN session s ON s.identity_id = rg.identity_id
+ JOIN device_pairing dp ON dp.session_id = s.id
+ WHERE s.id = ?
+`
+
+type GetSessionRegistrationDevicesRow struct {
+	IdentityID       string
+	CompetitionID    string
+	CreatedAt        time.Time
+	ExpiresAt        time.Time
+	RevokedAt        sql.NullTime
+	Name             string
+	SessionExpiresAt time.Time
+	SessionRevokedAt sql.NullTime
+}
+
+func (q *Queries) GetSessionRegistrationDevices(ctx context.Context, id string) ([]GetSessionRegistrationDevicesRow, error) {
+	rows, err := q.db.QueryContext(ctx, getSessionRegistrationDevices, id)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetSessionRegistrationDevicesRow
+	for rows.Next() {
+		var i GetSessionRegistrationDevicesRow
+		if err := rows.Scan(
+			&i.IdentityID,
+			&i.CompetitionID,
+			&i.CreatedAt,
+			&i.ExpiresAt,
+			&i.RevokedAt,
+			&i.Name,
+			&i.SessionExpiresAt,
+			&i.SessionRevokedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const getTick = `-- name: GetTick :one
@@ -1695,6 +1888,42 @@ func (q *Queries) HasIdentityOrganizer(ctx context.Context, arg HasIdentityOrgan
 	return exists, err
 }
 
+const hasIdentityRegistrationGranter = `-- name: HasIdentityRegistrationGranter :one
+SELECT EXISTS(SELECT 1 FROM identity_registration_granter rg
+ WHERE rg.identity_id = ? AND rg.competition_id = ? AND rg.revoked_at IS NULL
+ AND rg.expires_at > ?) AS allowed
+`
+
+type HasIdentityRegistrationGranterParams struct {
+	IdentityID    string
+	CompetitionID string
+	Now           time.Time
+}
+
+func (q *Queries) HasIdentityRegistrationGranter(ctx context.Context, arg HasIdentityRegistrationGranterParams) (bool, error) {
+	row := q.db.QueryRowContext(ctx, hasIdentityRegistrationGranter, arg.IdentityID, arg.CompetitionID, arg.Now)
+	var allowed bool
+	err := row.Scan(&allowed)
+	return allowed, err
+}
+
+const hasPersonalAccess = `-- name: HasPersonalAccess :one
+SELECT EXISTS(SELECT 1 FROM identity_competitor ic WHERE ic.identity_id = ? FOR UPDATE)
+ OR EXISTS(SELECT 1 FROM identity_organizer io WHERE io.identity_id = ? FOR UPDATE)
+ OR EXISTS(SELECT 1 FROM identity_admin ia WHERE ia.identity_id = ? FOR UPDATE) AS allowed
+`
+
+type HasPersonalAccessParams struct {
+	IdentityID string
+}
+
+func (q *Queries) HasPersonalAccess(ctx context.Context, arg HasPersonalAccessParams) (sql.NullBool, error) {
+	row := q.db.QueryRowContext(ctx, hasPersonalAccess, arg.IdentityID, arg.IdentityID, arg.IdentityID)
+	var allowed sql.NullBool
+	err := row.Scan(&allowed)
+	return allowed, err
+}
+
 const insertCompetitor = `-- name: InsertCompetitor :execlastid
 INSERT INTO
 	competitor (id, organizer_id, competition_id, name, category_id, entered, disqualified, withdrawn_from_finals, scrubbed_at, scrub_before)
@@ -1732,6 +1961,27 @@ func (q *Queries) InsertCompetitor(ctx context.Context, arg InsertCompetitorPara
 		return 0, err
 	}
 	return result.LastInsertId()
+}
+
+const insertDevicePairing = `-- name: InsertDevicePairing :exec
+INSERT INTO device_pairing (session_id, code_hash, created_at, expires_at) VALUES (?, ?, ?, ?)
+`
+
+type InsertDevicePairingParams struct {
+	SessionID string
+	CodeHash  []byte
+	CreatedAt time.Time
+	ExpiresAt time.Time
+}
+
+func (q *Queries) InsertDevicePairing(ctx context.Context, arg InsertDevicePairingParams) error {
+	_, err := q.db.ExecContext(ctx, insertDevicePairing,
+		arg.SessionID,
+		arg.CodeHash,
+		arg.CreatedAt,
+		arg.ExpiresAt,
+	)
+	return err
 }
 
 const insertEmailChallenge = `-- name: InsertEmailChallenge :exec
@@ -1857,6 +2107,24 @@ func (q *Queries) LockCompetition(ctx context.Context, id string) (string, error
 	return id_2, err
 }
 
+const lockDevicePairing = `-- name: LockDevicePairing :one
+SELECT session_id, code_hash, created_at, expires_at, consumed_at, name FROM device_pairing WHERE session_id = ? FOR UPDATE
+`
+
+func (q *Queries) LockDevicePairing(ctx context.Context, sessionID string) (DevicePairing, error) {
+	row := q.db.QueryRowContext(ctx, lockDevicePairing, sessionID)
+	var i DevicePairing
+	err := row.Scan(
+		&i.SessionID,
+		&i.CodeHash,
+		&i.CreatedAt,
+		&i.ExpiresAt,
+		&i.ConsumedAt,
+		&i.Name,
+	)
+	return i, err
+}
+
 const lockEmailAuthLimit = `-- name: LockEmailAuthLimit :one
 SELECT rate_key, window_start, issued, verified, last_issued_at FROM email_auth_limit WHERE rate_key = ? FOR UPDATE
 `
@@ -1928,6 +2196,20 @@ func (q *Queries) LockTicketsByCompetition(ctx context.Context, competitionID st
 	return items, nil
 }
 
+const renameRegistrationDevice = `-- name: RenameRegistrationDevice :exec
+UPDATE device_pairing dp JOIN session s ON s.id = dp.session_id SET dp.name = ? WHERE s.identity_id = ?
+`
+
+type RenameRegistrationDeviceParams struct {
+	Name       string
+	IdentityID string
+}
+
+func (q *Queries) RenameRegistrationDevice(ctx context.Context, arg RenameRegistrationDeviceParams) error {
+	_, err := q.db.ExecContext(ctx, renameRegistrationDevice, arg.Name, arg.IdentityID)
+	return err
+}
+
 const renewSession = `-- name: RenewSession :exec
 UPDATE session SET last_seen_at = ?, expires_at = ? WHERE id = ? AND revoked_at IS NULL
 `
@@ -1954,6 +2236,21 @@ type RevokeCompetitorAssociationParams struct {
 
 func (q *Queries) RevokeCompetitorAssociation(ctx context.Context, arg RevokeCompetitorAssociationParams) error {
 	_, err := q.db.ExecContext(ctx, revokeCompetitorAssociation, arg.CompetitorID, arg.IdentityID)
+	return err
+}
+
+const revokeRegistrationDevice = `-- name: RevokeRegistrationDevice :exec
+UPDATE identity_registration_granter SET revoked_at = COALESCE(revoked_at, ?) WHERE identity_id = ? AND competition_id = ?
+`
+
+type RevokeRegistrationDeviceParams struct {
+	RevokedAt     sql.NullTime
+	IdentityID    string
+	CompetitionID string
+}
+
+func (q *Queries) RevokeRegistrationDevice(ctx context.Context, arg RevokeRegistrationDeviceParams) error {
+	_, err := q.db.ExecContext(ctx, revokeRegistrationDevice, arg.RevokedAt, arg.IdentityID, arg.CompetitionID)
 	return err
 }
 
@@ -1990,6 +2287,29 @@ func (q *Queries) StoreEmailAuthLimit(ctx context.Context, arg StoreEmailAuthLim
 		arg.Verified,
 		arg.LastIssuedAt,
 		arg.RateKey,
+	)
+	return err
+}
+
+const updateDevicePairing = `-- name: UpdateDevicePairing :exec
+UPDATE device_pairing SET code_hash = ?, expires_at = ?, consumed_at = ?, name = ? WHERE session_id = ?
+`
+
+type UpdateDevicePairingParams struct {
+	CodeHash   []byte
+	ExpiresAt  time.Time
+	ConsumedAt sql.NullTime
+	Name       string
+	SessionID  string
+}
+
+func (q *Queries) UpdateDevicePairing(ctx context.Context, arg UpdateDevicePairingParams) error {
+	_, err := q.db.ExecContext(ctx, updateDevicePairing,
+		arg.CodeHash,
+		arg.ExpiresAt,
+		arg.ConsumedAt,
+		arg.Name,
+		arg.SessionID,
 	)
 	return err
 }
