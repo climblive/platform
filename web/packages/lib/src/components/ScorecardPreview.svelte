@@ -103,6 +103,7 @@
   p {
     margin: 0;
     font-size: var(--wa-font-size-s);
+    line-height: 1.4;
     color: var(--wa-color-text-quiet);
   }
   .separator {

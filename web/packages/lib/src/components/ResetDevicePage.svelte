@@ -55,7 +55,6 @@
       { label: "Reset device" },
     ]}
   />
-  <h2>Reset this device?</h2>
   {#if anonymous}
     <wa-callout variant="danger">
       <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
@@ -128,14 +127,9 @@
     flex-direction: column;
     gap: var(--wa-space-s);
   }
-  h2,
   h3,
   p {
     margin: 0;
-  }
-  h2 {
-    padding-block-start: var(--wa-space-m);
-    font-size: var(--wa-font-size-xl);
   }
   h3 {
     font-size: var(--wa-font-size-m);

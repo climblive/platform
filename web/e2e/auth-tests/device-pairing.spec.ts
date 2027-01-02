@@ -210,8 +210,12 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes rotat
   const logoBox = await kiosk
     .getByRole("link", { name: "ClimbLive home", exact: true })
     .boundingBox();
-  const pairingBox = await kiosk.locator("output").boundingBox();
+  const pairingBox = await kiosk.locator("wa-card.pairing-code").boundingBox();
   expect(Math.abs(logoBox!.x - pairingBox!.x)).toBeLessThan(1);
+  const headingBox = await kiosk
+    .getByRole("heading", { name: "Pair registration kiosk", exact: true })
+    .boundingBox();
+  expect(headingBox!.y).toBeLessThan(100);
   expect(starts).toBe(1);
   await organizer.goto(
     `http://localhost:4174/admin/competitions/${competition.id}/devices`,

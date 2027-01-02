@@ -3,6 +3,19 @@
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import { CompetitorName, Breadcrumbs } from "@climblive/lib/components";
   import { navigate } from "svelte-routing";
+  import { getContext, onMount, type Snippet } from "svelte";
+  import type { Writable } from "svelte/store";
+
+  const headerActions = getContext<Writable<Snippet | undefined>>(
+    "scorecardHeaderActions",
+  );
+  onMount(() => {
+    headerActions.set(actions);
+    return () =>
+      headerActions.update((current) =>
+        current === actions ? undefined : current,
+      );
+  });
 
   interface Props {
     competitionId: string;
@@ -33,93 +46,57 @@
   }
 </script>
 
+{#snippet actions()}
+  {#if typeof navigator.share === "function"}
+    <wa-button size="s" appearance="plain" onclick={shareScoreboard}>
+      <wa-icon name="share-nodes" label="Share scoreboard"></wa-icon>
+    </wa-button>
+  {/if}
+  <wa-button
+    size="s"
+    onclick={() => navigate(`/scorecards/${competitorId}/edit`)}
+    appearance="plain"
+  >
+    <wa-icon name="gear" label="Edit profile"></wa-icon>
+  </wa-button>
+{/snippet}
+
 <header>
   <Breadcrumbs
-    items={[{ label: "Scorecards", href: "/" }, { label: competitionName }]}
+    items={[{ label: "Scorecards", href: "/" }, { label: "Scorecard" }]}
   />
-  <div class="top">
-    <h2>
-      <CompetitorName
-        id={competitorId}
-        name={competitorName}
-        scrubbedAt={competitorScrubbedAt}
-        withTooltip
-      />
-    </h2>
-    {#if typeof navigator.share === "function"}
-      <wa-button size="s" appearance="plain" onclick={shareScoreboard}>
-        <wa-icon name="share-nodes" label="Share scoreboard"></wa-icon>
-      </wa-button>
-    {/if}
-    <wa-button
-      size="s"
-      onclick={() => navigate(`/scorecards/${competitorId}/edit`)}
-      appearance="plain"
-    >
-      <wa-icon name="gear" label="Edit profile"></wa-icon>
-    </wa-button>
-  </div>
-  <p class="subtitle">
-    <span class="competition-name">{competitionName}</span>
-    <span class="separator"> / </span>
-    <span class="category-name">{categoryName}</span>
-  </p>
+  <h2>
+    <CompetitorName
+      id={competitorId}
+      name={competitorName}
+      scrubbedAt={competitorScrubbedAt}
+      withTooltip
+    />
+  </h2>
+  {#if categoryName}<p>{categoryName}</p>{/if}
 </header>
 
 <style>
   header {
     display: flex;
     flex-direction: column;
-    gap: var(--wa-space-xs);
-    padding-block-start: var(--wa-space-m);
-  }
-
-  .top {
-    display: flex;
-    align-items: center;
-    justify-content: flex-end;
-    gap: var(--wa-space-xs);
-    overflow-y: visible;
-    min-height: var(--wa-font-size-xl);
+    gap: var(--wa-space-3xs);
+    padding-block: var(--wa-space-xs);
   }
 
   h2 {
-    flex: 1;
-    min-width: 0;
     margin: 0;
     font-size: var(--wa-font-size-xl);
     font-weight: var(--wa-font-weight-bold);
-    line-height: var(--wa-line-height-normal);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
   }
 
-  .subtitle {
-    display: flex;
+  p {
     margin: 0;
-    margin-block-start: var(--wa-space-2xs);
     font-size: var(--wa-font-size-m);
     color: var(--wa-color-text-quiet);
-    line-height: var(--wa-line-height-normal);
-    white-space: nowrap;
-    overflow: hidden;
-  }
-
-  .competition-name {
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .separator,
-  .category-name {
-    flex-shrink: 0;
-  }
-
-  .separator {
-    margin-inline: var(--wa-space-2xs);
-  }
-  wa-button {
-    flex-shrink: 0;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
   }
 </style>

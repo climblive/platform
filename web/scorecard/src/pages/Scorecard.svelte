@@ -74,6 +74,16 @@
   );
 
   let resultsConnected = $state(false);
+  let headerHeight = $state(0);
+  const measureHeader = (element: HTMLElement) => {
+    const measure = () => {
+      headerHeight = element.offsetHeight;
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  };
   let tabGroup: WaTabGroup | undefined = $state();
   let raffleWinnerDialog: WaDialog | undefined = $state();
   let subscriptionId: symbol | undefined;
@@ -434,8 +444,8 @@
     categoryId={competitor?.categoryId}
   >
     {#snippet children({ competitionState, gracePeriodEndTime })}
-      <main>
-        <div class="sticky">
+      <main style:--header-height={`${headerHeight}px`}>
+        <div class="sticky" {@attach measureHeader}>
           <Header
             competitionId={competition.id}
             competitionName={competition.name}
@@ -594,8 +604,6 @@
   }
 
   main {
-    --header-height: 7.5rem;
-
     height: 100%;
     max-width: 1024px;
     margin-inline: auto;
@@ -611,7 +619,6 @@
     z-index: 10;
     background-color: var(--wa-color-surface-default);
     padding: 0 var(--wa-space-m);
-    height: var(--header-height);
   }
 
   wa-tab-group {

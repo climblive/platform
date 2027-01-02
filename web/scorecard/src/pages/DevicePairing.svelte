@@ -3,6 +3,7 @@
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
+  import "@awesome.me/webawesome/dist/components/card/card.js";
   import KioskFullscreen from "@/components/KioskFullscreen.svelte";
   import { RotatingRegistrationQr } from "@climblive/lib/components";
   import type { PairingCode } from "@climblive/lib/models";
@@ -130,7 +131,7 @@
   });
 </script>
 
-<main>
+<main class:pairing={!device}>
   {#if device}
     {#if device.active && now < device.expiresAt.getTime()}
       {#key device.competitionId}<RotatingRegistrationQr
@@ -165,12 +166,12 @@
         give the kiosk a name, and choose <strong>Pair</strong>.
       </wa-callout>
       {#if code && now < code.expiresAt.getTime()}
-        <div class="pairing-code">
+        <wa-card class="pairing-code">
           <label for="pairing-code">Pairing code</label>
           <output id="pairing-code" aria-label="Pairing code">
             {code.code.slice(0, 4)}-{code.code.slice(4)}
           </output>
-        </div>
+        </wa-card>
       {:else if pending}<p role="status">Creating pairing code…</p>
       {:else if code}<wa-callout variant="warning">
           This pairing code has expired.
@@ -228,6 +229,9 @@
     max-width: none;
     background: var(--wa-color-surface-default);
   }
+  main.pairing {
+    justify-content: flex-start;
+  }
   output {
     display: block;
     font-family: monospace;
@@ -237,11 +241,13 @@
     margin: 0;
   }
   .pairing-code {
-    display: grid;
-    gap: var(--wa-space-2xs);
     max-width: 100%;
     align-self: stretch;
     text-align: left;
+  }
+  .pairing-code::part(body) {
+    display: grid;
+    gap: var(--wa-space-2xs);
   }
   h2 {
     font-size: var(--wa-font-size-xl);

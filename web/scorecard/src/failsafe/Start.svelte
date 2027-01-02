@@ -31,7 +31,7 @@
       history.replaceState({}, "", `/failsafe/${code}`);
     } catch {
       error =
-        "This ticket is invalid or already claimed. Tickets cannot open scorecards.";
+        "This registration ticket is invalid or has already been claimed.";
     }
   };
   const submit = (event: SubmitEvent) => {

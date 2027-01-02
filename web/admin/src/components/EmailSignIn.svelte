@@ -10,7 +10,6 @@
   import { isAxiosError } from "axios";
   import type { EmailSignInChallenge } from "@climblive/lib/models";
   import type { Authenticator } from "../authenticator.svelte";
-  import { Breadcrumbs } from "@climblive/lib/components";
 
   const auth = getContext<Authenticator>("authenticator");
   let email = $state("");
@@ -90,12 +89,6 @@
   };
 </script>
 
-{#if challenge}<Breadcrumbs
-    items={[
-      { label: "Sign in", href: "/admin/", onclick: back },
-      { label: "Verification code" },
-    ]}
-  />{/if}
 <h2>{challenge ? "Enter verification code" : "Sign in"}</h2>
 {#if error || auth.errorMessage}
   <wa-callout variant="warning" role="alert">
@@ -151,6 +144,14 @@
       <wa-button
         appearance="plain"
         variant="brand"
+        disabled={busy}
+        onclick={back}
+      >
+        Back
+      </wa-button>
+      <wa-button
+        appearance="plain"
+        variant="brand"
         disabled={busy || resendSeconds > 0}
         onclick={requestCode}
       >
@@ -198,7 +199,7 @@
 
 <style>
   h2 {
-    margin: var(--wa-space-l) 0 var(--wa-space-s);
+    margin: 0 0 var(--wa-space-s);
     font-size: var(--wa-font-size-xl);
   }
   p {
@@ -236,7 +237,7 @@
   }
   footer {
     display: flex;
-    justify-content: flex-end;
+    justify-content: space-between;
     gap: var(--wa-space-xs);
     margin-block-start: var(--wa-space-s);
   }

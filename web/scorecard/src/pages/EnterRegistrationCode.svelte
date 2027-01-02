@@ -49,8 +49,7 @@
   />
   <h2>Register for a competition</h2>
   {#if error}<wa-callout variant="warning" role="alert">
-      This registration ticket is invalid or has already been claimed. Claimed
-      tickets cannot open scorecards. <a href="/">View your scorecards</a>.
+      This registration ticket is invalid or has already been claimed.
     </wa-callout>{/if}
   <form onsubmit={submit}>
     <wa-otp-input

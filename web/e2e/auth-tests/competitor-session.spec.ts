@@ -411,7 +411,7 @@ test("anonymous reset lists lost scorecards and requires a second press before r
   await expect(page).toHaveURL("http://localhost:4175/reset");
   await expect(
     page.getByRole("heading", { name: "Reset this device?", exact: true }),
-  ).toBeVisible();
+  ).toHaveCount(0);
   await expect(page.locator("wa-callout[variant='danger']")).toContainText(
     "You will lose access to every scorecard on this device permanently",
   );
@@ -456,7 +456,26 @@ test("public load and noncredential scorecard links never create access", async 
   page,
 }) => {
   const calls = await mockScorecard(page);
+  await page.clock.install({ time: now });
+  await page.clock.pauseAt(now);
   await page.goto("/");
+  await expect(page.locator(".splash-screen")).toBeVisible();
+  expect(
+    await page.evaluate(
+      () =>
+        document.elementFromPoint(16, 16)?.closest(".splash-screen") !== null,
+    ),
+  ).toBe(true);
+  const splash = await page.locator(".splash-screen").boundingBox();
+  expect(splash!.x).toBe(0);
+  expect(splash!.y).toBe(0);
+  expect(splash!.height).toBe(await page.evaluate(() => innerHeight));
+  await page.screenshot({
+    path: ".local/scorecard-splash.png",
+    animations: "disabled",
+  });
+  await page.clock.runFor(1500);
+  await page.clock.resume();
   await expect(
     page.getByRole("link", {
       name: "Register for a competition",
@@ -482,7 +501,7 @@ test("public load and noncredential scorecard links never create access", async 
     exact: true,
   });
   await codeInput.fill("87654321");
-  await expect(page.locator("wa-callout[role='alert']")).toContainText(
+  await expect(page.locator("wa-callout[role='alert']")).toHaveText(
     "This registration ticket is invalid or has already been claimed.",
   );
   await expect(codeInput).toHaveValue("87654321");

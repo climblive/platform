@@ -25,8 +25,9 @@ scope at the mount, never by cookie ordering or a client-supplied header. Login,
 logout and renewal affect only that scope. Existing root sessions are not copied
 to admin: organizers must sign in once to establish the isolated admin cookie.
 Anonymous scorecards no longer block admin sign-in or require device reset.
-Verification-code entry uses a heading, recipient, six code boxes and a full-width
-Continue action. The sign-in breadcrumb returns to the retained email or username, and Send new code
+Admin sign-in is contained in a Web Awesome card without breadcrumbs.
+Verification-code entry uses a heading, recipient, six square code boxes and a full-width
+Continue action. Back returns to the retained email or username, and Send new code
 observes the resend countdown. Delivery uses neither a callout nor a toast.
 Cookie paths separate sessions, not same-origin JavaScript security boundaries;
 exact-origin request checks and authorization still apply to both API mounts.
@@ -53,12 +54,19 @@ neutral "Linking registration to" callout. Recipient recovery shows the shared
 scorecard preview without navigating to it before explicit confirmation, without
 an additional confirmation callout.
 
+Splash screens cover the full viewport, including the header. Scorecard settings
+and share actions live in the top bar; the compact content header shows the
+competitor name and category, with height measured to accommodate wrapped text.
+Scorecard previews give the name/category row extra line height. Reset has no
+"Reset this device?" heading. Invalid-ticket code entry reports only that the
+ticket is invalid or already claimed.
+
 Printed and rotating-QR registration share the same page and form. Known existing
 registrations show a callout instead of the form, including explicit
 `already_registered` API conflicts. Uncertain submission failures use a toast.
 Invalid printed codes show a callout beside the code entry without leaving it.
 
-Kiosk setup shows the shared header, labeled pairing code and neutral admin setup
+Kiosk setup flows from the top and shows the shared header, framed pairing code and neutral admin setup
 instructions, without a progress indicator. Fullscreen and Close kiosk controls sit together below the QR.
 The page fits the viewport without vertical scrolling, shrinking the QR to the
 available height on short/landscape screens. Close-kiosk copy is plain dialog text.

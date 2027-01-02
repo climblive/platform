@@ -2,6 +2,7 @@
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/spinner/spinner.js";
   import "@awesome.me/webawesome/dist/components/toast/toast.js";
+  import "@awesome.me/webawesome/dist/components/card/card.js";
   import {
     ErrorBoundary,
     EventsProvider,
@@ -93,9 +94,9 @@
       {#if !authenticator.isAuthenticated()}
         <AppHeader href="/admin/" />
         <main>
-          <section>
+          <wa-card>
             <EmailSignIn />
-          </section>
+          </wa-card>
         </main>
       {:else}
         <EventsProvider><Main /></EventsProvider>
@@ -128,7 +129,7 @@
     padding: var(--wa-space-l);
   }
 
-  section {
+  wa-card {
     width: min(100%, 28rem);
     min-width: 0;
   }

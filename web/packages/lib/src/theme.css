@@ -65,6 +65,11 @@ wa-checkbox {
   display: block;
 }
 
+wa-otp-input::part(segment) {
+  aspect-ratio: 1;
+  height: auto;
+}
+
 wa-input:state(user-invalid)::part(base),
 wa-select:state(user-invalid)::part(combobox),
 wa-checkbox:state(user-invalid)::part(control) {

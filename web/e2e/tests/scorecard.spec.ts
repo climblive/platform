@@ -528,6 +528,12 @@ test("edit name", async ({ page }) => {
   const header = page.locator("main > .sticky header");
 
   await expect(header).toContainText("Michael Scott");
+  await expect(
+    page.getByRole("banner").getByRole("button", { name: "Edit profile" }),
+  ).toBeVisible();
+  await expect(
+    header.getByRole("button", { name: "Edit profile" }),
+  ).toHaveCount(0);
 
   await page
     .getByRole("button", { name: "Edit profile" })

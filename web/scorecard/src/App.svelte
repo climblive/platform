@@ -21,7 +21,7 @@
   import { HOUR, MINUTE, resolveCurrentIdentity } from "@climblive/lib/queries";
   import { QueryClient, QueryClientProvider } from "@tanstack/svelte-query";
   import { SvelteQueryDevtools } from "@tanstack/svelte-query-devtools";
-  import { onMount, setContext } from "svelte";
+  import { onMount, setContext, type Snippet } from "svelte";
   import { Route, Router } from "svelte-routing";
   import { writable } from "svelte/store";
 
@@ -30,6 +30,8 @@
     competitionId: "",
   });
   setContext("scorecardSession", session);
+  const headerActions = writable<Snippet | undefined>();
+  setContext("scorecardHeaderActions", headerActions);
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
@@ -58,7 +60,7 @@
 <ErrorBoundary>
   <wa-toast placement="bottom-end"></wa-toast>
   <QueryClientProvider client={queryClient}>
-    <AppHeader><DeviceAccessButton /></AppHeader>
+    <AppHeader>{@render $headerActions?.()}<DeviceAccessButton /></AppHeader>
     {#if compatibilityIgnored && location.pathname !== "/reset"}
       <wa-callout variant="neutral" appearance="outlined filled">
         <wa-icon slot="icon" name="life-ring"></wa-icon>
