@@ -152,7 +152,17 @@ test("pairing stays on separate kiosk, resumes, names and remotely revokes manua
   });
   await kiosk.goto("http://localhost:4175/kiosk");
   await expect(kiosk.getByRole("status", { name: "Pairing code" })).toHaveText(
-    "ABCD-EFGH",
+    "ABCD·EFGH",
+  );
+  await expect(
+    kiosk.getByRole("heading", { name: "Pair this kiosk", exact: true }),
+  ).toBeVisible();
+  await expect(
+    kiosk.getByText("Waiting for pairing", { exact: true }),
+  ).toBeVisible();
+  await expect(kiosk.getByRole("status", { name: "Pairing code" })).toHaveCSS(
+    "box-shadow",
+    "none",
   );
   expect(starts).toBe(1);
   await organizer.goto(

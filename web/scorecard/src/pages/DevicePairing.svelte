@@ -2,6 +2,7 @@
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/icon/icon.js";
+  import KioskPairingSetup from "@/components/KioskPairingSetup.svelte";
   import { FullLogo, ManualRegistrationQr } from "@climblive/lib/components";
   import type { PairingCode } from "@climblive/lib/models";
   import {
@@ -88,30 +89,20 @@
         This kiosk is no longer active. Ask the organizer for help.
       </wa-callout>{/if}
   {:else}
-    <h1>Set up a registration kiosk</h1>
-    <wa-callout variant="warning">
-      <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
-      {#if blocked}This browser is already signed in and cannot be used as a
-        kiosk.
-      {/if}
-      Use a dedicated, unattended device, like an iPad, for competitor registration.
-    </wa-callout>
+    {#if blocked}<wa-callout variant="warning">
+        <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
+        {#if blocked}This browser is already signed in and cannot be used as a
+          kiosk.
+        {/if}
+        Use a dedicated, unattended device, like an iPad, for competitor registration.
+      </wa-callout>{/if}
     {#if !checked}<p>Checking this device…</p>
     {:else if !blocked}
-      {#if code && now < code.expiresAt.getTime()}
-        <h2>Pairing code</h2>
-        <output aria-label="Pairing code">
-          {code.code.slice(0, 4)}-{code.code.slice(4)}
-        </output>
-        <p>
-          On your own phone, open the competition’s tickets → Manage
-          registration kiosks and enter this code.
-        </p>
-        <p>Waiting for organizer approval…</p>
-      {:else if pending}<p role="status">Creating pairing code…</p>
-      {:else if code}<p>This pairing code has expired.</p>
-        <wa-button onclick={start}>Try again</wa-button>
-      {:else if error}<wa-button onclick={start}>Try again</wa-button>{/if}
+      <KioskPairingSetup {code} {now} {pending} retry={start}>
+        {#snippet instructions()}
+          In admin, open <strong>Tickets → Manage registration kiosks</strong>.
+        {/snippet}
+      </KioskPairingSetup>
     {/if}
   {/if}
   {#if error}<p role="alert">{error}</p>{/if}
@@ -127,13 +118,5 @@
   header {
     height: var(--wa-font-size-2xl);
     margin-block-end: var(--wa-space-l);
-  }
-  output {
-    display: block;
-    font-family: monospace;
-    font-size: clamp(2rem, 8vw, 4rem);
-    font-weight: var(--wa-font-weight-bold);
-    letter-spacing: 0.1em;
-    margin-block: var(--wa-space-l);
   }
 </style>
