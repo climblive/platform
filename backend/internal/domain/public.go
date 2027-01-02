@@ -362,6 +362,11 @@ type CompetitorEnteredEvent struct {
 	CategoryID   CategoryID   `json:"categoryId"`
 }
 
+type CompetitorAccessUpdatedEvent struct {
+	CompetitorID CompetitorID `json:"competitorId"`
+	Granted      bool         `json:"granted"`
+}
+
 type CompetitorSwitchedCategoryEvent struct {
 	CompetitorID CompetitorID `json:"competitorId"`
 	CategoryID   CategoryID   `json:"categoryId"`

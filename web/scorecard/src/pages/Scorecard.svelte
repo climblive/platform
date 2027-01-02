@@ -4,6 +4,7 @@
   import Header from "@/components/Header.svelte";
   import ProblemView from "@/components/ProblemView.svelte";
   import Summary from "@/components/Summary.svelte";
+  import Loading from "./Loading.svelte";
   import type { ScorecardSession } from "@/types";
   import { getProblemPoints } from "@/utils/problemPoints";
   import type { WaTabShowEvent } from "@awesome.me/webawesome";
@@ -20,7 +21,6 @@
     EmptyState,
     ResultList,
     ScoreboardProvider,
-    SplashScreen,
     useEvents,
   } from "@climblive/lib/components";
   import {
@@ -74,6 +74,16 @@
   );
 
   let resultsConnected = $state(false);
+  let headerHeight = $state(0);
+  const measureHeader = (element: HTMLElement) => {
+    const measure = () => {
+      headerHeight = element.offsetHeight;
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(element);
+    return () => observer.disconnect();
+  };
   let tabGroup: WaTabGroup | undefined = $state();
   let raffleWinnerDialog: WaDialog | undefined = $state();
   let subscriptionId: symbol | undefined;
@@ -422,22 +432,20 @@
   onDestroy(() => {
     tearDown();
   });
-
-  let showSplash = $state(true);
 </script>
 
 <svelte:window onvisibilitychange={handleVisibilityChange} />
 
-{#if showSplash || !competitor || !competition || !categories || !problems || !ticks || !selectedCategory}
-  <SplashScreen onComplete={() => (showSplash = false)} />
+{#if !competitor || !competition || !categories || !problems || !ticks || !selectedCategory}
+  <Loading />
 {:else}
   <CompetitionStateProvider
     competitionId={$session.competitionId}
     categoryId={competitor?.categoryId}
   >
     {#snippet children({ competitionState, gracePeriodEndTime })}
-      <main>
-        <div class="sticky">
+      <main style:--header-height={`${headerHeight}px`}>
+        <div class="sticky" {@attach measureHeader}>
           <Header
             competitionId={competition.id}
             competitionName={competition.name}
@@ -596,9 +604,9 @@
   }
 
   main {
-    --header-height: 7.5rem;
-
     height: 100%;
+    max-width: 1024px;
+    margin-inline: auto;
     display: flex;
     flex-direction: column;
   }
@@ -611,7 +619,6 @@
     z-index: 10;
     background-color: var(--wa-color-surface-default);
     padding: 0 var(--wa-space-m);
-    height: var(--header-height);
   }
 
   wa-tab-group {

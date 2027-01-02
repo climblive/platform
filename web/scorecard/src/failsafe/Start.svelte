@@ -7,10 +7,11 @@
   } from "@climblive/lib/queries";
   import { useQueryClient } from "@tanstack/svelte-query";
   import { onMount } from "svelte";
-  import ResetDevice from "@/components/ResetDevice.svelte";
-  import ScorecardLink from "@/components/ScorecardLink.svelte";
+  import { Breadcrumbs, ScorecardList } from "@climblive/lib/components";
+  import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import Scorecard from "./Scorecard.svelte";
   import Register from "./Register.svelte";
+  import "@awesome.me/webawesome/dist/components/icon/icon.js";
 
   let competitor = $state<Competitor>();
   let ticket = $state<Ticket>();
@@ -30,7 +31,7 @@
       history.replaceState({}, "", `/failsafe/${code}`);
     } catch {
       error =
-        "This ticket is invalid or already claimed. Tickets cannot open scorecards.";
+        "This registration ticket is invalid or has already been claimed.";
     }
   };
   const submit = (event: SubmitEvent) => {
@@ -63,7 +64,7 @@
       } else if (code) {
         await tryEnter(code);
       } else if (identity) {
-        scorecards = await client.fetchQuery(myScorecardsQueryOptions());
+        scorecards = await client.fetchQuery(myScorecardsQueryOptions(client));
       }
     };
     load()
@@ -79,29 +80,43 @@
 
 {#if loading}<p>Loading…</p>
 {:else}
-  {#if error}<p role="alert">{error}</p>{/if}
+  {#if !ticket && location.pathname !== "/failsafe" && location.pathname !== "/failsafe/"}<Breadcrumbs
+      items={[
+        { label: "Scorecards", href: "/failsafe" },
+        { label: competitor ? "Scorecard" : "Registration" },
+      ]}
+    />{/if}
+  {#if error}<wa-callout variant="warning" role="alert">
+      {error}
+    </wa-callout>{/if}
   {#if competitor}<Scorecard
       competitionId={competitor.competitionId}
       competitorId={competitor.id}
     />
   {:else if ticket}
-    {#if identity?.email}<p>Registering as {identity.email}</p>{/if}
-    <Register {ticket} onRegistered={registered} />
+    <Register {ticket} email={identity?.email} onRegistered={registered} />
   {:else}
     <h2>
       {location.pathname === "/failsafe/enter"
         ? "Register for a competition"
-        : "Welcome!"}
+        : "Scorecards"}
     </h2>
-    {#if scorecards.length && location.pathname !== "/failsafe/enter"}
-      <h3>Your scorecards</h3>
-      <ul>
-        {#each scorecards as scorecard (scorecard.id)}
-          <li><ScorecardLink competitor={scorecard} basic /></li>
-        {/each}
-      </ul>
+    {#if location.pathname !== "/failsafe/enter"}<p>
+        <a href="/failsafe/enter">
+          Register for a competition <wa-icon
+            name="arrow-right"
+            aria-hidden="true"
+          ></wa-icon>
+        </a>
+      </p>{/if}
+    {#if location.pathname !== "/failsafe/enter" && !error}
+      {#if scorecards.length}<ScorecardList {scorecards} basic />{:else}
+        <p>No scorecards yet. Register for a competition to get started.</p>
+      {/if}
     {/if}
-    {#if location.pathname === "/failsafe/enter"}<form onsubmit={submit}>
+    {#if location.pathname === "/failsafe/enter" || error}<form
+        onsubmit={submit}
+      >
         <label>
           Registration code <input
             name="code"
@@ -115,8 +130,6 @@
         </small>
         <button type="submit">Enter</button>
       </form>
-    {:else}<p><a href="/failsafe/enter">Register for a competition</a></p>{/if}
+    {/if}
   {/if}
-  <p><a href="/failsafe">Your scorecards</a></p>
-  <ResetDevice />
 {/if}

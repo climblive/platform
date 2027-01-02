@@ -14,28 +14,31 @@ export const getCategoryQuery = (categoryId: number) =>
   }));
 
 export const getCategoriesQuery = (
-  competitionId: string,
+  competitionId: string | (() => string),
   options?: Partial<Parameters<typeof createQuery<Category[]>>[0]>,
 ) => {
   const client = useQueryClient();
 
-  return createQuery(() => ({
-    ...options,
-    queryKey: ["categories", { competitionId }],
-    queryFn: async () => {
-      const categories =
-        await ApiClient.getInstance().getCategories(competitionId);
+  return createQuery(() => {
+    const id =
+      typeof competitionId === "function" ? competitionId() : competitionId;
+    return {
+      ...options,
+      queryKey: ["categories", { competitionId: id }],
+      queryFn: async () => {
+        const categories = await ApiClient.getInstance().getCategories(id);
 
-      for (const category of categories) {
-        client.setQueryData<Category>(
-          ["category", { id: category.id }],
-          category,
-        );
-      }
+        for (const category of categories) {
+          client.setQueryData<Category>(
+            ["category", { id: category.id }],
+            category,
+          );
+        }
 
-      return categories;
-    },
-  }));
+        return categories;
+      },
+    };
+  });
 };
 
 export const createCategoryMutation = (competitionId: string) => {

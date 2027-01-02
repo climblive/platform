@@ -2,10 +2,11 @@
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/spinner/spinner.js";
   import "@awesome.me/webawesome/dist/components/toast/toast.js";
+  import "@awesome.me/webawesome/dist/components/card/card.js";
   import {
     ErrorBoundary,
     EventsProvider,
-    FullLogo,
+    AppHeader,
   } from "@climblive/lib/components";
   import { QueryClient, QueryClientProvider } from "@tanstack/svelte-query";
   import { SvelteQueryDevtools } from "@tanstack/svelte-query-devtools";
@@ -43,6 +44,7 @@
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
+        notifyOnChangeProps: "all",
         refetchOnWindowFocus: true,
       },
     },
@@ -83,19 +85,18 @@
   <wa-toast placement="bottom-end"></wa-toast>
 
   {#await authenticator.authenticate()}
+    <AppHeader href="/admin/" />
     <div class="loading">
       <wa-spinner></wa-spinner>
     </div>
   {:then}
     <QueryClientProvider client={queryClient}>
       {#if !authenticator.isAuthenticated()}
+        <AppHeader href="/admin/" />
         <main>
-          <section>
-            <div class="logo">
-              <FullLogo />
-            </div>
+          <wa-card>
             <EmailSignIn />
-          </section>
+          </wa-card>
         </main>
       {:else}
         <EventsProvider><Main /></EventsProvider>
@@ -110,7 +111,7 @@
 <style>
   .loading {
     width: 100%;
-    height: 100vh;
+    height: calc(100dvh - 3.5rem);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -121,20 +122,16 @@
   }
 
   main {
-    display: flex;
-    min-height: 100vh;
-    padding-inline: var(--wa-space-l);
+    display: grid;
+    place-items: center;
+    min-height: calc(100dvh - 3.5rem);
+    box-sizing: border-box;
+    padding: var(--wa-space-l);
   }
 
-  section {
-    max-width: 28rem;
-    margin-block-start: 25vh;
-    margin-inline: auto;
-  }
-
-  .logo {
-    height: var(--wa-font-size-xl);
-    color: var(--wa-color-text-normal);
-    margin-bottom: var(--wa-space-s);
+  wa-card {
+    width: min(100%, 28rem);
+    min-width: 0;
+    box-shadow: none;
   }
 </style>

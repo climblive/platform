@@ -1,33 +1,50 @@
 <script lang="ts">
   import type { Competitor, Ticket } from "@climblive/lib/models";
-  import BasicRegistrationForm from "@/forms/BasicRegistrationForm.svelte";
-  import { registrationErrorMessage } from "@climblive/lib/utils";
+  import RegistrationPage from "@/components/RegistrationPage.svelte";
+  import {
+    isAlreadyRegisteredError,
+    isCompetitionFullError,
+    registrationErrorMessage,
+    toastError,
+  } from "@climblive/lib/utils";
   import { claimTicketMutation } from "@climblive/lib/queries";
 
   const {
     ticket,
     onRegistered,
-  }: { ticket: Ticket; onRegistered: (competitor: Competitor) => void } =
-    $props();
+    email,
+  }: {
+    ticket: Ticket;
+    onRegistered: (competitor: Competitor) => void;
+    email?: string;
+  } = $props();
   const claim = $derived(
     claimTicketMutation(ticket.competitionId, ticket.registrationCode),
   );
 
   let error = $state("");
+  let alreadyRegistered = $state(false);
 </script>
 
-<h2>Register</h2>
-{#if error}<p role="alert">{error}</p>{/if}
-<BasicRegistrationForm
+<RegistrationPage
+  basic
+  {email}
+  {error}
+  {alreadyRegistered}
   competitionId={ticket.competitionId}
   pending={claim.isPending}
-  submit={(request) => {
+  submit={async (request) => {
     error = "";
-    claim.mutate(request, {
-      onSuccess: onRegistered,
-      onError: (value) => {
+    try {
+      onRegistered(await claim.mutateAsync(request));
+    } catch (value) {
+      if (isAlreadyRegisteredError(value)) {
+        alreadyRegistered = true;
+      } else if (isCompetitionFullError(value)) {
         error = registrationErrorMessage(value);
-      },
-    });
+      } else {
+        toastError(value, registrationErrorMessage(value));
+      }
+    }
   }}
 />

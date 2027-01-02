@@ -1,5 +1,6 @@
 <script lang="ts">
   import "@awesome.me/webawesome/dist/components/input/input.js";
+  import "@awesome.me/webawesome/dist/components/callout/callout.js";
   import "@awesome.me/webawesome/dist/components/button/button.js";
   import "@awesome.me/webawesome/dist/components/dialog/dialog.js";
   import "@awesome.me/webawesome/dist/components/dropdown/dropdown.js";
@@ -12,6 +13,7 @@
   import { useQueryClient } from "@tanstack/svelte-query";
 
   const { device }: { device: RegistrationDevice } = $props();
+  const formId = $props.id();
   const actions = deviceActions(useQueryClient());
   let error = $state("");
   let pending = $state(false);
@@ -75,7 +77,7 @@
   open={dialog === "rename"}
   onwa-after-hide={() => (dialog = undefined)}
 >
-  <form onsubmit={rename}>
+  <form id={formId} onsubmit={rename}>
     <wa-input
       name="name"
       label="Device name"
@@ -83,10 +85,9 @@
       maxlength="64"
       required
     ></wa-input>
-    {#if error}<p role="alert">{error}</p>{/if}
-    <wa-button type="submit" variant="brand" loading={pending}>
-      Save name
-    </wa-button>
+    {#if error}<wa-callout variant="warning" role="alert">
+        {error}
+      </wa-callout>{/if}
   </form>
   <wa-button
     slot="footer"
@@ -95,17 +96,26 @@
   >
     Cancel
   </wa-button>
+  <wa-button
+    slot="footer"
+    type="submit"
+    form={formId}
+    variant="brand"
+    loading={pending}
+  >
+    Save
+  </wa-button>
 </wa-dialog>
 <wa-dialog
   label="Revoke kiosk"
   open={dialog === "revoke"}
   onwa-after-hide={() => (dialog = undefined)}
 >
-  <p>
-    Revoke {device.name}? This kiosk will no longer be able to register
-    competitors.
-  </p>
-  {#if error}<p role="alert">{error}</p>{/if}
+  Revoke <strong>{device.name}</strong>? This kiosk will no longer be able to
+  register competitors.
+  {#if error}<wa-callout variant="warning" role="alert">
+      {error}
+    </wa-callout>{/if}
   <wa-button
     slot="footer"
     appearance="plain"

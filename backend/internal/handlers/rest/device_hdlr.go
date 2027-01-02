@@ -15,6 +15,7 @@ type deviceUseCase interface {
 	Start(context.Context, string, netip.Addr) (domain.PairingCode, domain.Session, string, error)
 	Approve(context.Context, domain.CompetitionID, string, string, netip.Addr) error
 	Status(context.Context) (domain.PairingStatus, error)
+	Stop(context.Context) error
 	List(context.Context, domain.CompetitionID) ([]domain.RegistrationDevice, error)
 	Manage(context.Context, domain.CompetitionID, domain.IdentityID, *string) error
 }
@@ -23,14 +24,21 @@ func pairingError(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, domain.ErrInvalidPairing):
 		writeResponse(w, http.StatusBadRequest, map[string]string{"code": "invalid_pairing"})
-	case errors.Is(err, domain.ErrDedicatedDeviceRequired):
-		writeResponse(w, http.StatusConflict, map[string]string{"code": "dedicated_device_required"})
+	case errors.Is(err, domain.ErrBadState):
+		writeResponse(w, http.StatusConflict, map[string]string{"code": "already_paired"})
 	default:
 		emailAuthError(w, err)
 	}
 }
 
 func InstallDeviceHandler(mux *Mux, uc deviceUseCase) {
+	mux.HandleFunc(http.MethodDelete, "/devices/pairing", func(w http.ResponseWriter, r *http.Request) {
+		if err := uc.Stop(r.Context()); err != nil {
+			pairingError(w, err)
+			return
+		}
+		writeResponse(w, http.StatusNoContent, nil)
+	})
 	mux.HandleFunc(http.MethodPost, "/devices/pairing", func(w http.ResponseWriter, r *http.Request) {
 		previous, err := sessions.ReadCookie(r)
 		if err != nil || r.Header.Get("Authorization") != "" {
@@ -42,7 +50,7 @@ func InstallDeviceHandler(mux *Mux, uc deviceUseCase) {
 			pairingError(w, err)
 			return
 		}
-		sessions.SetCookie(w, secret, session.ExpiresAt)
+		sessions.SetCookie(r.Context(), w, secret, session.ExpiresAt)
 		writeResponse(w, http.StatusOK, code)
 	})
 	mux.HandleFunc(http.MethodGet, "/devices/pairing", func(w http.ResponseWriter, r *http.Request) {

@@ -1,4 +1,22 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 750 153.65" height="100%">
+<script lang="ts">
+  const {
+    size = "medium",
+  }: { size?: "small" | "medium" | "large" | "extra-large" } = $props();
+  const heights = {
+    small: "var(--wa-font-size-l)",
+    medium: "var(--wa-font-size-xl)",
+    large: "var(--wa-font-size-2xl)",
+    "extra-large": "var(--wa-font-size-4xl)",
+  };
+</script>
+
+<svg
+  xmlns="http://www.w3.org/2000/svg"
+  viewBox="0 0 750 153.65"
+  style:height={heights[size]}
+  role="img"
+  aria-label="ClimbLive"
+>
   <defs>
     <style>
       .cls-1 {
@@ -69,3 +87,11 @@
     </g>
   </g>
 </svg>
+
+<style>
+  svg {
+    display: block;
+    width: auto;
+    max-width: 100%;
+  }
+</style>

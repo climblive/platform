@@ -1,6 +1,10 @@
 <script lang="ts">
   import "@awesome.me/webawesome/dist/components/toast/toast.js";
-  import { ErrorBoundary, EventsProvider } from "@climblive/lib/components";
+  import {
+    AppHeader,
+    ErrorBoundary,
+    EventsProvider,
+  } from "@climblive/lib/components";
   import { HOUR, MINUTE } from "@climblive/lib/queries";
   import {
     QueryCache,
@@ -29,6 +33,7 @@
     }),
     defaultOptions: {
       queries: {
+        notifyOnChangeProps: "all",
         retry: (failureCount, error) =>
           !isInvalidCompetitionError(error) && failureCount < 3,
         staleTime: 5 * MINUTE,
@@ -40,6 +45,7 @@
 </script>
 
 <ErrorBoundary>
+  <AppHeader />
   <wa-toast placement="bottom-end"></wa-toast>
 
   <QueryClientProvider client={queryClient}>

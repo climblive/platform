@@ -13,12 +13,16 @@ import type {
   Result,
 } from "../models";
 
-export const getCompetitorQuery = (competitorId: number) =>
-  createQuery(() => ({
-    queryKey: ["competitor", { id: competitorId }],
-    queryFn: async () => ApiClient.getInstance().getCompetitor(competitorId),
-    refetchOnWindowFocus: "always",
-  }));
+export const getCompetitorQuery = (competitorId: number | (() => number)) =>
+  createQuery(() => {
+    const id =
+      typeof competitorId === "function" ? competitorId() : competitorId;
+    return {
+      queryKey: ["competitor", { id }],
+      queryFn: () => ApiClient.getInstance().getCompetitor(id),
+      refetchOnWindowFocus: "always",
+    };
+  });
 
 export const getCompetitorsByCompetitionQuery = (competitionId: string) =>
   createQuery(() => ({

@@ -327,7 +327,6 @@
       description="This historical competitor has no registration. Use unused tickets for new registrations."
     />
   {:else}
-    {#key competitor.id}<RecoveryAccess competitorId={competitor.id} />{/key}
     <section>
       <article>
         <LabeledText label="Category">
@@ -458,6 +457,14 @@
         {/if}
       </div>
     </div>
+
+    <h2>Access</h2>
+    <wa-divider style="--color: var(--wa-color-brand-fill-normal);"
+    ></wa-divider>
+    {#key competitor.id}<RecoveryAccess
+        competitorId={competitor.id}
+        {competitionId}
+      />{/key}
 
     <wa-dialog bind:this={scrubDialog} label="Remove competitor name">
       The competitor's name will be <strong>permanently</strong> removed and

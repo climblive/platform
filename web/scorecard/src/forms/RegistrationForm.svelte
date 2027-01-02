@@ -26,6 +26,7 @@
     children?: Snippet;
     competitionState: CompetitionState;
     disabled?: boolean;
+    now?: number;
   }
 
   const {
@@ -35,6 +36,7 @@
     callout,
     children,
     competitionState,
+    now = Date.now(),
     ...rest
   }: Props = $props();
 
@@ -42,7 +44,7 @@
 
   const availableCategories = $derived(
     categoriesQuery.data?.filter(
-      ({ timeEnd }) => !isAfter(new Date(), timeEnd),
+      ({ timeEnd }) => !isAfter(new Date(now), timeEnd),
     ) ?? [],
   );
   const categoryId = $derived(
@@ -79,7 +81,7 @@
         {#each categoriesQuery.data as category (category.id)}
           <wa-option
             value={category.id}
-            disabled={isAfter(new Date(), category.timeEnd)}
+            disabled={isAfter(new Date(now), category.timeEnd)}
             label={category.name}
           >
             {category.name}

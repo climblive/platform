@@ -179,11 +179,21 @@ export async function createSamples(
   }
 
   return {
-    issueRegistration: () =>
-      post<SignedToken>(
-        `/competitions/${competition.id}/registration`,
-        undefined,
-      ),
+    competitionId: competition.id,
+    approveDevice: (code: string, name: string) =>
+      post(`/competitions/${competition.id}/devices`, { code, name }),
+    revokeDevice: async (name: string) => {
+      const { data } = await api.get<{ identityId: string; name: string }[]>(
+        `/competitions/${competition.id}/devices`,
+      );
+      const device = data.find((device) => device.name === name);
+      if (!device) {
+        throw new Error("Test registration device not found");
+      }
+      await api.delete(
+        `/competitions/${competition.id}/devices/${device.identityId}`,
+      );
+    },
     issueRecovery: (id: number) =>
       post<SignedToken>(`/competitors/${id}/recovery`, undefined),
     codes: {

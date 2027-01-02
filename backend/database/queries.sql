@@ -500,7 +500,7 @@ SELECT EXISTS(SELECT 1 FROM identity_competitor ic WHERE ic.identity_id = sqlc.a
 
 -- name: AssignIdentityRegistrationGranter :exec
 INSERT INTO identity_registration_granter (identity_id, competition_id, created_at, expires_at, revoked_at) VALUES (?, ?, ?, ?, ?)
-ON DUPLICATE KEY UPDATE identity_id = identity_id;
+ON DUPLICATE KEY UPDATE created_at = VALUES(created_at), expires_at = VALUES(expires_at), revoked_at = VALUES(revoked_at);
 
 -- name: GetRegistrationGranters :many
 SELECT * FROM identity_registration_granter WHERE competition_id = ?;

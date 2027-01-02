@@ -32,14 +32,24 @@ func clientIP(r *http.Request) netip.Addr {
 }
 
 func readOTPContext(r *http.Request) string {
-	cookies := r.CookiesNamed(otpContextCookie)
+	name, _ := otpCookieScope(r.Context())
+	cookies := r.CookiesNamed(name)
 	if len(cookies) != 1 {
 		return ""
 	}
 	return cookies[0].Value
 }
 
-func setOTPContext(w http.ResponseWriter, secret string, clear bool) {
+func otpCookieScope(ctx context.Context) (string, string) {
+	_, path := sessions.CookieScope(ctx)
+	if path == "/admin" {
+		return "__Secure-admin-email-context", path
+	}
+	return otpContextCookie, path
+}
+
+func setOTPContext(ctx context.Context, w http.ResponseWriter, secret string, clear bool) {
+	name, path := otpCookieScope(ctx)
 	maxAge, expires := int(emailotp.Lifetime.Seconds()), time.Now().Add(emailotp.Lifetime)
 	if clear {
 		maxAge, expires = -1, time.Unix(1, 0)
@@ -47,9 +57,9 @@ func setOTPContext(w http.ResponseWriter, secret string, clear bool) {
 	http.SetCookie(
 		w,
 		&http.Cookie{
-			Name:        otpContextCookie,
+			Name:        name,
 			Value:       secret,
-			Path:        "/",
+			Path:        path,
 			Domain:      "",
 			Secure:      true,
 			HttpOnly:    true,
@@ -107,7 +117,7 @@ func InstallEmailAuthHandler(mux *Mux, uc emailAuthUseCase) {
 			emailAuthError(w, err)
 			return
 		}
-		setOTPContext(w, secret, false)
+		setOTPContext(r.Context(), w, secret, false)
 		writeResponse(
 			w,
 			http.StatusOK,
@@ -148,8 +158,8 @@ func InstallEmailAuthHandler(mux *Mux, uc emailAuthUseCase) {
 			emailAuthError(w, err)
 			return
 		}
-		sessions.SetCookie(w, secret, session.ExpiresAt)
-		setOTPContext(w, "", true)
+		sessions.SetCookie(r.Context(), w, secret, session.ExpiresAt)
+		setOTPContext(r.Context(), w, "", true)
 		writeResponse(w, http.StatusNoContent, nil)
 	})
 }

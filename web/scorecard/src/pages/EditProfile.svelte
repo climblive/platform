@@ -1,5 +1,4 @@
 <script lang="ts">
-  import ResetDevice from "@/components/ResetDevice.svelte";
   import type { ScorecardSession } from "@/types";
   import "@awesome.me/webawesome/dist/components/breadcrumb/breadcrumb.js";
   import "@awesome.me/webawesome/dist/components/breadcrumb-item/breadcrumb-item.js";
@@ -153,7 +152,6 @@
         competitor.scrubbedAt !== undefined || competitionState === "ENDED"}
 
       <div class="profile-page">
-        <a href="/">Your scorecards</a>
         <wa-breadcrumb>
           <wa-breadcrumb-item
             href={`/scorecards/${competitor.id}`}
@@ -168,7 +166,6 @@
           <wa-breadcrumb-item>Settings</wa-breadcrumb-item>
         </wa-breadcrumb>
 
-        <ResetDevice />
         <section aria-labelledby="profile-heading">
           <h2 id="profile-heading">Profile</h2>
           <GenericForm schema={profileSchema} submit={handleSubmit}>

@@ -20,7 +20,7 @@
   import ResultsPage from "./pages/ResultsPage.svelte";
   import Root from "./pages/Root.svelte";
   import TicketsListPage from "./pages/TicketsListPage.svelte";
-  import RegistrationDevices from "./pages/RegistrationDevices.svelte";
+  import RecoverCompetitor from "./pages/RecoverCompetitor.svelte";
 </script>
 
 <Router basepath="/admin">
@@ -108,7 +108,7 @@
     </Route>
     <Route path="/competitions/:competitionId/devices">
       {#snippet children({ params }: { params: { competitionId: string } })}
-        {#key params.competitionId}<RegistrationDevices
+        {#key params.competitionId}<TicketsListPage
             competitionId={params.competitionId}
           />{/key}
       {/snippet}
@@ -121,6 +121,15 @@
     <Route path="/competitions/:competitionId/competitors/:competitorId">
       {#snippet children({ params }: { params: { competitorId: number } })}
         <CompetitorView competitorId={Number(params.competitorId)} />
+      {/snippet}
+    </Route>
+    <Route
+      path="/competitions/:competitionId/competitors/:competitorId/recovery"
+    >
+      {#snippet children({ params }: { params: { competitorId: number } })}
+        {#key params.competitorId}<RecoverCompetitor
+            competitorId={Number(params.competitorId)}
+          />{/key}
       {/snippet}
     </Route>
   </main>

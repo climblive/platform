@@ -44,7 +44,7 @@
   };
 
   const requestCode = async () => {
-    if (busy) {
+    if (busy || auth.errorMessage) {
       return;
     }
     busy = true;
@@ -61,37 +61,35 @@
   };
 
   const verifyCode = async () => {
-    if (busy || !challenge) {
+    if (busy || auth.errorMessage || !challenge || !/^\d{6}$/.test(code)) {
       return;
     }
     busy = true;
     error = undefined;
     try {
-      if (
-        !(await auth.verifyCode({
-          email: challenge.email,
-          id: challenge.id,
-          code,
-        }))
-      ) {
-        error =
-          "Sign-in canceled. Your anonymous scorecard access has been kept on this device.";
-      }
+      await auth.verifyCode({
+        email: challenge.email,
+        id: challenge.id,
+        code,
+      });
     } catch (reason) {
       showError(reason);
     } finally {
       busy = false;
     }
   };
+
+  const back = () => {
+    if (busy) {
+      return;
+    }
+    challenge = undefined;
+    code = "";
+    error = undefined;
+  };
 </script>
 
-<p>Sign in to manage your competition on ClimbLive.</p>
-{#if auth.identity && !auth.identity.email}
-  <p>
-    Signing in replaces this device’s anonymous session. Scorecard access does
-    not transfer; an organizer may need to restore it. Results are kept.
-  </p>
-{/if}
+<h2>{challenge ? "Enter verification code" : "Sign in"}</h2>
 {#if error || auth.errorMessage}
   <wa-callout variant="warning" role="alert">
     <wa-icon slot="icon" name="triangle-exclamation"></wa-icon>
@@ -100,9 +98,13 @@
 {/if}
 {#if challenge}
   <p>
-    A six-digit code was requested for <strong>{challenge.email}</strong>. If
-    this email or existing username can receive sign-in codes, check the
-    account’s email inbox. The code expires after ten minutes.
+    {#if challenge.email.includes("@")}
+      Enter the verification code sent to <strong>{challenge.email}</strong>.
+    {:else}
+      Enter the verification code sent to the email address for <strong>
+        {challenge.email}
+      </strong>.
+    {/if}
   </p>
   <form
     onsubmit={(event) => {
@@ -110,65 +112,136 @@
       void verifyCode();
     }}
   >
-    <wa-otp-input
-      label="Sign-in code"
-      name="code"
-      autocomplete="one-time-code"
-      format="######"
-      type="numeric"
-      required
-      value={code}
-      oninput={(event: Event) => {
-        code = (event.currentTarget as WaOtpInput).value ?? "";
-      }}
-    ></wa-otp-input>
-    <wa-button type="submit" variant="brand" loading={busy} disabled={busy}>
-      Verify and sign in
-    </wa-button>
-    <wa-button
-      appearance="plain"
-      disabled={busy || resendSeconds > 0}
-      onclick={requestCode}
-    >
-      Resend code{resendSeconds > 0 ? ` (${resendSeconds}s)` : ""}
-    </wa-button>
+    <fieldset disabled={busy || !!auth.errorMessage}>
+      <wa-otp-input
+        label="Verification code"
+        size="l"
+        name="code"
+        autocomplete="one-time-code"
+        format="######"
+        type="numeric"
+        required
+        value={code}
+        oninput={(event: Event) => {
+          code = (event.currentTarget as WaOtpInput).value ?? "";
+          if (/^\d{6}$/.test(code)) {
+            void verifyCode();
+          }
+        }}
+      ></wa-otp-input>
+      <div class="actions">
+        <wa-button
+          type="submit"
+          variant="brand"
+          loading={busy}
+          disabled={busy || !/^\d{6}$/.test(code)}
+        >
+          Continue
+        </wa-button>
+      </div>
+    </fieldset>
+    <footer>
+      <wa-button
+        appearance="plain"
+        variant="brand"
+        disabled={busy}
+        onclick={back}
+      >
+        Back
+      </wa-button>
+      <wa-button
+        appearance="plain"
+        variant="brand"
+        disabled={busy || resendSeconds > 0}
+        onclick={requestCode}
+      >
+        Send new code{resendSeconds > 0 ? ` (${resendSeconds}s)` : ""}
+      </wa-button>
+    </footer>
   </form>
 {:else}
+  <p>
+    Enter your email address or existing username to receive a verification
+    code.
+  </p>
   <form
     onsubmit={(event) => {
       event.preventDefault();
       void requestCode();
     }}
   >
-    <wa-input
-      label="Email or existing username"
-      name="email"
-      type="text"
-      autocomplete="username"
-      required
-      maxlength="320"
-      value={email}
-      oninput={(event: Event) => {
-        email = (event.currentTarget as WaInput).value ?? "";
-      }}
-    ></wa-input>
-    <wa-button type="submit" variant="brand" loading={busy} disabled={busy}>
-      Sign-in
-    </wa-button>
+    <fieldset disabled={busy || !!auth.errorMessage}>
+      <wa-input
+        label="Email or existing username"
+        name="email"
+        type="text"
+        autocomplete="username"
+        required
+        maxlength="320"
+        value={email}
+        oninput={(event: Event) => {
+          email = (event.currentTarget as WaInput).value ?? "";
+        }}
+      ></wa-input>
+      <div class="actions">
+        <wa-button
+          type="submit"
+          variant="brand"
+          loading={busy}
+          disabled={busy || !!auth.errorMessage}
+        >
+          Sign-in
+        </wa-button>
+      </div>
+    </fieldset>
   </form>
 {/if}
 
 <style>
-  form {
+  h2 {
+    margin: 0 0 var(--wa-space-s);
+    font-size: var(--wa-font-size-xl);
+  }
+  p {
+    margin: 0 0 var(--wa-space-l);
+  }
+  strong {
+    overflow-wrap: anywhere;
+  }
+  wa-callout {
+    margin-block-start: var(--wa-space-m);
+    margin-block-end: var(--wa-space-m);
+  }
+  fieldset {
+    margin: 0;
+    min-width: 0;
     display: flex;
     flex-direction: column;
-    align-items: flex-start;
     gap: var(--wa-space-m);
   }
   wa-input {
     width: 100%;
   }
+  wa-otp-input::part(label) {
+    display: none;
+  }
   wa-otp-input::part(segments) {
-    flex-wrap: wrap;
+    align-self: stretch;
+  }
+  wa-otp-input::part(segment) {
+    flex: 1;
+    min-width: 0;
+  }
+  .actions {
+    display: grid;
+  }
+  footer {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--wa-space-xs);
+    margin-block-start: var(--wa-space-s);
+  }
+  footer wa-button::part(base) {
+    padding-inline: 0;
   }
 </style>

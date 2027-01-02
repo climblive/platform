@@ -1,12 +1,93 @@
 # Authentication rollout
 
-**Current cutover: PR 10.** Earlier PR sections describe historical deployment
+**Current cutover: PR 11.** Earlier PR sections describe historical deployment
 steps. PR 08 below supersedes the Cognito bridge/callback and optional SMTP setup;
 neither is part of the current application. Keep the manual verified-email import
 and exact-membership review as mandatory operational gates.
 
+Current admin UI refinements supersede the manual QR controls described in the
+historical sections below. The admin no longer offers manual dynamic registration,
+and `POST /api/competitions/{id}/registration` has been removed. The kiosk SSE
+endpoint and recipient exchange/completion endpoints remain available. Recovery
+now has a separate three-step "Restore access" page: review the shared scorecard
+preview with neutral identity-verification guidance, have the competitor scan the
+automatically generated QR, then see access restored automatically. Tapping a valid
+QR copies its link; tapping an expired, grayscale QR generates another. There are
+no Copy as link or Done buttons. `COMPETITOR_ACCESS_UPDATED` carries only the
+competitor ID and a granted/revoked flag, never emails or identity IDs. It refreshes
+the authenticated association list and advances the recovery flow after a grant.
+
+Admin requests use `/admin/api` and a host-only `__Secure-admin-session` cookie
+with `Path=/admin`, `Secure`, `HttpOnly` and `SameSite=Strict`. Its email challenge
+context has the same path and a separate cookie name. Scorecard/kiosk requests
+remain under `/api` with `__Host-session` at `/`. The backend selects the cookie
+scope at the mount, never by cookie ordering or a client-supplied header. Login,
+logout and renewal affect only that scope. Existing root sessions are not copied
+to admin: organizers must sign in once to establish the isolated admin cookie.
+Anonymous scorecards no longer block admin sign-in or require device reset.
+Admin sign-in is contained in a Web Awesome card without breadcrumbs.
+Verification-code entry uses a heading, recipient, six square code boxes and a full-width
+Continue action. Back returns to the retained email or username, and Send new code
+observes the resend countdown. Delivery uses neither a callout nor a toast.
+Cookie paths separate sessions, not same-origin JavaScript security boundaries;
+exact-origin request checks and authorization still apply to both API mounts.
+
+All printed tickets, including used tickets, open the same light-mode preview in
+a light-dismissible dialog. The paper scales to fit narrow dialog bodies while
+the surrounding dialog retains the chosen theme. Printed instructions use the
+registration code and a handwritten horizontal "Scan me!" hint on the bottom row.
+Ticket width, typography and 80-pixel QR match the pre-authentication-stack layout. Branded QR
+codes reserve only a 14% center square around a 12% logo.
+
+All app views use the shared `AppHeader`, including sign-in, pairing and scoreboard.
+Kiosk views have no breadcrumbs. Fullscreen presents only the kiosk content,
+excluding the top-level header; leaving fullscreen restores the normal header.
+`Logo`/`FullLogo` has named small, medium, large and extra-large sizes; headers use
+medium. Page headings and breadcrumbs follow the admin layout. The device action
+in the scorecard header lets anonymous identities open
+the reset page with the shared `ScorecardPreview` list, while verified accounts
+use a simple sign-out confirmation dialog. Reset and Cancel stack at full width.
+Reset first becomes "Press again to confirm" and only the second press resets the
+device; cancelling leaves access unchanged. There is no checkbox, PIN or confirmation dialog. Device reset is not a
+scorecard setting. Registration and recovery identify verified accounts with a
+neutral "Linking registration to" callout. Recipient recovery shows the shared
+scorecard preview without navigating to it before explicit confirmation, without
+an additional confirmation callout.
+
+Splash screens cover the full viewport, including the header. Scorecard settings
+and share actions live in the top bar; the compact content header shows the
+competitor name and category, with height measured to accommodate wrapped text.
+Scorecard previews give the name/category row extra line height. Reset has no
+"Reset this device?" heading. Invalid-ticket code entry reports only that the
+ticket is invalid or already claimed.
+
+Scorecard home always has a Scorecards heading and an explicit empty state, with
+the admin link near the bottom. Account sign-out/reset actions are omitted from
+actual scorecards, but remain available on home and profile pages. Sign-in cards
+have no shadow. Kiosk setup frames only the code, leaving its label outside.
+
+Printed and rotating-QR registration share the same page and form. Known existing
+registrations show a callout instead of the form, including explicit
+`already_registered` API conflicts. Uncertain submission failures use a toast.
+Invalid printed codes show a callout beside the code entry without leaving it.
+
+Kiosk setup flows from the top and shows the shared header, framed pairing code and neutral admin setup
+instructions, without a progress indicator. Fullscreen and Close kiosk controls sit together below the QR.
+The page fits the viewport without vertical scrolling, shrinking the QR to the
+available height on short/landscape screens. Close-kiosk copy is plain dialog text.
+Any session can pair, including verified accounts and sessions with scorecards.
+Pairing issuance allows consecutive codes within a 60-code hourly IP budget.
+Closing a kiosk revokes its registration-granter access and clears pairing state,
+not the session or personal scorecard access. Organizer approval can re-pair it.
+
 Implementation follows `ClimbLive-Auth-Plan.md` in eleven dependent PRs, rooted in
 `origin/master` at `56fa1e69a`.
+
+Master's migration 53 stores point deductions as integer tenths. Auth migrations
+now occupy versions 54–60. If any earlier auth revision was applied, including
+versions 54–60 that created separate user/identity mapping tables, reconcile that
+database's schema and Goose history before deploying this revision. Do not replay
+edited migrations or assume equal version numbers imply compatible schemas.
 
 ## Confirmed decisions
 
@@ -352,7 +433,7 @@ Unused printed eight-digit links and manual entry still work for registration.
 - The secondary **Device options → Reset this device** action warns about anonymous
   access loss, revokes the active session, and clears its cookie without deleting
   competitors or results. Named sessions are also signed out. Admin email sign-in
-  warns before replacing anonymous scorecard access; it does not transfer roles.
+  blocks sign-in until the anonymous device is explicitly reset; it does not transfer roles.
 
 Competition transfer snapshots the competitor associations while holding the same
 competition lock as claims, then restores them transactionally with the tickets and
@@ -760,12 +841,16 @@ to avoid stranding those users or creating conflicting identities. Resolve impor
 conflicts manually; do not merge identities or manufacture verified addresses.
 
 Anonymous identities are never upgraded, merged, or granted the named identity's
-roles. The admin warns about access loss and requires confirmation before verifying
-when the current anonymous identity has scorecards. Cancel keeps that session.
+roles. The admin blocks sign-in while an anonymous session exists and offers an
+explicit, confirmed device reset. Cancel keeps that session. Six-digit code entry
+submits automatically, with `autocomplete="one-time-code"` for supported clients.
 Success always creates a new session ID/secret, revokes the replaced session in the
 same transaction, and invalidates its outstanding completion tokens. Existing
 competitors, results, old associations, and other devices' sessions are untouched.
 Named-account switching shows the current verified email and can be canceled.
+Sign-in emails include one top-level `OTP-Token` header with the six-digit code and
+the canonical, configured `APP_ORIGIN`, following `draft-goto-otp-token-01`.
+This remains an emerging draft; mail-client autofill support is not guaranteed.
 Remote organizer invitation acceptance still requires a verified-email identity and
 assigns only the explicitly invited organizer through the centralized role assigner.
 
@@ -909,6 +994,15 @@ verified-email import, exact-membership review and between-competitions cutover
 requirements still apply. This draft targets PR 08 in the native GitHub stack.
 
 ## PR 10: session-bound registration devices
+
+The admin Registrations page groups Kiosks, Printed tickets and Dynamic registration
+under one shared capacity indicator. Pairing is explicit through Add kiosk, with
+warnings within five minutes of the final category cutoff and after registration
+or kiosk access ends. Kiosk access expiry still includes the configured grace period;
+the warning does not extend registration. The legacy `/devices` admin route remains
+an alias for the consolidated page. Recovery lives under competitor Access, with an
+always-visible association table. Recovery/manual registration dialogs offer copy
+links and remaining-lifetime indicators, without changing token lifetimes or APIs.
 
 Deploy API, admin and scorecard assets together after additive migration 60. This
 layer adds device pairing and scoped RegistrationGranter associations; it does not
@@ -1054,3 +1148,162 @@ keys/cookies/origins, verified-email import and exact-membership review, control
 mail delivery and the between-competitions cutover as explicit operational gates.
 No production/AWS/mail access was used. These real-device/labs gates remain
 **pending**. This draft targets PR 09 in the native GitHub stack.
+
+## PR 11: unattended rotating registration
+
+The kiosk uses a light, vertically centered layout. Connection badges sit beside
+the competition name; reconnecting/offline states hide only the QR. Rotation has
+no animation. The QR logo covers a much smaller central area so surrounding dots
+remain available. Supported browsers are asked for a screen wake lock, reacquired
+when visible and released on exit; the OS/browser may refuse it. After pairing,
+fullscreen is suggested and remains available below the QR outside fullscreen.
+Close kiosk and Pair again revoke the dedicated session through ordinary logout
+before fresh setup, so its previous pairing cannot issue more grants. Previously
+exchanged recipient completions retain their documented lifetime.
+
+Deploy API and all frontend assets together after PR 10/migration 60. No additional
+migration, secret, duration setting, token table, reservation or redemption tracking
+is introduced. Keep all eleven dependent layers separately reviewable/deployable.
+This final layer supersedes PR 10's manual-only kiosk, not the organizer's manual
+registration QR or static/manual competitor recovery. Judge roles, passkeys,
+identity transfers/merging and cloud/provider decommissioning are out of scope.
+
+### Stream contract and authoritative checks
+
+`GET /api/competitions/{id}/registration/stream` is a same-origin, cookie-authenticated
+EventSource connection. There are no URL credentials, bearer headers, cross-origin
+cookies or Last-Event-ID replay semantics. The existing exact-Origin/Fetch Metadata
+checks apply. A public GET cannot create a session or authorize a kiosk. The browser
+automatically supplies the host-only Secure/HttpOnly/Strict cookie after frontend
+load; never put personal organizer credentials on the unattended device.
+
+An authorized connection receives an `event: grant` immediately, then every **five
+seconds**, containing the existing `{token, expiresAt}` response. Each is the same
+typed REGISTRATION operation as PR 09: a reusable **30-second** original, exchanged
+by independent recipients into their own session-bound **15-minute** completion.
+Previous QR codes remain cryptographically valid to their expiry. Rotation/closing
+does not revoke them. Exchange does not reserve a place, send a per-recipient
+notification, consume a token or persist a grant. The rotating producer generates
+tokens only for an active stream. The shared 500-registered-competitor limit,
+time/category constraints and one-competitor-per-identity uniqueness remain checked
+atomically at submission;
+unused printed tickets still reserve nothing.
+
+Before **every** issuance, including the first, the use case locks/reloads the current
+issuing SessionID from the database, checks its identity, expiry and revocation,
+loads the competition and derives its trusted scope through `Scope()`. The authorizer
+reads current roles without re-fetching the hierarchy. Delegated expiry, current
+category end/grace/removal, archival, transfer and role revocation are authoritative,
+not cached from connection authentication. The session lock prevents concurrent
+logout from committing while that issuance is in progress. No session renewal is
+performed inside the stream. Revocation/invalidity stops issuance at the next check
+(normally within five seconds) and emits `event: stopped` if the connection is still
+writable. Initial failures return the ordinary non-200 API response. Cancellation,
+write/flush errors and deadline expiry terminate the loop and stop its ticker.
+Issuance uses a context-bound database transaction, including pool acquisition, so
+disconnect/deadline cancellation cannot leave an uncancellable transaction wait.
+
+Already issued originals/completions do **not** re-check issuer authorization at
+exchange/completion and retain their expiry windows after device/role revocation.
+Recipient session and current transactional business constraints still apply. To
+stop an outstanding completion immediately, revoke its recipient session, not merely
+the kiosk role. A photographed/forwarded QR can be used remotely during its window;
+physical placement/control is an organizer responsibility, not proof of location.
+
+### Unattended UI and renewal
+
+Use `/kiosk` on a dedicated browser/profile. Its pairing code is created after
+session checks; approve/name it from the organizer's own phone, then leave the page open.
+The active page shows the competition, ClimbLive logo, connection state and QR code.
+It resumes via its independent cookie after restart. Never sign in as the organizer
+on that browser. Existing personal sessions are rejected rather than converted;
+personal anonymous access requires explicit PIN-confirmed reset, and verified
+accounts require sign-out. Neither happens automatically. Naming/revocation remain
+available under the competition's Tickets → Manage registration kiosks.
+
+The paired page opens SSE automatically and uses the same QR URL/presentation and
+fragment recipient forms as dynamic registration. It clears the QR immediately on a
+reported disconnection, offline/page-hide/visibility change or terminal event. It
+also clears/reconnects if no fresh grant arrives for ten seconds, checks the displayed
+expiry every 250ms, and discards malformed/already-expired events. Resume opens a
+fresh connection, never restores a cached QR. Native EventSource reconnect handles
+network loss/normal stream closure; a closed/error connection retries after three
+seconds. Revoked devices show no QR. Unmount closes the source and removes timers
+and lifecycle listeners. Tokens exist only in transient memory/QR fragments, not
+TanStack query keys/caches, persistent browser storage or telemetry.
+
+Streams have **no fixed lifetime**; the former five-minute context timeout caused
+the regular disconnections and has been removed. The request context, network
+write failures, and current session/permission checks still stop the stream.
+Reconnects and the three-second shared status query use ordinary authenticated
+same-origin requests, allowing middleware to renew the database expiry **and
+Set-Cookie together before headers are flushed**. Never call renewing session resolution inside a stream: HTTP
+headers cannot deliver a renewed cookie after streaming starts. The seven-day named
+and 365-day anonymous sliding policies and 24-hour renewal interval are unchanged.
+
+### HTTP server, deployment and proxy requirements
+
+The global 30-second http.Server WriteTimeout remains for ordinary requests. SSE
+uses ResponseController to replace it with a fresh **ten-second write deadline**
+before each event and flush, so streams survive beyond 30 seconds but a blocked
+slow-client write cannot wait forever. The access-log wrapper exposes Unwrap and
+FlushError, preserving deadlines and flush failures instead of hiding/panicking on
+unsupported writers. Long successful SSE requests are not slow-request warnings.
+The handler uses no producer goroutine, event queue or per-recipient channel.
+
+Responses set `Content-Type: text/event-stream`, `Cache-Control: no-store` and
+`X-Accel-Buffering: no`, and flush every event immediately. Current deployment serves
+TLS directly from the API; **any** future reverse proxy/CDN/load balancer must:
+
+- Disable response buffering, caching, transformations/compression buffering and
+  request/body capture for this path; preserve streaming flushes and Set-Cookie.
+- Permit long-lived upstream responses without a periodic total-duration limit, and an idle timeout comfortably
+  above the five-second event cadence. Forward client disconnects promptly and
+  drain/close connections during deploys rather than orphaning upstream work.
+- Preserve host/origin/Fetch Metadata and same-origin `/api` routing. Do not enable
+  credentialed cross-origin SSE or trust arbitrary forwarded IP headers. PR 08's
+  trusted-transport/IP policy still applies to pairing and OTP limits.
+- Keep session/grant signing configuration and the authoritative database shared
+  across instances; reconnects need no sticky sessions or replay store. Validate
+  immediate/periodic delivery and cleanup through the **actual** deployed path.
+
+Never log cookies, event payloads, pairing codes, grant/completion JSON or fragment
+URLs. Keep request-body/event capture, session replay and credential-bearing traces
+disabled. Access logging retains request metadata (including paths/status/duration),
+not event contents.
+Do not capture live kiosk QR screenshots for operational tickets.
+
+### Final end-to-end rollout gates
+
+Automated coverage includes immediate/five-second rotation, independent old-token
+validity, continued rotation past ten minutes, caller deadlines, cancellation and write/flush propagation, wrapper
+capabilities, session/permission/delegation/lifecycle invalidation with mock repositories,
+unauthenticated/wrong-competition denial and a real HTTP stream beyond 30 seconds.
+Offline fixtures cover stale/expired display removal, network errors, retry, page
+resume, paired-session reload and revocation cleanup. The disposable cross-browser
+suite exercises actual pairing, cookie EventSource rotation beyond the server timeout,
+and independent standard/basic browser completions from a single displayed original
+after issuer revocation. These are local automated browsers, not physical devices.
+
+Before labs and again before production, an authorized operator must verify:
+
+1. The authoritative manual verified-email import, exact privileged memberships,
+   separate environment databases/keys/cookies/origins, required SMTP/OTP/grant
+   provisioning and controlled provider delivery from earlier layers. Do not rerun
+   privilege backfill as ongoing synchronization. Deploy between competitions.
+2. Printed registration, anonymous scoring/restart, named email sign-in/switching,
+   manual recovery, invitation/management scopes and the 500-person shared-capacity
+   behavior together with the complete kiosk path.
+3. An actual iPad/kiosk and separate organizer phone: approval/naming, independent
+   organizer logout, browser restart, session renewal, remote role/session revocation,
+   lifecycle shortening/removal, competition transfer and re-pair/reset recovery.
+4. Multiple actual phones scanning the **same** original using real camera/Strict
+   external navigation; independent completions after rotation/original expiry,
+   completion rejection after recipient logout and cancellation/rescan behavior.
+5. Real gym Wi-Fi/NAT/proxy behavior: immediate and five-second delivery, operation
+   beyond 30 seconds and five minutes without forced reconnects, offline/wake/tab-resume removal of
+   stale codes, slow-client timeout, deploy draining and bounded connection cleanup.
+
+These physical-camera/device, gym-network, live-provider, imported-account and
+labs/production gates remain **pending**. No production/AWS/mail access or infra
+decommissioning was performed. PR 11 targets PR 10 in the native GitHub stack.

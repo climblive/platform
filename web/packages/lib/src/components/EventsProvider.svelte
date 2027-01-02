@@ -3,6 +3,7 @@
   import { SvelteMap } from "svelte/reactivity";
   import type { EventFilter } from "../models";
   import { base64UrlEncode } from "../utils";
+  import { ApiClient } from "../Api";
 
   const [get, set] = createContext<EventsClient>();
 
@@ -42,7 +43,7 @@
 
         const connect = () => {
           eventSource = new EventSource(
-            `/api/events?f=${base64UrlEncode(JSON.stringify(this.#filters))}`,
+            `${ApiClient.baseURL}/events?f=${base64UrlEncode(JSON.stringify(this.#filters))}`,
           );
 
           eventSource.onopen = () => {

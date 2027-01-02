@@ -25,7 +25,6 @@ type deviceRepository interface {
 	GetSessionByID(context.Context, domain.Transaction, domain.SessionID) (domain.Session, error)
 	GetIdentity(context.Context, domain.Transaction, domain.IdentityID) (domain.Identity, error)
 	InsertIdentity(context.Context, domain.Transaction, domain.Identity) error
-	HasPersonalAccess(context.Context, domain.Transaction, domain.IdentityID) (bool, error)
 	GetDevicePairing(context.Context, domain.Transaction, domain.SessionID) (domain.DevicePairing, error)
 	FindDevicePairing(context.Context, domain.Transaction, [32]byte) (domain.DevicePairing, error)
 	InsertDevicePairing(context.Context, domain.Transaction, domain.DevicePairing) error
@@ -93,21 +92,6 @@ func (uc *DeviceUseCase) activeSession(ctx context.Context, tx domain.Transactio
 	return session, nil
 }
 
-func (uc *DeviceUseCase) dedicated(ctx context.Context, tx domain.Transaction, session domain.Session) error {
-	identity, err := uc.Repo.GetIdentity(ctx, tx, session.IdentityID)
-	if err != nil {
-		return errors.Wrap(err, 0)
-	}
-	personal, err := uc.Repo.HasPersonalAccess(ctx, tx, identity.ID)
-	if err != nil {
-		return errors.Wrap(err, 0)
-	}
-	if identity.Email != "" || personal {
-		return errors.Wrap(domain.ErrDedicatedDeviceRequired, 0)
-	}
-	return nil
-}
-
 func (uc *DeviceUseCase) Start(ctx context.Context, previous string, ip netip.Addr) (domain.PairingCode, domain.Session, string, error) {
 	if !ip.IsValid() {
 		return domain.PairingCode{}, domain.Session{}, "", errors.Wrap(domain.ErrInvalidData, 0)
@@ -132,8 +116,8 @@ func (uc *DeviceUseCase) Start(ctx context.Context, previous string, ip netip.Ad
 			"pairing-issue-ip",
 			ip.Unmap().String(),
 		),
-		10,
-		time.Minute,
+		60,
+		0,
 	); err != nil {
 		return domain.PairingCode{}, domain.Session{}, "", err
 	}
@@ -142,10 +126,7 @@ func (uc *DeviceUseCase) Start(ctx context.Context, previous string, ip netip.Ad
 	if current.ID != (domain.SessionID{}) {
 		pairing, err = uc.Repo.GetDevicePairing(ctx, tx, current.ID)
 		if errors.Is(err, domain.ErrNotFound) {
-			return domain.PairingCode{}, domain.Session{}, "", errors.Wrap(
-				domain.ErrDedicatedDeviceRequired,
-				0,
-			)
+			pairing, err = domain.DevicePairing{}, nil
 		}
 		if err != nil {
 			return domain.PairingCode{}, domain.Session{}, "", errors.Wrap(err, 0)
@@ -154,12 +135,9 @@ func (uc *DeviceUseCase) Start(ctx context.Context, previous string, ip netip.Ad
 		if err != nil {
 			return domain.PairingCode{}, domain.Session{}, "", err
 		}
-		if err := uc.dedicated(ctx, tx, current); err != nil {
-			return domain.PairingCode{}, domain.Session{}, "", err
-		}
 		if !pairing.ConsumedAt.IsZero() {
 			return domain.PairingCode{}, domain.Session{}, "", errors.Wrap(
-				domain.ErrDedicatedDeviceRequired,
+				domain.ErrBadState,
 				0,
 			)
 		}
@@ -280,9 +258,6 @@ func (uc *DeviceUseCase) Approve(ctx context.Context, competitionID domain.Compe
 	if err != nil {
 		return err
 	}
-	if err := uc.dedicated(ctx, tx, session); err != nil {
-		return err
-	}
 	approver, err := uc.activeSession(ctx, tx, auth.SessionID, auth.Identity.ID)
 	if err != nil {
 		return err
@@ -344,16 +319,60 @@ func (uc *DeviceUseCase) Status(ctx context.Context) (domain.PairingStatus, erro
 	if err != nil {
 		return domain.PairingStatus{}, errors.Wrap(err, 0)
 	}
-	if len(devices) > 0 {
-		device := devices[0]
-		competition, err := uc.Repo.GetCompetition(ctx, nil, device.CompetitionID)
-		if err != nil {
-			return domain.PairingStatus{}, errors.Wrap(err, 0)
+	if !pairing.ConsumedAt.IsZero() {
+		for _, device := range devices {
+			competition, err := uc.Repo.GetCompetition(ctx, nil, device.CompetitionID)
+			if err != nil {
+				return domain.PairingStatus{}, errors.Wrap(err, 0)
+			}
+			describeRegistrationDevice(&device, competition)
+			status.Device = &device
+			if device.Active {
+				break
+			}
 		}
-		describeRegistrationDevice(&device, competition)
-		status.Device = &device
 	}
 	return status, nil
+}
+
+func (uc *DeviceUseCase) Stop(ctx context.Context) error {
+	auth, err := uc.Authorizer.GetAuthentication(ctx)
+	if err != nil {
+		return errors.Wrap(err, 0)
+	}
+	tx, err := uc.Repo.Begin()
+	if err != nil {
+		return errors.Wrap(err, 0)
+	}
+	defer tx.Rollback()
+	session, err := uc.activeSession(ctx, tx, auth.SessionID, auth.Identity.ID)
+	if err != nil {
+		return err
+	}
+	pairing, err := uc.Repo.GetDevicePairing(ctx, tx, session.ID)
+	if err != nil {
+		return errors.Wrap(err, 0)
+	}
+	devices, err := uc.Repo.GetSessionRegistrationDevices(ctx, tx, session.ID)
+	if err != nil {
+		return errors.Wrap(err, 0)
+	}
+	for _, device := range devices {
+		if err := uc.Repo.RevokeRegistrationDevice(ctx, tx, session.IdentityID, device.CompetitionID); err != nil {
+			return errors.Wrap(err, 0)
+		}
+	}
+	pairing.ConsumedAt, pairing.ExpiresAt = time.Time{}, time.Now().UTC()
+	if err := uc.Repo.UpdateDevicePairing(ctx, tx, pairing); err != nil {
+		return errors.Wrap(err, 0)
+	}
+	if !time.Now().Before(session.ExpiresAt) {
+		return errors.Wrap(domain.ErrNotAuthenticated, 0)
+	}
+	if err := tx.Commit(); err != nil {
+		return errors.Wrap(err, 0)
+	}
+	return nil
 }
 
 func (uc *DeviceUseCase) List(ctx context.Context, competitionID domain.CompetitionID) ([]domain.RegistrationDevice, error) {

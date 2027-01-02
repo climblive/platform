@@ -1,6 +1,7 @@
 package repository
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"time"
@@ -52,6 +53,14 @@ func (d *Database) Begin() (domain.Transaction, error) {
 	return &transaction{
 		tx: tx,
 	}, nil
+}
+
+func (d *Database) BeginContext(ctx context.Context) (domain.Transaction, error) {
+	tx, err := d.Handle.BeginTx(ctx, nil)
+	if err != nil {
+		return nil, errors.Wrap(err, 0)
+	}
+	return &transaction{tx: tx}, nil
 }
 
 func (d *Database) WithTx(tx domain.Transaction) *database.Queries {

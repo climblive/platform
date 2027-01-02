@@ -55,11 +55,15 @@
 <style>
   .splash-screen,
   .spinner-screen {
+    position: fixed;
+    inset: 0;
+    z-index: 1000;
     width: 100%;
-    height: 100vh;
+    height: 100dvh;
     display: flex;
     align-items: center;
     justify-content: center;
+    background: var(--wa-color-surface-default);
   }
 
   .splash-screen {

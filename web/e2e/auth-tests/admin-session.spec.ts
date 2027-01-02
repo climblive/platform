@@ -1,5 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import { scorecardCompetitor } from "../scripts/www-sample-data.mjs";
+import {
+  scorecardCompetitor,
+  competition,
+  categories,
+} from "../scripts/www-sample-data.mjs";
 
 const identity = {
   id: "00000000-0000-4000-8000-000000000001",
@@ -18,17 +22,18 @@ async function mockAuthentication(
   await page.route("http://localhost:4174/admin", (route) =>
     route.fulfill({ status: 308, headers: { Location: "/admin/" } }),
   );
-  let active = initial !== "none";
+  let active = initial === "named";
   let named = initial === "named";
   let codes = 0;
   let verifications = 0;
   let challenge = "";
-  if (active) {
+  if (initial !== "none") {
     await page.context().addCookies([
       {
-        name: "__Host-session",
+        name: active ? "__Secure-admin-session" : "__Host-session",
         value: secret,
-        url: "https://localhost:4174/",
+        domain: "localhost",
+        path: active ? "/admin" : "/",
         secure: true,
         httpOnly: true,
         sameSite: "Strict",
@@ -46,7 +51,8 @@ async function mockAuthentication(
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const headers = await request.allHeaders();
-    const path = new URL(request.url()).pathname;
+    expect(new URL(request.url()).pathname).toMatch(/^\/admin\/api\//);
+    const path = new URL(request.url()).pathname.replace(/^\/admin/, "");
     expect(headers.authorization).toBeUndefined();
     if (path === "/api/auth/email/code") {
       codes++;
@@ -66,7 +72,7 @@ async function mockAuthentication(
           resendAt: new Date(now + 60_000).toISOString(),
         },
         headers: {
-          "Set-Cookie": `__Host-email-context=${browserSecret}; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=600`,
+          "Set-Cookie": `__Secure-admin-email-context=${browserSecret}; Secure; HttpOnly; SameSite=Strict; Path=/admin; Max-Age=600`,
         },
       });
     } else if (path === "/api/auth/email/verify") {
@@ -77,7 +83,9 @@ async function mockAuthentication(
         id: challenge,
         code: "000123",
       });
-      expect(headers.cookie).toContain(`__Host-email-context=${browserSecret}`);
+      expect(headers.cookie).toContain(
+        `__Secure-admin-email-context=${browserSecret}`,
+      );
       if (failure === "verify") {
         await route.fulfill({ status: 401, json: { code: "invalid_code" } });
         return;
@@ -87,12 +95,12 @@ async function mockAuthentication(
       await route.fulfill({
         status: 204,
         headers: {
-          "Set-Cookie": `__Host-session=${secret}; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=604800`,
+          "Set-Cookie": `__Secure-admin-session=${secret}; Secure; HttpOnly; SameSite=Strict; Path=/admin; Max-Age=604800`,
         },
       });
     } else if (path === "/api/auth/identity") {
       if (active) {
-        expect(headers.cookie).toContain(`__Host-session=${secret}`);
+        expect(headers.cookie).toContain(`__Secure-admin-session=${secret}`);
         await route.fulfill({
           json: named
             ? identity
@@ -103,15 +111,19 @@ async function mockAuthentication(
       }
     } else if (path === "/api/scorecards") {
       await route.fulfill({ json: [scorecardCompetitor] });
+    } else if (path === `/api/competitions/${competition.id}`) {
+      await route.fulfill({ json: competition });
+    } else if (path === `/api/competitions/${competition.id}/categories`) {
+      await route.fulfill({ json: categories });
     } else if (path === "/api/auth/logout") {
       expect(request.method()).toBe("POST");
-      expect(headers.cookie).toContain(`__Host-session=${secret}`);
+      expect(headers.cookie).toContain(`__Secure-admin-session=${secret}`);
       active = false;
       await route.fulfill({
         status: 204,
         headers: {
           "Set-Cookie":
-            "__Host-session=; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=0",
+            "__Secure-admin-session=; Secure; HttpOnly; SameSite=Strict; Path=/admin; Max-Age=0",
         },
       });
     } else if (path === "/api/identities/self") {
@@ -137,18 +149,26 @@ async function requestCode(page: Page, login = identity.email) {
     .getByRole("textbox", { name: "Email or existing username *", exact: true })
     .fill(login);
   await page.getByRole("button", { name: "Sign-in", exact: true }).click();
-  await expect(page.getByText(/A six-digit code was requested/)).toContainText(
-    login,
-  );
+  await expect(
+    page.getByRole("heading", { name: "Enter verification code", exact: true }),
+  ).toBeVisible();
+  await expect(page.locator("main p strong")).toHaveText(login);
+  await expect(page.locator("main > wa-card")).toHaveCSS("box-shadow", "none");
+  await expect(page.locator("wa-breadcrumb")).toHaveCount(0);
+  const boxes = page
+    .locator("wa-card wa-otp-input")
+    .locator('[part="segment"]');
+  await expect(boxes).toHaveCount(6);
+  for (const box of await boxes.all()) {
+    const bounds = await box.boundingBox();
+    expect(Math.abs(bounds!.width - bounds!.height)).toBeLessThan(1);
+  }
 }
 
 async function verifyCode(page: Page) {
   await page
-    .getByRole("textbox", { name: "Sign-in code *", exact: true })
+    .getByRole("textbox", { name: "Verification code *", exact: true })
     .fill("000123");
-  await page
-    .getByRole("button", { name: "Verify and sign in", exact: true })
-    .click();
 }
 
 test("email code establishes cookies; logout cannot silently recreate a session", async ({
@@ -180,20 +200,21 @@ test("email code establishes cookies; logout cannot silently recreate a session"
   expect(calls.verifications()).toBe(1);
 });
 
-test("canceling account replacement preserves anonymous competitor access", async ({
+test("anonymous scorecard access does not block the separate admin sign-in", async ({
   page,
 }) => {
   const calls = await mockAuthentication(page, "anonymous");
-  await requestCode(page);
-  await expect(page.getByText(/Scorecard access/)).toBeVisible();
-  page.once("dialog", async (dialog) => {
-    expect(dialog.message()).toContain("scorecard access will not transfer");
-    await dialog.dismiss();
-  });
-  await verifyCode(page);
-  await expect(page.getByRole("alert")).toHaveText(
-    /anonymous scorecard access has been kept/,
-  );
+  await page.goto("/admin/");
+  await expect(
+    page.getByRole("textbox", {
+      name: "Email or existing username *",
+      exact: true,
+    }),
+  ).toBeEnabled();
+  await expect(
+    page.getByRole("button", { name: "Reset device", exact: true }),
+  ).toHaveCount(0);
+  expect(calls.codes()).toBe(0);
   expect(calls.verifications()).toBe(0);
   expect(
     (await page.context().cookies()).some(
@@ -202,19 +223,44 @@ test("canceling account replacement preserves anonymous competitor access", asyn
   ).toBe(true);
 });
 
-test("confirmed anonymous replacement requires verification", async ({
+test("admin sign-in and logout preserve the root scorecard session", async ({
   page,
 }) => {
   const calls = await mockAuthentication(page, "anonymous");
   await requestCode(page);
-  page.once("dialog", async (dialog) => {
-    await dialog.accept();
-  });
+  await expect(page.locator("wa-callout")).toHaveCount(0);
+  await expect(page.locator("wa-toast-item")).toHaveCount(0);
   await verifyCode(page);
   await expect(
     page.getByRole("button", { name: "Account profile" }),
   ).toBeVisible();
   expect(calls.verifications()).toBe(1);
+  const rootCookies = await page
+    .context()
+    .cookies("http://localhost:4174/api/auth/identity");
+  expect(
+    rootCookies.some(
+      (cookie) => cookie.name === "__Host-session" && cookie.value === secret,
+    ),
+  ).toBe(true);
+  expect(
+    rootCookies.some((cookie) => cookie.name === "__Secure-admin-session"),
+  ).toBe(false);
+  await page.getByRole("button", { name: "Account profile" }).click();
+  await page.getByRole("button", { name: "Sign out", exact: true }).click();
+  await expect(
+    page.getByRole("button", { name: "Sign-in", exact: true }),
+  ).toBeVisible();
+  expect(
+    (await page.context().cookies()).some(
+      (cookie) => cookie.name === "__Host-session" && cookie.value === secret,
+    ),
+  ).toBe(true);
+  expect(
+    (await page.context().cookies()).some(
+      (cookie) => cookie.name === "__Secure-admin-session",
+    ),
+  ).toBe(false);
 });
 
 test("another named account requires signing out first", async ({ page }) => {
@@ -238,14 +284,18 @@ test("resending observes the countdown and changes the challenge", async ({
   await page.clock.install();
   await requestCode(page);
   await expect(
-    page.getByRole("button", { name: /Resend code/ }),
+    page.getByRole("button", { name: /Send new code/ }),
   ).toBeDisabled();
+  await expect(page.locator("wa-callout")).toHaveCount(0);
   await page.clock.fastForward(61_000);
-  await page.getByRole("button", { name: "Resend code", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Send new code", exact: true })
+    .click();
   await expect.poll(calls.codes).toBe(2);
   await expect(
-    page.getByRole("button", { name: /Resend code/ }),
+    page.getByRole("button", { name: /Send new code/ }),
   ).toBeDisabled();
+  await expect(page.locator("main p strong")).toHaveText(identity.email);
   await verifyCode(page);
   await expect(
     page.getByRole("button", { name: "Account profile" }),
@@ -264,9 +314,21 @@ test("wrong or expired code gives safe feedback without a session", async ({
   expect(calls.verifications()).toBe(1);
   expect(
     (await page.context().cookies()).filter(
-      ({ name }) => name === "__Host-session",
+      ({ name }) => name === "__Secure-admin-session",
     ),
   ).toHaveLength(0);
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await expect(
+    page.getByRole("textbox", {
+      name: "Email or existing username *",
+      exact: true,
+    }),
+  ).toHaveValue(identity.email);
+  await expect(page.getByRole("alert")).toHaveCount(0);
+  await expect(
+    page.getByRole("button", { name: "Continue", exact: true }),
+  ).toHaveCount(0);
+  expect(calls.codes()).toBe(1);
 });
 
 for (const failure of ["code", "rate"] as const) {
@@ -288,7 +350,7 @@ for (const failure of ["code", "rate"] as const) {
         : /Email delivery is unavailable/,
     );
     await expect(
-      page.getByRole("textbox", { name: "Sign-in code *", exact: true }),
+      page.getByRole("textbox", { name: "Verification code *", exact: true }),
     ).toHaveCount(0);
   });
 }

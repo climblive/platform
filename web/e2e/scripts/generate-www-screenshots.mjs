@@ -68,7 +68,10 @@ try {
   ]);
 
   await context.route("**/api/**", async (route) => {
-    const path = new URL(route.request().url()).pathname;
+    const path = new URL(route.request().url()).pathname.replace(
+      /^\/admin(?=\/api\/)/,
+      "",
+    );
     if (!responses.has(path)) {
       throw new Error(`Unexpected screenshot API request: ${path}`);
     }
@@ -83,6 +86,11 @@ try {
     await page.clock.setFixedTime(now);
     await page.goto(url);
     await ready(page);
+    await page.waitForFunction(() =>
+      [...document.querySelectorAll("wa-icon")]
+        .filter((icon) => icon.name || icon.src)
+        .every((icon) => icon.shadowRoot?.querySelector("svg")),
+    );
     await page.evaluate(async () => {
       await document.fonts.ready;
       await Promise.all(

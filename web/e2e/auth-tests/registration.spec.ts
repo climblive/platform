@@ -20,7 +20,7 @@ test.use({ baseURL: "http://localhost:4175" });
 async function mockRegistration(
   page: Page,
   named = false,
-  failure?: "exchange" | "complete",
+  failure?: "exchange" | "complete" | "generic" | "duplicate",
 ) {
   let active = named;
   let assigned = false;
@@ -53,7 +53,10 @@ async function mockRegistration(
   });
   await page.route("**/api/**", async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const path = new URL(request.url()).pathname.replace(
+      /^\/admin(?=\/api\/)/,
+      "",
+    );
     const headers = await request.allHeaders();
     expect(request.url()).not.toContain(grant);
     expect(headers.referer ?? "").not.toContain(grant);
@@ -106,6 +109,13 @@ async function mockRegistration(
         });
         return;
       }
+      if (failure === "generic" || failure === "duplicate") {
+        await route.fulfill({
+          status: 409,
+          json: failure === "duplicate" ? { code: "already_registered" } : {},
+        });
+        return;
+      }
       assigned = true;
       await route.fulfill({ json: scorecardCompetitor });
     } else if (path === "/api/scorecards") {
@@ -132,7 +142,13 @@ async function mockRegistration(
       await route.fulfill({ json: responses.get(path) });
     }
   });
-  return { exchanges: () => exchanges, completions: () => completions };
+  return {
+    exchanges: () => exchanges,
+    completions: () => completions,
+    failWith: (value: typeof failure) => {
+      failure = value;
+    },
+  };
 }
 
 async function fillRegistration(page: Page, basic: boolean) {
@@ -166,8 +182,15 @@ for (const basic of [false, true]) {
     await page.goto("https://camera.example.invalid/");
     await page.getByRole("link", { name: "Scanned registration" }).click();
     await expect(
-      page.getByText("recipient@example.invalid", { exact: true }),
+      page.getByText("Linking registration to recipient@example.invalid", {
+        exact: true,
+      }),
     ).toBeVisible();
+    await expect(
+      page.locator("wa-callout").filter({
+        hasText: "Linking registration to recipient@example.invalid",
+      }),
+    ).toHaveAttribute("variant", "neutral");
     await expect(
       page.getByRole("heading", { name: competition.name }),
     ).toBeVisible();
@@ -178,6 +201,19 @@ for (const basic of [false, true]) {
     await page.getByRole("button", { name: "Register", exact: true }).click();
     await page.waitForURL(`${prefix}/scorecards/${scorecardCompetitor.id}`);
     expect(calls.exchanges()).toBe(1);
+    expect(calls.completions()).toBe(1);
+    await page.goto(`${prefix}/register#grant=${grant}`);
+    await expect(
+      page
+        .locator("wa-callout")
+        .filter({ hasText: "already registered for this competition" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("textbox", {
+        name: basic ? "Name" : "Name *",
+        exact: true,
+      }),
+    ).toHaveCount(0);
     expect(calls.completions()).toBe(1);
   });
 
@@ -192,6 +228,31 @@ for (const basic of [false, true]) {
       "500 registered competitors",
     );
     expect(calls.completions()).toBe(1);
+    calls.failWith("generic");
+    await page.getByRole("button", { name: "Register", exact: true }).click();
+    await expect(page.locator("wa-toast-item")).toContainText(
+      "Registration failed. Check your details and try again.",
+    );
+    await expect(
+      page.getByRole("textbox", {
+        name: basic ? "Name" : "Name *",
+        exact: true,
+      }),
+    ).toBeEnabled();
+    calls.failWith("duplicate");
+    await page.getByRole("button", { name: "Register", exact: true }).click();
+    await expect(
+      page
+        .locator("wa-callout")
+        .filter({ hasText: "already registered for this competition" }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole("textbox", {
+        name: basic ? "Name" : "Name *",
+        exact: true,
+      }),
+    ).toHaveCount(0);
+    expect(calls.completions()).toBe(3);
   });
 }
 
@@ -206,9 +267,7 @@ test("multiple anonymous browsers can use the same registration QR independently
       const calls = await mockRegistration(page);
       await page.goto(`http://localhost:4175/register#grant=${grant}`);
       await expect(
-        page.getByText(
-          "Registering with this device’s current anonymous identity.",
-        ),
+        page.getByRole("heading", { name: competition.name, exact: true }),
       ).toBeVisible();
       await fillRegistration(page, false);
       await page.getByRole("button", { name: "Register", exact: true }).click();
@@ -278,14 +337,17 @@ test("cancel discards registration and a same-document rescan strips credentials
   expect(storage).not.toContain(`completion-${identity.id}`);
 });
 
-test("organizers manually generate and regenerate registration QR without rotation", async ({
+test("registrations omit manual QR issuance and preview the printed ticket in a dialog", async ({
   page,
 }) => {
   let issues = 0;
   await page.clock.install({ time: now });
   await page.route("**/api/**", async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const path = new URL(request.url()).pathname.replace(
+      /^\/admin(?=\/api\/)/,
+      "",
+    );
     if (path === `/api/competitions/${competition.id}/registration`) {
       expect(request.method()).toBe("POST");
       issues++;
@@ -313,8 +375,23 @@ test("organizers manually generate and regenerate registration QR without rotati
           },
         ],
         [`/api/competitions/${competition.id}`, competition],
-        [`/api/competitions/${competition.id}/tickets`, []],
+        [
+          `/api/competitions/${competition.id}/tickets`,
+          [
+            {
+              id: "00000000-0000-4000-8000-000000000003",
+              competitionId: competition.id,
+              number: 1,
+              registrationCode: "12345678",
+              createdAt: now.toISOString(),
+              competitorId: scorecardCompetitor.id,
+              claimedAt: now.toISOString(),
+            },
+          ],
+        ],
         [`/api/competitions/${competition.id}/competitors`, []],
+        [`/api/competitions/${competition.id}/categories`, categories],
+        [`/api/competitions/${competition.id}/devices`, []],
       ]);
       if (!responses.has(path)) {
         throw new Error(`Unexpected admin request: ${path}`);
@@ -326,31 +403,106 @@ test("organizers manually generate and regenerate registration QR without rotati
     `http://localhost:4174/admin/competitions/${competition.id}/tickets`,
   );
   await expect(
-    page.getByText("Unused printed tickets do not reserve places", {
+    page.getByText("of a maximum 500 registered", {
       exact: false,
     }),
   ).toBeVisible();
   expect(issues).toBe(0);
-  await page
-    .getByRole("button", { name: "Generate registration QR", exact: true })
-    .click();
-  const qr = page.locator("[data-qr-value]");
-  await expect(qr).toHaveAttribute(
-    "data-qr-value",
-    `http://localhost:4174/register#grant=${grant}-1`,
-  );
-  await page.clock.runFor(31_000);
   await expect(
-    page.getByText("This QR code has expired.", { exact: false }),
+    page.getByRole("button", { name: "Generate registration QR", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("heading", { name: "Dynamic registration", exact: true }),
+  ).toHaveCount(0);
+  await page.locator("button.ticket-code").click();
+  const preview = page.locator('wa-dialog[label="Printed ticket preview"]');
+  await expect(
+    preview.getByRole("heading", { name: competition.name, exact: true }),
   ).toBeVisible();
-  await expect(qr).toHaveCount(0);
-  expect(issues).toBe(1);
-  await page
-    .getByRole("button", { name: "Regenerate QR", exact: true })
-    .click();
-  await expect(qr).toHaveAttribute(
+  await expect(preview.locator(".ticket-number")).toHaveText("#000001");
+  await expect(preview.locator("[data-qr-value]")).toHaveAttribute(
     "data-qr-value",
-    `http://localhost:4174/register#grant=${grant}-2`,
+    "http://localhost:4174/12345678",
   );
-  expect(issues).toBe(2);
+  await expect(preview.locator("svg image.logo")).toHaveCount(1);
+  await expect(preview).toContainText("using your registration code:");
+  await expect(preview).not.toContainText("secret");
+  await expect(preview.locator(".scan-hint")).toContainText("Scan me!");
+  await expect(preview.locator(".scan-hint")).toHaveCSS(
+    "font-family",
+    /Caveat/,
+  );
+  await expect(preview.locator(".scan-hint span")).toHaveCSS(
+    "writing-mode",
+    "horizontal-tb",
+  );
+  const qrBox = await preview.locator("[data-qr-value]").boundingBox();
+  expect(qrBox!.height).toBeGreaterThan(60);
+  expect(qrBox!.height).toBeLessThan(90);
+  const codeBox = await preview.locator(".code").boundingBox();
+  const instructionsBox = await preview.locator(".link").boundingBox();
+  const bottomBox = await preview.locator(".bottom").boundingBox();
+  const rowGap = await preview
+    .locator(".paper .left")
+    .evaluate(
+      (element) =>
+        parseFloat(getComputedStyle(element).gap) *
+        (element.getBoundingClientRect().width /
+          (element as HTMLElement).offsetWidth),
+    );
+  expect(
+    bottomBox!.y - instructionsBox!.y - instructionsBox!.height,
+  ).toBeCloseTo(rowGap, 1);
+  const hintBox = await preview.locator(".scan-hint").boundingBox();
+  expect(
+    Math.abs(
+      codeBox!.y + codeBox!.height / 2 - hintBox!.y - hintBox!.height / 2,
+    ),
+  ).toBeLessThan(1);
+  await expect(preview).toHaveJSProperty("lightDismiss", true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(() => {
+    document.documentElement.classList.remove("wa-light");
+    document.documentElement.classList.add("wa-dark");
+  });
+  await expect
+    .poll(async () =>
+      preview
+        .locator(".paper")
+        .evaluate(
+          (element) =>
+            element.getBoundingClientRect().width <=
+            element.parentElement!.clientWidth + 1,
+        ),
+    )
+    .toBe(true);
+  await expect(preview.locator(".paper")).toHaveCSS("color-scheme", "light");
+  await expect(preview.locator(".paper")).toHaveCSS(
+    "background-color",
+    "rgba(0, 0, 0, 0)",
+  );
+  await expect(preview.locator(".paper section")).toHaveCSS(
+    "background-color",
+    "rgb(255, 255, 255)",
+  );
+  await expect(preview.locator(".paper section")).not.toHaveCSS(
+    "border-top-left-radius",
+    "0px",
+  );
+  await expect(preview.locator(".viewport")).not.toHaveCSS("height", "0px");
+  await page.screenshot({
+    path: ".local/printed-ticket-preview.png",
+    fullPage: true,
+    animations: "disabled",
+  });
+  await preview
+    .getByRole("button", { name: "Close preview", exact: true })
+    .click();
+  await page.clock.runFor(350);
+  await expect(preview).toHaveJSProperty("open", false);
+  await page.locator("button.ticket-code").click();
+  await page.mouse.click(1, 1);
+  await page.clock.runFor(350);
+  await expect(preview).toHaveJSProperty("open", false);
+  expect(issues).toBe(0);
 });

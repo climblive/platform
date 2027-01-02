@@ -28,7 +28,7 @@ func InstallSessionHandler(mux *Mux, service sessionService) {
 			handleError(w, err)
 			return
 		}
-		sessions.SetCookie(w, secret, session.ExpiresAt)
+		sessions.SetCookie(r.Context(), w, secret, session.ExpiresAt)
 		writeResponse(w, http.StatusOK, identity)
 	})
 	mux.HandleFunc(http.MethodGet, "/auth/identity", func(w http.ResponseWriter, r *http.Request) {
@@ -48,7 +48,7 @@ func InstallSessionHandler(mux *Mux, service sessionService) {
 			return
 		}
 		if renewed {
-			sessions.SetCookie(w, secret, session.ExpiresAt)
+			sessions.SetCookie(r.Context(), w, secret, session.ExpiresAt)
 		}
 		writeResponse(w, http.StatusOK, identity)
 	})
@@ -63,7 +63,7 @@ func InstallSessionHandler(mux *Mux, service sessionService) {
 			handleError(w, err)
 			return
 		}
-		sessions.ClearCookie(w)
+		sessions.ClearCookie(r.Context(), w)
 		writeResponse(w, http.StatusNoContent, nil)
 	})
 }

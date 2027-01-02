@@ -9,25 +9,13 @@ import (
 )
 
 type registrationUseCase interface {
-	Issue(context.Context, domain.CompetitionID) (domain.SignedToken, error)
+	Stream(context.Context, domain.CompetitionID, func(domain.SignedToken) error) error
 	Exchange(context.Context, string, string) (domain.RegistrationConfirmation, domain.Session, string, error)
 	Complete(context.Context, string, domain.CompetitorRegistrationRequest) (domain.Competitor, error)
 }
 
 func InstallRegistrationHandler(mux *Mux, uc registrationUseCase) {
-	mux.HandleFunc(http.MethodPost, "/competitions/{id}/registration", func(w http.ResponseWriter, r *http.Request) {
-		id, err := parseCompetitionID(r.PathValue("id"))
-		if err != nil {
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		grant, err := uc.Issue(r.Context(), id)
-		if err != nil {
-			handleError(w, err)
-			return
-		}
-		writeResponse(w, http.StatusOK, grant)
-	})
+	mux.HandleFunc(http.MethodGet, "/competitions/{id}/registration/stream", registrationStream(uc))
 	mux.HandleFunc(http.MethodPost, "/registration/exchange", func(w http.ResponseWriter, r *http.Request) {
 		var body struct {
 			Token string `json:"token"`
@@ -45,7 +33,7 @@ func InstallRegistrationHandler(mux *Mux, uc registrationUseCase) {
 			handleError(w, err)
 			return
 		}
-		sessions.SetCookie(w, secret, session.ExpiresAt)
+		sessions.SetCookie(r.Context(), w, secret, session.ExpiresAt)
 		writeResponse(w, http.StatusOK, confirmation)
 	})
 	mux.HandleFunc(http.MethodPost, "/registration/complete", func(w http.ResponseWriter, r *http.Request) {

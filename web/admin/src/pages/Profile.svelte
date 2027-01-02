@@ -72,21 +72,21 @@
         {authenticator.identity?.email ?? self.username}
       </strong>.
     </span>
-    <wa-button
-      variant="neutral"
-      appearance="outlined"
-      size="s"
-      onclick={() =>
-        authenticator
-          .logout()
-          .catch((error) =>
-            toastError(error, "Sign-out failed. Please try again."),
-          )}
-    >
-      <wa-icon slot="start" name="right-from-bracket"></wa-icon>
-      Sign out
-    </wa-button>
   </wa-callout>
+  <wa-button
+    variant="neutral"
+    appearance="outlined"
+    size="s"
+    onclick={() =>
+      authenticator
+        .logout()
+        .catch((error) =>
+          toastError(error, "Sign-out failed. Please try again."),
+        )}
+  >
+    <wa-icon slot="start" name="right-from-bracket"></wa-icon>
+    Sign out
+  </wa-button>
 
   <div>
     <h2>Organizers</h2>
@@ -110,10 +110,7 @@
     margin-block-start: var(--wa-space-xl);
   }
 
-  wa-callout[variant="neutral"]::part(message) {
-    display: flex;
-    gap: var(--wa-space-xs);
-    align-items: center;
-    justify-content: space-between;
+  wa-callout + wa-button {
+    margin-block-start: var(--wa-space-s);
   }
 </style>

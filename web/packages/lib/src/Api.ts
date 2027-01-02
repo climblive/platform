@@ -47,12 +47,17 @@ import {
 } from "./models/recovery";
 
 export class ApiClient {
+  public static readonly baseURL =
+    typeof location !== "undefined" &&
+    (location.pathname === "/admin" || location.pathname.startsWith("/admin/"))
+      ? "/admin/api"
+      : "/api";
   private static instance: ApiClient;
   private axiosInstance: AxiosInstance;
 
   private constructor() {
     this.axiosInstance = axios.create({
-      baseURL: "/api",
+      baseURL: ApiClient.baseURL,
       timeout: 10_000,
     });
   }
@@ -78,6 +83,10 @@ export class ApiClient {
   getDevicePairing = async () => {
     const result = await this.axiosInstance.get("/devices/pairing");
     return pairingStatusSchema.parse(result.data);
+  };
+
+  stopDevicePairing = async () => {
+    await this.axiosInstance.delete("/devices/pairing");
   };
 
   approveDevicePairing = async (id: string, code: string, name: string) => {
@@ -111,13 +120,6 @@ export class ApiClient {
 
   issueRecovery = async (id: number) => {
     const result = await this.axiosInstance.post(`/competitors/${id}/recovery`);
-    return signedTokenSchema.parse(result.data);
-  };
-
-  issueRegistration = async (id: string) => {
-    const result = await this.axiosInstance.post(
-      `/competitions/${id}/registration`,
-    );
     return signedTokenSchema.parse(result.data);
   };
 

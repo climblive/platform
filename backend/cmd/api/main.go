@@ -228,6 +228,7 @@ func main() {
 
 	appMux := http.NewServeMux()
 	appMux.Handle("/api/", http.StripPrefix("/api", noCacheHandler(apiMux)))
+	appMux.Handle("/admin/api/", sessions.AdminScope(http.StripPrefix("/admin/api", noCacheHandler(apiMux))))
 	installAppStaticHandlers(appMux)
 
 	wwwMux := http.NewServeMux()
@@ -429,7 +430,7 @@ func setupMux(
 	}
 	rest.InstallRecoveryHandler(mux, &usecases.RecoveryUseCase{
 		Repo: repo, Authorizer: authorizer, Grants: &grants.Service{Codec: grantCodec},
-		Sessions: sessionService, Roles: &roles.Assigner{Repo: repo},
+		Sessions: sessionService, Roles: &roles.Assigner{Repo: repo}, EventBroker: eventBroker,
 	})
 	rest.InstallRegistrationHandler(mux, &usecases.RegistrationUseCase{
 		Repo: repo, Authorizer: authorizer, Grants: &grants.Service{Codec: grantCodec},
@@ -616,7 +617,7 @@ func accessLog(next http.Handler) http.Handler {
 
 		logLevel := slog.LevelInfo
 
-		if duration > time.Second {
+		if duration > time.Second && sw.Header().Get("Content-Type") != "text/event-stream" {
 			logLevel = slog.LevelWarn
 		}
 
@@ -641,8 +642,8 @@ func (w *statusWriter) WriteHeader(statusCode int) {
 	w.ResponseWriter.WriteHeader(statusCode)
 }
 
-func (w *statusWriter) Flush() {
-	w.ResponseWriter.(http.Flusher).Flush()
+func (w *statusWriter) FlushError() error {
+	return http.NewResponseController(w.ResponseWriter).Flush()
 }
 
 func (w *statusWriter) Unwrap() http.ResponseWriter {

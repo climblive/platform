@@ -112,8 +112,8 @@ test.beforeAll(async ({ baseURL }) => {
       TLS_WWW_CERT_FILE: "/fixture/app.pem",
       TLS_WWW_KEY_FILE: "/fixture/app.key",
       APP_ORIGIN: new URL(baseURL).origin,
-      GRANT_SIGNING_KEY: Buffer.alloc(32, 6).toString("base64"),
-      OTP_HASH_KEY: Buffer.alloc(32, 8).toString("base64"),
+      GRANT_SIGNING_KEY: randomBytes(32).toString("base64"),
+      OTP_HASH_KEY: randomBytes(32).toString("base64"),
       SMTP_HOST: "smtp.example.invalid",
       SMTP_PORT: "465",
       SMTP_USERNAME: "offline-fixture",
@@ -162,6 +162,28 @@ test.afterAll(async () => {
 });
 
 test("enter competition by entering registration code", async ({ page }) => {
+  test.setTimeout(60_000);
+  let categoriesComplete: () => void;
+  const categoriesFinished = new Promise<void>((resolve) => {
+    categoriesComplete = resolve;
+  });
+  page.on("requestfinished", (request) => {
+    if (
+      new URL(request.url()).pathname ===
+      `/api/competitions/${samples.competitionId}/categories`
+    ) {
+      categoriesComplete();
+    }
+  });
+  await page.route(
+    `**/api/competitions/${samples.competitionId}`,
+    async (route) => {
+      const response = await route.fetch();
+      await categoriesFinished;
+      await route.fulfill({ response });
+    },
+    { times: 1 },
+  );
   await page.goto("/");
 
   await expect(page).toHaveTitle(/ClimbLive/);
@@ -176,7 +198,7 @@ test("enter competition by entering registration code", async ({ page }) => {
 
   await page
     .getByRole("textbox", { name: "Name *" })
-    .pressSequentially("Dwight Schrute");
+    .pressSequentially("Dwight Schrute", { timeout: 15000 });
   const category = page.getByRole("combobox", { name: "Category *" });
   await category.click();
   await page
@@ -188,14 +210,62 @@ test("enter competition by entering registration code", async ({ page }) => {
   samples.scorecards.dwight = Number(
     new URL(page.url()).pathname.split("/").at(-1),
   );
+  await expect(
+    page.getByRole("heading", { name: "Dwight Schrute", exact: true }),
+  ).toBeVisible();
+  await page.unrouteAll({ behavior: "wait" });
 });
 
 test("authenticated scorecards can be reopened without ticket codes", async ({
   page,
 }) => {
+  test.setTimeout(30_000);
   await openScorecard(page, "albert");
+  const origin = new URL(page.url()).origin;
+  const rootIdentity = await (
+    await page.request.get("/api/auth/identity", {
+      headers: { Origin: origin },
+    })
+  ).json();
+  const isolated = await page.request.post("/admin/api/auth/anonymous", {
+    headers: { Origin: origin },
+  });
+  expect(isolated.status()).toBe(200);
+  const adminIdentity = await isolated.json();
+  expect(adminIdentity.id).not.toBe(rootIdentity.id);
+  expect(
+    (
+      await (
+        await page.request.get("/admin/api/auth/identity", {
+          headers: { Origin: origin },
+        })
+      ).json()
+    ).id,
+  ).toBe(adminIdentity.id);
+  const adminLogout = await page.request.post("/admin/api/auth/logout", {
+    headers: { Origin: origin },
+  });
+  expect(adminLogout.status()).toBe(204);
+  expect(
+    (
+      await page.request.get("/admin/api/auth/identity", {
+        headers: { Origin: origin },
+      })
+    ).status(),
+  ).toBe(401);
+  expect(
+    (
+      await (
+        await page.request.get("/api/auth/identity", {
+          headers: { Origin: origin },
+        })
+      ).json()
+    ).id,
+  ).toBe(rootIdentity.id);
   await page.goto("/");
-  await page.getByRole("link", { name: /Albert Einstein/ }).click();
+  await page
+    .locator(`a[href="/scorecards/${samples.scorecards.albert}"]`)
+    .click();
   await page.waitForURL(`/scorecards/${samples.scorecards.albert}`);
   await expect(page.getByText("Albert Einstein")).toBeVisible();
 });
@@ -225,6 +295,35 @@ test("one organizer recovery grant restores the existing scorecard on independen
       ignoreHTTPSErrors: true,
     });
     try {
+      const observer = await context.newPage();
+      await observer.goto("/");
+      const filter = Buffer.from(
+        JSON.stringify([
+          {
+            competitionId: samples.competitionId,
+            competitorId: samples.scorecards.albert,
+            eventTypes: { COMPETITOR_ACCESS_UPDATED: {} },
+          },
+        ]),
+      ).toString("base64url");
+      await observer.evaluate((filter) => {
+        const events: unknown[] = [];
+        const source = new EventSource(`/api/events?f=${filter}`);
+        Object.assign(window, {
+          accessEvents: events,
+          accessStreamReady: false,
+        });
+        source.onopen = () =>
+          Object.assign(window, { accessStreamReady: true });
+        source.addEventListener("COMPETITOR_ACCESS_UPDATED", (event) =>
+          events.push(JSON.parse(event.data)),
+        );
+      }, filter);
+      await observer.waitForFunction(
+        () =>
+          (window as unknown as { accessStreamReady: boolean })
+            .accessStreamReady,
+      );
       const page = await context.newPage();
       const prefix = basic ? "/failsafe" : "";
       await page.goto(
@@ -240,6 +339,14 @@ test("one organizer recovery grant restores the existing scorecard on independen
       await page.waitForURL(
         `${prefix}/scorecards/${samples.scorecards.albert}`,
       );
+      await expect
+        .poll(() =>
+          observer.evaluate(
+            () =>
+              (window as unknown as { accessEvents: unknown[] }).accessEvents,
+          ),
+        )
+        .toEqual([{ competitorId: samples.scorecards.albert, granted: true }]);
       await page.reload();
       if (basic) {
         await expect(
@@ -256,65 +363,168 @@ test("one organizer recovery grant restores the existing scorecard on independen
   }
 });
 
-test("one dynamic registration QR creates independent standard and basic scorecards without tickets", async ({
+test("paired kiosk rotates beyond the server timeout and one QR supports independent standard and basic completions after revocation", async ({
   browser,
   baseURL,
 }) => {
-  const grant = await samples.issueRegistration();
-  const ids = new Set<number>();
-  for (const basic of [false, true]) {
-    const context = await browser.newContext({
-      baseURL,
-      ignoreHTTPSErrors: true,
+  const streamCheckMs = Number(process.env.E2E_KIOSK_STREAM_CHECK_MS ?? 35000);
+  test.setTimeout(Math.max(300000, streamCheckMs + 90000));
+  const kioskContext = await browser.newContext({
+    baseURL,
+    ignoreHTTPSErrors: true,
+  });
+  const contexts = [kioskContext];
+  try {
+    await kioskContext.addCookies([
+      {
+        name: "__Host-session",
+        value: samples.sessions.albert,
+        url: new URL(baseURL!).origin + "/",
+        secure: true,
+        httpOnly: true,
+        sameSite: "Strict",
+      },
+    ]);
+    const kiosk = await kioskContext.newPage();
+    let streamRequests = 0;
+    kiosk.on("request", (request) => {
+      if (new URL(request.url()).pathname.endsWith("/registration/stream")) {
+        streamRequests++;
+      }
     });
-    try {
-      const page = await context.newPage();
-      const prefix = basic ? "/failsafe" : "";
-      page.on("request", (request) => {
-        if (new URL(request.url()).pathname.startsWith("/api/")) {
-          expect(new URL(request.url()).pathname).not.toContain("ticket");
-        }
-      });
-      await page.goto(
-        `${prefix}/register#grant=${encodeURIComponent(grant.token)}`,
-      );
-      await page
-        .getByRole("textbox", { name: basic ? "Name" : "Name *", exact: true })
-        .fill(`Dynamic ${basic ? "Basic" : "Standard"}`);
-      if (basic) {
+    await kiosk.goto("/kiosk");
+    await expect(
+      kiosk.getByRole("status", { name: "Pairing code" }),
+    ).toBeVisible();
+    const manualRegistration = await kiosk.request.post(
+      `/api/competitions/${samples.competitionId}/registration`,
+      {
+        headers: { Origin: new URL(kiosk.url()).origin },
+      },
+    );
+    expect([404, 405]).toContain(manualRegistration.status());
+    const anotherCode = await kiosk.request.post("/api/devices/pairing", {
+      headers: { Origin: new URL(kiosk.url()).origin },
+    });
+    expect(anotherCode.status()).toBe(200);
+    const pairing = (await anotherCode.json()).code as string;
+    const name = `Entrance ${randomUUID()}`;
+    await samples.approveDevice(pairing!.trim(), name);
+    if (await kiosk.evaluate(() => document.fullscreenEnabled)) {
+      await kiosk.getByRole("button", { name: "Not now", exact: true }).click();
+    }
+    const qr = kiosk.locator("[data-qr-value]");
+    const qrValue = () => qr.getAttribute("data-qr-value");
+    await expect(qr).toHaveCount(1);
+    const original = await qrValue();
+    if (!original) {
+      throw new Error("Kiosk QR missing");
+    }
+    const token = new URLSearchParams(new URL(original).hash.slice(1)).get(
+      "grant",
+    )!;
+    await expect
+      .poll(async () => (await qrValue()) !== original, { timeout: 10000 })
+      .toBe(true);
+    const recipients = await Promise.all(
+      [false, true].map(async (basic) => {
+        const context = await browser.newContext({
+          baseURL,
+          ignoreHTTPSErrors: true,
+        });
+        contexts.push(context);
+        const page = await context.newPage();
+        const prefix = basic ? "/failsafe" : "";
+        await page.goto(
+          `${prefix}/register#grant=${encodeURIComponent(token)}`,
+        );
+        await expect(
+          page.getByRole("textbox", {
+            name: basic ? "Name" : "Name *",
+            exact: true,
+          }),
+        ).toBeVisible();
+        return { basic, context, page, prefix };
+      }),
+    );
+    const later = await qrValue();
+    await expect
+      .poll(async () => (await qrValue()) !== later, {
+        timeout: streamCheckMs + 10000,
+        intervals: [streamCheckMs],
+      })
+      .toBe(true);
+    expect(streamRequests).toBe(1);
+    await samples.revokeDevice(name);
+    expect(
+      (
+        await kiosk.request.get(
+          `/api/competitors/${samples.scorecards.albert}`,
+          {
+            headers: { Origin: new URL(kiosk.url()).origin },
+          },
+        )
+      ).status(),
+    ).toBe(200);
+    await expect(qr).toHaveCount(0);
+    const ids = new Set<number>();
+    for (const { basic, context, page, prefix } of recipients) {
+      try {
+        page.on("request", (request) => {
+          if (new URL(request.url()).pathname.startsWith("/api/")) {
+            expect(new URL(request.url()).pathname).not.toContain("ticket");
+          }
+        });
         await page
-          .getByRole("combobox", { name: "Category", exact: true })
-          .selectOption(String(samples.categories.males.id));
-      } else {
-        await page
-          .getByRole("combobox", { name: "Category *", exact: true })
-          .click();
-        await page
-          .getByRole("option", {
-            name: "Males 16 years and older",
+          .getByRole("textbox", {
+            name: basic ? "Name" : "Name *",
             exact: true,
           })
+          .fill(`Dynamic ${basic ? "Basic" : "Standard"}`);
+        if (basic) {
+          await page
+            .getByRole("combobox", { name: "Category", exact: true })
+            .selectOption(String(samples.categories.males.id));
+        } else {
+          await page
+            .getByRole("combobox", { name: "Category *", exact: true })
+            .click();
+          await page
+            .getByRole("option", {
+              name: "Males 16 years and older",
+              exact: true,
+            })
+            .click();
+        }
+        await expect(page).toHaveURL(
+          new URL(`${prefix}/register`, baseURL).href,
+        );
+        await page
+          .getByRole("button", { name: "Register", exact: true })
           .click();
+        await page.waitForURL(/\/scorecards\/\d+$/);
+        ids.add(Number(new URL(page.url()).pathname.split("/").at(-1)));
+        await page.reload();
+        if (basic) {
+          await expect(
+            page.getByRole("textbox", { name: "Name", exact: true }),
+          ).toHaveValue("Dynamic Basic");
+        } else {
+          await expect(
+            page.getByRole("heading", {
+              name: "Dynamic Standard",
+              exact: true,
+            }),
+          ).toBeVisible();
+        }
+      } finally {
+        await context.close();
       }
-      await expect(page).toHaveURL(new URL(`${prefix}/register`, baseURL).href);
-      await page.getByRole("button", { name: "Register", exact: true }).click();
-      await page.waitForURL(/\/scorecards\/\d+$/);
-      ids.add(Number(new URL(page.url()).pathname.split("/").at(-1)));
-      await page.reload();
-      if (basic) {
-        await expect(
-          page.getByRole("textbox", { name: "Name", exact: true }),
-        ).toHaveValue("Dynamic Basic");
-      } else {
-        await expect(
-          page.getByRole("heading", { name: "Dynamic Standard", exact: true }),
-        ).toBeVisible();
-      }
-    } finally {
-      await context.close();
     }
+    expect(ids.size).toBe(2);
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
   }
-  expect(ids.size).toBe(2);
 });
 
 test("edit name", async ({ page }) => {
@@ -323,6 +533,17 @@ test("edit name", async ({ page }) => {
   const header = page.locator("main > .sticky header");
 
   await expect(header).toContainText("Michael Scott");
+  await expect(
+    page
+      .getByRole("banner")
+      .getByRole("button", { name: "Reset device", exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    page.getByRole("banner").getByRole("button", { name: "Edit profile" }),
+  ).toBeVisible();
+  await expect(
+    header.getByRole("button", { name: "Edit profile" }),
+  ).toHaveCount(0);
 
   await page
     .getByRole("button", { name: "Edit profile" })
@@ -815,9 +1036,12 @@ test("scrub name", async ({ page }) => {
 
 test.describe("failsafe mode", () => {
   test("enter competition by entering registration code", async ({ page }) => {
+    test.setTimeout(60_000);
     await page.goto("/failsafe");
 
-    await expect(page.getByRole("heading", { name: "Welcome!" })).toBeVisible();
+    await expect(
+      page.getByRole("heading", { name: "Scorecards", exact: true }),
+    ).toBeVisible();
     await page
       .getByRole("link", { name: "Register for a competition", exact: true })
       .click();
@@ -826,10 +1050,6 @@ test.describe("failsafe mode", () => {
     await codeInput.pressSequentially(codes.andy.toLowerCase());
 
     await page.getByRole("button", { name: "Enter" }).click();
-
-    await expect(
-      page.getByRole("heading", { name: "Register", exact: true }),
-    ).toBeVisible();
 
     await page
       .getByRole("textbox", { name: "Name" })

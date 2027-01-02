@@ -22,7 +22,6 @@
   import RaffleList from "./RaffleList.svelte";
   import RestoreCompetition from "./RestoreCompetition.svelte";
   import ScoreEngine from "./ScoreEngine.svelte";
-  import TicketList from "./TicketList.svelte";
   import TransferCompetition from "./TransferCompetition.svelte";
 
   interface Props {
@@ -153,7 +152,7 @@
           onclick={() =>
             navigate(`/admin/competitions/${competition.id}/tickets`)}
         >
-          View tickets
+          Manage registrations
           <wa-icon slot="end" name="arrow-right"></wa-icon>
         </wa-button>
       </div>
@@ -175,10 +174,6 @@
           ? undefined
           : 8}
       />
-
-      <h2>Tickets</h2>
-      <wa-divider></wa-divider>
-      <TicketList {competitionId} />
 
       <h2>Raffles</h2>
       <wa-divider></wa-divider>
